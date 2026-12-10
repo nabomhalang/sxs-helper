@@ -16,7 +16,7 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 function Num17([double]$v) { return $v.ToString('G17', $inv) }
 function BoxText($b) { if ($null -eq $b) { return '' }; if ($b -is [string]) { return [string]$b }; return ((@($b) | ForEach-Object { [int]$_ }) -join ',') }
 $L = New-Object System.Collections.Generic.List[string]
-$L.Add('# sxs golden v2')
+$L.Add('# sxs golden v3')
 $defs = @((Get-DungeonDefs $Here).List)
 $cfgs = @()
 foreach ($dgn in $defs) { foreach ($dfn in 'normal', 'hard') { foreach ($opn in '', 'claim') {
@@ -44,6 +44,37 @@ foreach ($dgn in $defs) { foreach ($dfn in 'normal', 'hard') { foreach ($opn in 
     }
     if ($dfn -eq 'hard') { $cfgs += @{ Key = ('{0}/{1}' -f $dgn.Id, $on); States = $States; Pos = $Pos; T = $T; Scan = $Scan; ListArea = $ListArea } }
 } } }
+# 화면 지도 (sxs-macro 에 있으면): 보는 순서대로 화면마다 한 줄 · 모든 화면 쌍의 길 (같은 화면 = · 길 없음 -)
+$atlasOps = @()
+$atlasLib = Join-Path $Lib 'atlas.ps1'
+$hasAtlas = (Test-Path -LiteralPath $atlasLib) -and (Test-Path -LiteralPath (Join-Path $Here 'atlas'))
+if ($hasAtlas) {
+    . $atlasLib
+    $e = Import-Atlas $Here
+    if ($e) { throw $e }
+    $zoneNames = Get-AtlasNames $Here
+    function StepText($st) { if ($st.Tap) { return ('tap:{0},{1}>{2}' -f [int]$st.Tap[0], [int]$st.Tap[1], $st.To) }; return ('key:{0}>{1}' -f [int]$st.Key, $st.To) }
+    $i = 0
+    foreach ($s in $script:AtlasScreens) {
+        $need = (@($s.Need | ForEach-Object { '{0}@{1},{2}:{3}x{4}' -f $_.File, $_.X, $_.Y, $_.Tpl.Width, $_.Tpl.Height }) -join ';')
+        $back = ''
+        if ($s.Back -and $s.Back.To) {
+            if ($s.Back.Tap) { $back = StepText @{ Tap = @($s.Back.Tap); To = [string]$s.Back.To } }
+            elseif ($s.Back.Key) { $back = StepText @{ Key = [int]$s.Back.Key; To = [string]$s.Back.To } }
+        }
+        $links = ''
+        if ($s.Links) { $links = (@($s.Links.Keys | Sort-Object | ForEach-Object { '{0}:{1},{2}' -f $_, [int]$s.Links[$_][0], [int]$s.Links[$_][1] }) -join ';') }
+        $L.Add(('ATLAS {0} | {1} | {2} | zone={3} | zonename={4} | layer={5} | need={6} | back={7} | links={8} | note={9}' -f $i, $s.Id, $s.Name, $s.Zone, $zoneNames[$s.Id].ZoneName, $s.Layer, $need, $back, $links, $s.Note)); $i++
+        $pn = 0
+        foreach ($nd in $s.Need) { $atlasOps += @{ Key = ('atlas:{0}:{1}' -f $s.Id, $pn); Rel = ('atlas/ref/' + $nd.File); Tpl = $nd.Tpl; X = $nd.X; Y = $nd.Y }; $pn++ }
+    }
+    foreach ($sa in $script:AtlasScreens) { foreach ($sb in $script:AtlasScreens) {
+        $route = Get-AtlasRoute $sa.Id $sb.Id
+        $rt = '-'
+        if ($null -ne $route) { if (@($route).Count -eq 0) { $rt = '=' } else { $rt = (@($route | ForEach-Object { StepText $_ }) -join ';') } }
+        $L.Add(('ROUTE {0} {1} {2}' -f $sa.Id, $sb.Id, $rt))
+    } }
+}
 # 판정에 쓰는 그림 전부를 정해진 자리에서 (고른 던전과 상관없이)
 $common = Import-PowerShellDataFile -LiteralPath (Join-Path $Here 'screens\common.psd1')
 $dops = @(); $yops = @()
@@ -80,6 +111,8 @@ foreach ($f in $files) {
         $st = Find-State $bmp
         if ($st) { $L.Add(('S {0} {1} dy={2} tapbox={3}' -f $cf.Key, $st.Name, [int]$st.Dy, (BoxText (Get-TapBox $st)))) } else { $L.Add(('S {0} - dy=0 tapbox=' -f $cf.Key)) }
     }
+    foreach ($op in $atlasOps) { $L.Add(('D {0} {1} {2},{3} {4}' -f $op.Key, $op.Rel, $op.X, $op.Y, (Num17 ([SxsMatch]::Diff($bmp, $op.Tpl, $op.X, $op.Y))))) }
+    if ($hasAtlas) { $hit = Find-Screen $bmp; $an = '-'; if ($hit) { $an = $hit.Id }; $L.Add('A ' + $an) }
     $c = Find-Combo $bmp
     $cn = '-'; if ($c) { $cn = $c.Dungeon + ':' + $c.Difficulty }
     $L.Add('K ' + $cn)

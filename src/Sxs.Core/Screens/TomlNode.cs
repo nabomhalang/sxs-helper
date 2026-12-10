@@ -103,14 +103,19 @@ internal sealed class TomlNode
         _ => throw Bad(key, "표"),
     };
 
-    /// <summary>[[key]] 로 적은 표들 (없으면 빈 목록). name 은 오류에 적을 이름을 만드는 법.</summary>
+    /// <summary>
+    /// 표들 (없으면 빈 목록): [[key]] 로 적었거나 key = [{ .. }, { .. }] 로 적은 것. name 은 오류에 적을 이름을 만드는 법.
+    /// </summary>
     public IReadOnlyList<TomlNode> Tables(string key, Func<TomlTable, int, string> name)
     {
         var raw = Raw(key);
         if (raw is null) return [];
-        if (raw is not TomlTableArray tables) throw Bad(key, "[[" + key + "]] 표들");
-        var list = new List<TomlNode>();
-        for (int i = 0; i < tables.Count; i++) list.Add(new TomlNode(tables[i], $"{Where} 의 {name(tables[i], i)}"));
-        return list;
+        IEnumerable<TomlTable> tables = raw switch
+        {
+            TomlTableArray array => array,
+            TomlArray array when array.All(v => v is TomlTable) => array.Cast<TomlTable>(),
+            _ => throw Bad(key, "표들 ([[" + key + "]] 또는 [{ .. }, { .. }])"),
+        };
+        return tables.Select((table, i) => new TomlNode(table, $"{Where} 의 {name(table, i)}")).ToList();
     }
 }

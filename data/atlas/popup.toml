@@ -1,0 +1,68 @@
+
+# 화면 지도 · 창 (팝업)
+#   던전 흐름(목록 · 던전 화면 · 매칭 · 수락 · 준비 · 로비 · 결과)은 screens.toml · dungeons/ 가 맡고,
+#   지도는 그 밖의 화면에 이름을 붙이고 화면 사이의 길을 적는다. 조각 그림은 atlas/ref/ 에 있다.
+#
+#   id · name   화면 이름 (id 는 모든 구역을 통틀어 하나뿐이어야 함)
+#   layer       "screen" (기본) · "popup" = 다른 화면 위에 뜨는 창 (먼저 본다 — 창이 반쯤 덮어도 밑 화면 조각이 맞을 수 있어서)
+#   need        이 조각이 다 맞아야(평균 색 차이 6 이하) 이 화면: { file = 조각 파일, at = [왼쪽 위 x, y] }
+#   back        나가는 법: { tap = [x, y], to = 가는 화면 } 또는 { key = 안드로이드 키(4 = 뒤로), to = 가는 화면 }
+#   links       여기서 누르면 가는 화면 = 누를 자리 [x, y]
+#   note        조사하며 적어 둔 말 (누르면 안 되는 것 등)
+
+zone_name = "창 (팝업)"
+
+[[screens]]
+id = "profile"
+name = "내 정보"
+layer = "popup"
+need = [{ file = "profile.png", at = [91, 229] }]
+back = { key = 4, to = "home" }
+note = "「요리」 · 「일괄 치유」 안 누름"
+
+[[screens]]
+id = "exit_confirm"
+name = "게임 종료 확인"
+layer = "popup"
+need = [{ file = "exit_confirm.png", at = [289, 710] }]
+back = { tap = [290, 920], to = "home" }
+note = "「확인」(615,920) 절대 안 누름 — 뒤로 키를 연달아 누르면 뜸"
+
+[[screens]]
+id = "notice"
+name = "공지"
+layer = "popup"
+need = [{ file = "notice.png", at = [386, 99] }]
+back = { key = 4, to = "menu" }
+note = "접속 때 뜨는 창과 같을 듯 (가설)"
+
+[[screens]]
+id = "user"
+name = "사용자"
+layer = "popup"
+need = [{ file = "user.png", at = [389, 357] }]
+back = { key = 4, to = "menu" }
+
+[[screens]]
+id = "settings"
+name = "설정"
+layer = "popup"
+need = [{ file = "settings.png", at = [407, 373] }]
+back = { key = 4, to = "menu" }
+note = "스위치 안 건드림"
+
+[[screens]]
+id = "guild_more"
+name = "더 많은 기능"
+layer = "popup"
+need = [{ file = "guild_more.png", at = [327, 654] }]
+back = { key = 4, to = "guild_hall" }
+note = "「길드 탈퇴」 · 「신고」 절대 안 누름"
+
+[[screens]]
+id = "arena_reward"
+name = "방어 보상"
+layer = "popup"
+need = [{ file = "arena_reward.png", at = [320, 430] }]
+back = { key = 4, to = "arena" }
+note = "아레나에 들어가면 먼저 뜰 때 있음"

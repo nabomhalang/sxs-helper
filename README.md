@@ -76,7 +76,7 @@ dotnet run --project src/Sxs.App     # 창 켜기 (윈도우에서만)
 | `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름 · 그림 비교 · 화면 표). 시험은 여기를 봐요 |
 | `src/Sxs.App` | 창 (WPF) 과 Velopack 연결 |
 | `src/Sxs.Cli` | 만드는 사람이 쓰는 명령줄 도구 (`sxs-cli`). 설치 파일에는 안 들어가요 |
-| `data/` | 화면 자료: 어떤 그림이 어디에 보이면 어떤 화면인지 (`screens.toml` · `dungeons/<던전>/dungeon.toml`) 와 기준 그림 조각 (`ref/`) |
+| `data/` | 화면 자료: 어떤 그림이 어디에 보이면 어떤 화면인지 (`screens.toml` · `dungeons/<던전>/dungeon.toml`), 화면 지도 (`atlas/<구역>.toml`), 기준 그림 조각 (`ref/`) |
 | `tests/Sxs.Tests` | 시험 |
 | `tools/parity/` | PowerShell 판과 같은 값을 내는지 맞춰 볼 때 쓰는 스크립트 |
 | `release-notes/` | 버전마다 바뀐 점. 업데이트 알림 창에 그대로 보여요 |
@@ -106,6 +106,14 @@ dotnet run --project src/Sxs.Cli -- table --data data --dungeon haesingung --opt
 ```
 
 화면 줄에 `opt` 가 적혀 있으면 그 옵션을 켰을 때만 표에 들어가요. 꺼져 있으면 그 화면은 「모르는 화면」 이라 아무것도 누르지 않아요.
+
+던전 흐름 밖의 화면(저택 · 메뉴 · 퀘스트 · 길드 · 팝업 …)은 **화면 지도** (`data/atlas/`) 가 이름을 붙이고, 화면 사이의 길을 적어 둬요.
+지도는 화면 이름(제목 조각)만 보고, 팝업을 먼저, 그다음 조각이 많은 화면부터 봐요.
+
+```
+dotnet run --project src/Sxs.Cli -- atlas --data data                                    # 지도의 화면들
+dotnet run --project src/Sxs.Cli -- atlas --data data --from guild_raid --to quest_weekly  # 두 화면 사이의 가장 짧은 길
+```
 
 ### PowerShell 판과 맞춰 보기
 

@@ -1,0 +1,89 @@
+
+# 화면 지도 · 노트
+#   던전 흐름(목록 · 던전 화면 · 매칭 · 수락 · 준비 · 로비 · 결과)은 screens.toml · dungeons/ 가 맡고,
+#   지도는 그 밖의 화면에 이름을 붙이고 화면 사이의 길을 적는다. 조각 그림은 atlas/ref/ 에 있다.
+#
+#   id · name   화면 이름 (id 는 모든 구역을 통틀어 하나뿐이어야 함)
+#   layer       "screen" (기본) · "popup" = 다른 화면 위에 뜨는 창 (먼저 본다 — 창이 반쯤 덮어도 밑 화면 조각이 맞을 수 있어서)
+#   need        이 조각이 다 맞아야(평균 색 차이 6 이하) 이 화면: { file = 조각 파일, at = [왼쪽 위 x, y] }
+#   back        나가는 법: { tap = [x, y], to = 가는 화면 } 또는 { key = 안드로이드 키(4 = 뒤로), to = 가는 화면 }
+#   links       여기서 누르면 가는 화면 = 누를 자리 [x, y]
+#   note        조사하며 적어 둔 말 (누르면 안 되는 것 등)
+
+zone_name = "노트"
+
+[[screens]]
+id = "note"
+name = "노트"
+need = [{ file = "note.png", at = [248, 1564] }]
+note = "「일일 던전」 카드 (260,400) 는 v4 던전 흐름"
+
+[screens.links]
+character    = [90, 1530]
+home         = [450, 1530]
+guild        = [630, 1530]
+world        = [810, 1530]
+stairs       = [710, 400]
+map_explore  = [260, 750]
+contest      = [260, 990]
+material     = [260, 1280]
+daily_event  = [710, 820]
+weekly_event = [710, 1230]
+
+[[screens]]
+id = "stairs"
+name = "환상계단"
+need = [{ file = "stairs.png", at = [80, 40] }]
+back = { key = 4, to = "note" }
+note = "층 칸 = 도전 → 안 누름"
+
+[[screens]]
+id = "map_explore"
+name = "맵 탐색"
+need = [{ file = "map_explore.png", at = [60, 40] }]
+back = { key = 4, to = "note" }
+note = "「이동」 안 누름"
+
+[[screens]]
+id = "contest"
+name = "경기"
+need = [{ file = "contest.png", at = [40, 40] }]
+back = { tap = [60, 1522], to = "note" }
+
+[screens.links]
+arena = [590, 330]
+
+[[screens]]
+id = "arena"
+name = "아레나"
+need = [{ file = "arena.png", at = [90, 40] }]
+back = { tap = [60, 1522], to = "contest" }
+note = "빨간 칼 = 도전 → 안 누름"
+
+[[screens]]
+id = "material"
+name = "재료 비경"
+need = [{ file = "material.png", at = [90, 40] }]
+back = { key = 4, to = "note" }
+
+[[screens]]
+id = "daily_event"
+name = "일일 이벤트"
+need = [{ file = "daily_event.png", at = [70, 50] }, { file = "daily_event_2.png", at = [130, 40] }]
+back = { tap = [60, 1522], to = "note" }
+
+[screens.links]
+beast_trial = [540, 300]
+
+[[screens]]
+id = "beast_trial"
+name = "신수 시련"
+need = [{ file = "beast_trial.png", at = [110, 40] }]
+back = { tap = [60, 1522], to = "daily_event" }
+note = "「맵으로 이동」 · 「매칭」 안 누름"
+
+[[screens]]
+id = "weekly_event"
+name = "주간 이벤트"
+need = [{ file = "weekly_event.png", at = [60, 40] }]
+back = { tap = [60, 1522], to = "note" }

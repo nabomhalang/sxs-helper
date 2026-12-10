@@ -1,0 +1,130 @@
+
+# 화면 지도 · 저택 · 메뉴
+#   던전 흐름(목록 · 던전 화면 · 매칭 · 수락 · 준비 · 로비 · 결과)은 screens.toml · dungeons/ 가 맡고,
+#   지도는 그 밖의 화면에 이름을 붙이고 화면 사이의 길을 적는다. 조각 그림은 atlas/ref/ 에 있다.
+#
+#   id · name   화면 이름 (id 는 모든 구역을 통틀어 하나뿐이어야 함)
+#   layer       "screen" (기본) · "popup" = 다른 화면 위에 뜨는 창 (먼저 본다 — 창이 반쯤 덮어도 밑 화면 조각이 맞을 수 있어서)
+#   need        이 조각이 다 맞아야(평균 색 차이 6 이하) 이 화면: { file = 조각 파일, at = [왼쪽 위 x, y] }
+#   back        나가는 법: { tap = [x, y], to = 가는 화면 } 또는 { key = 안드로이드 키(4 = 뒤로), to = 가는 화면 }
+#   links       여기서 누르면 가는 화면 = 누를 자리 [x, y]
+#   note        조사하며 적어 둔 말 (누르면 안 되는 것 등)
+
+zone_name = "저택 · 메뉴"
+
+[[screens]]
+id = "home"
+name = "저택"
+need = [{ file = "home.png", at = [428, 1564] }]
+note = "옆으로 넓은 섬 (비행선 → 마차 · 문 → 저택 안). 저택 안 물건은 밀어야 보임 (Via)"
+
+[screens.links]
+character  = [90, 1530]
+note       = [270, 1530]
+guild      = [630, 1530]
+world      = [810, 1530]
+menu       = [830, 1258]
+profile    = [60, 70]
+event_list = [830, 190]
+
+[[screens]]
+id = "character"
+name = "캐릭터"
+need = [{ file = "character.png", at = [55, 1550] }]
+
+[screens.links]
+note         = [270, 1530]
+home         = [450, 1530]
+guild        = [630, 1530]
+world        = [810, 1530]
+char_skill   = [275, 935]
+char_class   = [455, 935]
+char_pet     = [600, 935]
+char_costume = [820, 175]
+
+[[screens]]
+id = "world"
+name = "월드"
+need = [{ file = "world.png", at = [764, 1564] }]
+note = "섬을 누르면 이동 → 지도에 안 넣음"
+
+[screens.links]
+character = [90, 1530]
+note      = [270, 1530]
+home      = [450, 1530]
+guild     = [630, 1530]
+
+[[screens]]
+id = "menu"
+name = "메뉴"
+need = [{ file = "menu.png", at = [260, 1170] }]
+back = { tap = [60, 1522], to = "home" }
+note = "「녹화」(770,1370) 는 안 눌러 봄"
+
+[screens.links]
+quest_daily = [250, 1030]
+shop        = [650, 1030]
+friend      = [130, 1210]
+rank        = [290, 1210]
+codex       = [450, 1210]
+photo       = [610, 1210]
+decorate    = [770, 1210]
+notice      = [130, 1370]
+user        = [290, 1370]
+settings    = [450, 1370]
+dimension   = [610, 1370]
+
+[[screens]]
+id = "codex"
+name = "도감"
+need = [{ file = "codex.png", at = [50, 50] }]
+back = { key = 4, to = "menu" }
+
+[[screens]]
+id = "decorate"
+name = "꾸미기"
+need = [{ file = "decorate.png", at = [85, 1085] }]
+back = { key = 4, to = "home" }
+note = "물건 누르면 놓임 → 안 누름 · 조각이 반투명 띠 위라 밤에 맞는지 아직 모름(가설)"
+
+[[screens]]
+id = "photo"
+name = "촬영"
+need = [{ file = "photo.png", at = [390, 1470] }]
+back = { key = 4, to = "exit_confirm" }
+note = "뒤로 키를 누르면 종료 확인 창이 바로 뜸 (12-10 조사) → 취소하면 저택"
+
+[[screens]]
+id = "home_shop"
+name = "저택 상점"
+need = [{ file = "home_shop.png", at = [40, 40] }]
+back = { tap = [60, 1522], to = "home" }
+note = "저택을 왼쪽으로 두 번 밀면 마차 (270,1010) · 「새로고침」 · 물건 안 누름"
+
+[[screens]]
+id = "alchemy"
+name = "연금로"
+need = [{ file = "alchemy.png", at = [50, 40] }]
+back = { tap = [60, 1522], to = "home" }
+note = "저택 안(세 번 밀기) 솥 (750,1090)"
+
+[[screens]]
+id = "partner"
+name = "파트너"
+need = [{ file = "partner.png", at = [40, 40] }]
+back = { tap = [60, 1522], to = "home" }
+note = "저택 안 작업대 (520,1085)"
+
+[[screens]]
+id = "inventory"
+name = "아이템"
+need = [{ file = "inventory.png", at = [80, 40] }]
+back = { tap = [60, 1522], to = "home" }
+note = "저택 안 상자 (150,1095)"
+
+[[screens]]
+id = "constellation"
+name = "운명 성좌"
+need = [{ file = "constellation.png", at = [50, 50] }]
+back = { tap = [60, 1522], to = "home" }
+note = "저택 안 망원경 (120,330)"

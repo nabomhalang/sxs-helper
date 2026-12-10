@@ -10,6 +10,7 @@ try
     {
         "parity" => Parity.Run(Args.Parse(args[1..])),
         "table" => Table(Args.Parse(args[1..])),
+        "atlas" => AtlasCommand(Args.Parse(args[1..])),
         _ => Usage(),
     };
 }
@@ -22,8 +23,45 @@ catch (Exception e) when (e is IOException or ArgumentException or FormatExcepti
 static int Table(Args a)
 {
     var data = GameData.Load(a.Need("data"));
-    var table = data.Table(a.Need("dungeon"), a.Get("difficulty") ?? "hard", a.Get("opt") is { } opt ? [opt] : []);
-    foreach (var line in table.Describe()) Console.WriteLine(line);
+    string dungeon = a.Need("dungeon");
+    if (dungeon != "all")
+    {
+        var table = data.Table(dungeon, a.Get("difficulty") ?? "hard", a.Get("opt") is { } opt ? [opt] : []);
+        foreach (var line in table.Describe()) Console.WriteLine(line);
+        return 0;
+    }
+    // 던전 · 난이도마다, 옵션 없이 한 번 + 자료에 나오는 옵션마다 한 번
+    var options = data.Dungeons.SelectMany(d => d.Screens).Concat(data.Common.Screens)
+        .Select(s => s.Opt).Where(o => o.Length > 0).Distinct().OrderBy(o => o, StringComparer.Ordinal).ToList();
+    foreach (var d in data.Dungeons)
+        foreach (var difficulty in d.Difficulties)
+            foreach (var option in options.Prepend("-"))
+            {
+                Console.WriteLine($"TABLE {d.Id}/{difficulty.Id}/{option}");
+                foreach (var line in data.Table(d.Id, difficulty.Id, option == "-" ? [] : [option]).Describe()) Console.WriteLine(line);
+            }
+    return 0;
+}
+
+static int AtlasCommand(Args a)
+{
+    var atlas = Atlas.Load(Path.Combine(a.Need("data"), "atlas"));
+    if (a.Get("from") is { } from)
+    {
+        string to = a.Need("to");
+        var route = atlas.Route(from, to);
+        if (route is null)
+        {
+            Console.WriteLine("길이 없어요 (또는 지도에 없는 화면).");
+            return 1;
+        }
+        Console.WriteLine(atlas.Get(from)!.Name);
+        foreach (var step in route)
+            Console.WriteLine($"  → {atlas.Get(step.To)!.Name}  ({(step.Tap is { } tap ? $"{tap.X},{tap.Y} 누르기" : $"키 {step.Key}")})");
+        return 0;
+    }
+    bool routes = a.Get("routes") == "all";
+    foreach (var line in atlas.Describe().Where(l => routes || l.StartsWith("ATLAS ", StringComparison.Ordinal))) Console.WriteLine(line);
     return 0;
 }
 
@@ -35,6 +73,10 @@ static int Usage()
             다르면 끝 코드 1. (--data 대신 --refs <기준 그림이 든 폴더> 를 주면 그림 비교만 본다)
         sxs-cli table --data <data 폴더> --dungeon <id> [--difficulty hard] [--opt claim]
             고른 던전의 화면 표를 적는다 (기준 그림 자리 · 화면 줄 순서 · 누를 칸).
+            --dungeon all 이면 던전 · 난이도 · 옵션마다 전부 (시험 고정 자료 screen-tables.txt 의 꼴).
+        sxs-cli atlas --data <data 폴더> [--from <id> --to <id>] [--routes all]
+            화면 지도를 적는다 (보는 순서 · 조각 · 나가는 법 · 이어진 화면). --from · --to 를 주면 그 길만,
+            --routes all 이면 모든 화면 쌍의 길까지 (시험 고정 자료 atlas.txt 의 꼴).
         """);
     return 2;
 }

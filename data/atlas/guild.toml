@@ -1,0 +1,75 @@
+
+# 화면 지도 · 길드
+#   던전 흐름(목록 · 던전 화면 · 매칭 · 수락 · 준비 · 로비 · 결과)은 screens.toml · dungeons/ 가 맡고,
+#   지도는 그 밖의 화면에 이름을 붙이고 화면 사이의 길을 적는다. 조각 그림은 atlas/ref/ 에 있다.
+#
+#   id · name   화면 이름 (id 는 모든 구역을 통틀어 하나뿐이어야 함)
+#   layer       "screen" (기본) · "popup" = 다른 화면 위에 뜨는 창 (먼저 본다 — 창이 반쯤 덮어도 밑 화면 조각이 맞을 수 있어서)
+#   need        이 조각이 다 맞아야(평균 색 차이 6 이하) 이 화면: { file = 조각 파일, at = [왼쪽 위 x, y] }
+#   back        나가는 법: { tap = [x, y], to = 가는 화면 } 또는 { key = 안드로이드 키(4 = 뒤로), to = 가는 화면 }
+#   links       여기서 누르면 가는 화면 = 누를 자리 [x, y]
+#   note        조사하며 적어 둔 말 (누르면 안 되는 것 등)
+
+zone_name = "길드"
+
+[[screens]]
+id = "guild"
+name = "길드"
+need = [{ file = "guild.png", at = [592, 1564] }]
+note = "맨 위 공지 글이 흐름 · 낮밤"
+
+[screens.links]
+character     = [90, 1530]
+note          = [270, 1530]
+home          = [450, 1530]
+world         = [810, 1530]
+guild_hall    = [370, 600]
+guild_library = [820, 620]
+guild_coop    = [230, 1080]
+guild_event   = [700, 1110]
+
+[[screens]]
+id = "guild_hall"
+name = "길드 (정보)"
+need = [{ file = "guild_hall.png", at = [60, 40] }]
+back = { tap = [60, 1522], to = "guild" }
+note = "「길드 기부」 안 누름"
+
+[screens.links]
+guild_land = [540, 1522]
+guild_more = [630, 1312]
+
+[[screens]]
+id = "guild_land"
+name = "영지 전체보기"
+need = [{ file = "guild_land.png", at = [90, 40] }]
+back = { tap = [60, 1522], to = "guild" }
+
+[[screens]]
+id = "guild_event"
+name = "길드 이벤트"
+need = [{ file = "guild_event.png", at = [60, 40] }]
+back = { tap = [60, 1522], to = "guild" }
+
+[screens.links]
+guild_raid = [450, 680]
+
+[[screens]]
+id = "guild_raid"
+name = "길드 토벌"
+need = [{ file = "guild_raid.png", at = [66, 44] }]
+back = { tap = [60, 1522], to = "guild_event" }
+note = "「도전」 안 누름"
+
+[[screens]]
+id = "guild_library"
+name = "도서관"
+need = [{ file = "guild_library.png", at = [48, 45] }]
+back = { tap = [60, 1522], to = "guild" }
+
+[[screens]]
+id = "guild_coop"
+name = "닭장"
+need = [{ file = "guild_coop.png", at = [62, 41] }]
+back = { tap = [60, 1522], to = "guild" }
+note = "「사육 시작」 안 누름"

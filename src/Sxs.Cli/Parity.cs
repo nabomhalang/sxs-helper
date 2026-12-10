@@ -17,6 +17,8 @@ namespace Sxs.Cli;
 ///   TABLE 던전/난이도/옵션 + 그 아래 P · LISTAREA · DS · COMBO · TARGET · ROW · STEP   (GameData.Table · ScreenTable.NextStep)
 ///   S 던전/옵션 화면 dy=밀린양 tapbox=누를칸                                    (ScreenTable.Find · TapBox — 난이도는 어려움)
 ///   K 던전:난이도                                                              (ScreenTable.FindCombo)
+///   ATLAS · ROUTE 화면 지도의 화면 · 길                                         (Atlas.Describe — data/atlas)
+///   A 화면                                                                     (Atlas.Find)
 /// </summary>
 internal static class Parity
 {
@@ -32,6 +34,9 @@ internal static class Parity
         // 화면 표: 정답지의 TABLE 줄을 만날 때마다 같은 것을 여기서도 만들어 아래 줄들과 차례로 맞춘다
         var tables = new Dictionary<string, ScreenTable>(StringComparer.Ordinal);
         var expect = new Queue<string>();
+        // 화면 지도: 정답지에 ATLAS 줄이 있으면 data/atlas 를 읽어 같은 줄들을 만든다
+        Atlas? atlas = null;
+        Queue<string>? atlasExpect = null;
 
         var templates = new Dictionary<string, Picture>(StringComparer.Ordinal);
         Picture Template(string rel)
@@ -59,7 +64,7 @@ internal static class Parity
             string? problem;
             if (kind == "F") skipFrame = false;
             else if (skipFrame) continue;
-            if (data is null && kind is "TABLE" or "P" or "LISTAREA" or "DS" or "COMBO" or "TARGET" or "ROW" or "STEP" or "S" or "K")
+            if (data is null && kind is "TABLE" or "P" or "LISTAREA" or "DS" or "COMBO" or "TARGET" or "ROW" or "STEP" or "S" or "K" or "ATLAS" or "ROUTE" or "A")
             {
                 skipped[kind] = skipped.GetValueOrDefault(kind) + 1;
                 continue;
@@ -84,6 +89,24 @@ internal static class Parity
                     problem = got == line ? null : got;
                     break;
                 }
+                case "ATLAS" or "ROUTE":
+                {
+                    if (atlasExpect is null)
+                    {
+                        atlas = Atlas.Load(Path.Combine(dataDir!, "atlas"));
+                        atlasExpect = new Queue<string>(atlas.Describe());
+                    }
+                    string got = atlasExpect.Count > 0 ? atlasExpect.Dequeue() : "(줄 없음)";
+                    problem = got == line ? null : got;
+                    break;
+                }
+                case "A":
+                {
+                    if (atlas is null) throw new FormatException("정답지에 ATLAS 줄보다 먼저 나온 A 줄이 있어요.");
+                    string got = $"A {atlas.Find(Need(frame))?.Id ?? "-"}";
+                    problem = got == line ? null : got;
+                    break;
+                }
                 case "S":
                 {
                     var table = tables[w[1]];
@@ -102,6 +125,7 @@ internal static class Parity
                 }
                 case "F":
                     if (expect.Count > 0) throw new FormatException($"정답지의 화면 표가 여기 것보다 짧아요 (여기만 있는 첫 줄: {expect.Peek()}).");
+                    if (atlasExpect is { Count: > 0 }) throw new FormatException($"정답지의 화면 지도가 여기 것보다 짧아요 (여기만 있는 첫 줄: {atlasExpect.Peek()}).");
                     file = w[1];
                     try
                     {

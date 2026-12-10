@@ -1,0 +1,40 @@
+
+# 화면 지도 · 친구 · 우편
+#   던전 흐름(목록 · 던전 화면 · 매칭 · 수락 · 준비 · 로비 · 결과)은 screens.toml · dungeons/ 가 맡고,
+#   지도는 그 밖의 화면에 이름을 붙이고 화면 사이의 길을 적는다. 조각 그림은 atlas/ref/ 에 있다.
+#
+#   id · name   화면 이름 (id 는 모든 구역을 통틀어 하나뿐이어야 함)
+#   layer       "screen" (기본) · "popup" = 다른 화면 위에 뜨는 창 (먼저 본다 — 창이 반쯤 덮어도 밑 화면 조각이 맞을 수 있어서)
+#   need        이 조각이 다 맞아야(평균 색 차이 6 이하) 이 화면: { file = 조각 파일, at = [왼쪽 위 x, y] }
+#   back        나가는 법: { tap = [x, y], to = 가는 화면 } 또는 { key = 안드로이드 키(4 = 뒤로), to = 가는 화면 }
+#   links       여기서 누르면 가는 화면 = 누를 자리 [x, y]
+#   note        조사하며 적어 둔 말 (누르면 안 되는 것 등)
+
+zone_name = "친구 · 우편"
+
+[[screens]]
+id = "friend"
+name = "친구"
+need = [{ file = "friend.png", at = [730, 1500] }]
+back = { key = 4, to = "menu" }
+note = "하트 · 가운데 둥근 버튼 안 누름"
+
+[[screens]]
+id = "rank"
+name = "랭킹"
+need = [{ file = "rank.png", at = [45, 40] }]
+back = { key = 4, to = "menu" }
+
+[[screens]]
+id = "dimension"
+name = "차원 연결"
+need = [{ file = "dimension.png", at = [50, 50] }]
+back = { key = 4, to = "menu" }
+note = "메뉴의 「계약」"
+
+[[screens]]
+id = "visit"
+name = "친구 (저택 방문)"
+need = [{ file = "visit.png", at = [630, 1500] }]
+back = { tap = [60, 1522], to = "home" }
+note = "저택 문 (440,1085) · 「이동」 안 누름"

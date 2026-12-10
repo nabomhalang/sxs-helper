@@ -1,0 +1,77 @@
+
+# 화면 지도 · 퀘스트
+#   던전 흐름(목록 · 던전 화면 · 매칭 · 수락 · 준비 · 로비 · 결과)은 screens.toml · dungeons/ 가 맡고,
+#   지도는 그 밖의 화면에 이름을 붙이고 화면 사이의 길을 적는다. 조각 그림은 atlas/ref/ 에 있다.
+#
+#   id · name   화면 이름 (id 는 모든 구역을 통틀어 하나뿐이어야 함)
+#   layer       "screen" (기본) · "popup" = 다른 화면 위에 뜨는 창 (먼저 본다 — 창이 반쯤 덮어도 밑 화면 조각이 맞을 수 있어서)
+#   need        이 조각이 다 맞아야(평균 색 차이 6 이하) 이 화면: { file = 조각 파일, at = [왼쪽 위 x, y] }
+#   back        나가는 법: { tap = [x, y], to = 가는 화면 } 또는 { key = 안드로이드 키(4 = 뒤로), to = 가는 화면 }
+#   links       여기서 누르면 가는 화면 = 누를 자리 [x, y]
+#   note        조사하며 적어 둔 말 (누르면 안 되는 것 등)
+
+zone_name = "퀘스트"
+
+[[screens]]
+id = "quest_daily"
+name = "일일 퀘스트"
+need = [{ file = "quest_daily.png", at = [70, 50] }]
+back = { tap = [90, 1522], to = "menu" }
+note = "아홉 개 · 아래로 밀어야 다 보임 · 오전 8시 갱신"
+
+[screens.links]
+quest_weekly  = [400, 1522]
+quest_request = [535, 1522]
+quest_guide   = [670, 1522]
+quest_achieve = [805, 1522]
+
+[[screens]]
+id = "quest_weekly"
+name = "주간 퀘스트"
+need = [{ file = "quest_weekly.png", at = [60, 40] }]
+back = { tap = [90, 1522], to = "menu" }
+note = "월요일 8시 갱신"
+
+[screens.links]
+quest_daily   = [260, 1522]
+quest_request = [535, 1522]
+quest_guide   = [670, 1522]
+quest_achieve = [805, 1522]
+
+[[screens]]
+id = "quest_request"
+name = "의뢰 퀘스트"
+need = [{ file = "quest_request.png", at = [110, 40] }]
+back = { tap = [90, 1522], to = "menu" }
+note = "「제출」 · 「이동」 안 누름"
+
+[screens.links]
+quest_daily   = [260, 1522]
+quest_weekly  = [400, 1522]
+quest_guide   = [670, 1522]
+quest_achieve = [805, 1522]
+
+[[screens]]
+id = "quest_guide"
+name = "가이드 퀘스트"
+need = [{ file = "quest_guide.png", at = [160, 40] }]
+back = { tap = [90, 1522], to = "menu" }
+note = "「이동」 안 누름"
+
+[screens.links]
+quest_daily   = [260, 1522]
+quest_weekly  = [400, 1522]
+quest_request = [535, 1522]
+quest_achieve = [805, 1522]
+
+[[screens]]
+id = "quest_achieve"
+name = "업적 퀘스트"
+need = [{ file = "quest_achieve.png", at = [40, 50] }]
+back = { tap = [90, 1522], to = "menu" }
+
+[screens.links]
+quest_daily   = [260, 1522]
+quest_weekly  = [400, 1522]
+quest_request = [535, 1522]
+quest_guide   = [670, 1522]

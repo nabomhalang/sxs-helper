@@ -1,5 +1,6 @@
 # PowerShell 판(sxs-macro)이 screens/common.psd1 · dungeons/*/dungeon.psd1 로 만든 화면 표 (tools/parity/dump-golden.ps1 로 뽑음).
 # data/*.toml 로 만든 표가 이것과 글자까지 같아야 한다. TABLE 던전/난이도/옵션(- = 없음).
+# 화면 자료를 일부러 고쳤으면 바뀐 줄을 눈으로 본 뒤 다시 뽑는다: sxs-cli table --data data --dungeon all
 TABLE yggdrasil/normal/-
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
