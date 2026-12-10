@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Sxs.App/Sxs.App.csproj" />
+    <Project Path="src/Sxs.Cli/Sxs.Cli.csproj" />
     <Project Path="src/Sxs.Core/Sxs.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">

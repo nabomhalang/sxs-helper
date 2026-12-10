@@ -1,0 +1,4 @@
+StbImageSharp — https://github.com/StbSharp/StbImageSharp
+C# port of stb_image.h (https://github.com/nothings/stb)
+
+License (as stated in the project's README): Public Domain or MIT

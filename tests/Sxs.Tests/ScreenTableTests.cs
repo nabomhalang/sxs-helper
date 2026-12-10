@@ -1,0 +1,373 @@
+using Sxs.Core.Screens;
+using Sxs.Core.Vision;
+
+namespace Sxs.Tests;
+
+/// <summary>진짜 화면 자료(data/)로 만든 화면 표. 화면은 빈 바탕에 기준 그림 조각을 붙여 흉내 낸다.</summary>
+public class ScreenTableTests
+{
+    private static readonly GameData Data = GameData.Load(Paint.DataDir);
+
+    private static Picture Screen(ScreenTable table, params string[] refs)
+    {
+        var frame = Paint.Blank();
+        foreach (var name in refs) frame = frame.With(table.Templates[name], table.Pos[name].X, table.Pos[name].Y);
+        return frame;
+    }
+
+    private static Picture Title(ScreenTable table, string dungeon, string difficulty) =>
+        Paint.Blank().With(table.Combos.Single(c => c.Dungeon == dungeon && c.Difficulty == difficulty).Title, table.TitleAt.X, table.TitleAt.Y);
+
+    public static TheoryData<string, string, string> AllTables()
+    {
+        var all = new TheoryData<string, string, string>();
+        foreach (var line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "screen-tables.txt")))
+            if (line.StartsWith("TABLE ", StringComparison.Ordinal))
+            {
+                var id = line[6..].TrimEnd('\r').Split('/');
+                all.Add(id[0], id[1], id[2]);
+            }
+        return all;
+    }
+
+    [Theory]
+    [MemberData(nameof(AllTables))]
+    public void 화면_표가_PowerShell_판과_글자까지_같다(string dungeon, string difficulty, string option)
+    {
+        var want = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "screen-tables.txt"))
+            .Select(l => l.TrimEnd('\r'))
+            .SkipWhile(l => l != $"TABLE {dungeon}/{difficulty}/{option}").Skip(1)
+            .TakeWhile(l => !l.StartsWith("TABLE ", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(want);
+        var table = Data.Table(dungeon, difficulty, option == "-" ? [] : [option]);
+        Assert.Equal(want, table.Describe());
+    }
+
+    [Fact]
+    public void 고정_자료에_던전_난이도_옵션이_다_있다()
+    {
+        Assert.Equal(Data.Dungeons.Count * 2 * 2, AllTables().Count);
+    }
+
+    [Fact]
+    public void 아무것도_없는_화면은_모르는_화면이다()
+    {
+        var table = Data.Table("haesingung");
+        Assert.Null(table.Find(Paint.Blank()));
+        Assert.Null(table.FindCombo(Paint.Blank()));
+    }
+
+    [Theory]
+    [InlineData("result_btn", "result", "-")]           // 「보상 수령 횟수 소진」
+    [InlineData("result_btn", "result", "claim")]
+    [InlineData("done_btn", "result_done", "claim")]    // 「획득 완료」 — 보상을 받은 뒤
+    public void 결과_화면은_뒤로_가기를_누른다(string button, string name, string option)
+    {
+        var table = Data.Table("haesingung", "hard", option == "-" ? [] : [option]);
+        var found = table.Find(Screen(table, button, "back_btn"));
+        Assert.NotNull(found);
+        Assert.Equal(name, found.Value.Row.Name);
+        Assert.Equal("result", found.Value.Row.Do);
+        Assert.Equal("28,1492,150,1552", table.TapBox(found.Value).ToString());
+    }
+
+    [Fact]
+    public void 보상을_받은_뒤의_결과_화면도_옵션을_켰을_때만_안다()
+    {
+        // 「획득 완료」 는 「보상 수령」 을 눌러야 나오는 화면 — 옵션이 꺼져 있으면 옵션이 생기기 전과 똑같이 모르는 화면이다
+        var off = Data.Table("haesingung");
+        Assert.Null(off.Find(Screen(off, "done_btn", "back_btn")));
+    }
+
+    [Fact]
+    public void 보상_수령이_남은_결과_화면은_옵션을_켰을_때만_안다()
+    {
+        var off = Data.Table("haesingung");
+        var on = Data.Table("haesingung", "hard", ["claim"]);
+        var screen = Screen(off, "claim_btn", "back_btn");
+
+        // 꺼져 있으면 모르는 화면 — 아무것도 누르지 않는다
+        Assert.Null(off.Find(screen));
+
+        var found = on.Find(screen);
+        Assert.NotNull(found);
+        Assert.Equal("result_claim", found.Value.Row.Name);
+        Assert.Equal("claim", found.Value.Row.Do);
+        Assert.Equal("500,1502,820,1550", found.Value.Row.Claim.ToString());
+        // 누를 칸은 claim 에만 있다: 다른 길로 흘러가도 누를 칸이 없게
+        Assert.Null(found.Value.Row.Tap);
+        Assert.Null(on.TapBox(found.Value));
+    }
+
+    [Fact]
+    public void 뒤로_가기_없이_단추만_보이면_결과_화면이_아니다()
+    {
+        var table = Data.Table("haesingung", "hard", ["claim"]);
+        Assert.Null(table.Find(Screen(table, "result_btn")));
+        Assert.Null(table.Find(Screen(table, "claim_btn")));
+    }
+
+    [Fact]
+    public void 매칭_수락_창은_파트너가_끼면_자리가_다르다()
+    {
+        var table = Data.Table("haesingung");
+        var plain = table.Find(Screen(table, "accept_btn", "decline_btn"));
+        var partner = table.Find(Screen(table, "accept_btn_p", "decline_btn_p"));
+        Assert.Equal(("accept", false), (plain!.Value.Row.Name, plain.Value.Row.Partner));
+        Assert.Equal(("accept_partner", true), (partner!.Value.Row.Name, partner.Value.Row.Partner));
+        Assert.NotEqual(plain.Value.Row.Tap, partner.Value.Row.Tap);
+        Assert.NotNull(plain.Value.Row.Decline);
+    }
+
+    [Theory]
+    [InlineData(0, "160,690,740,930")]
+    [InlineData(-40, "160,650,740,890")]
+    [InlineData(300, "160,990,740,1230")]
+    [InlineData(-560, "160,170,740,370")]       // 목록 위로 잘림
+    [InlineData(600, "160,1290,740,1440")]      // 목록 아래로 잘림
+    public void 목록이_밀려_있으면_누를_칸도_같이_옮기고_목록_안으로_자른다(int dy, string tapBox)
+    {
+        var table = Data.Table("haesingung");
+        var (x, y) = table.Pos["list_card"];
+        var screen = Screen(table, "title").With(table.Templates["list_card"], x, y + dy);
+        var found = table.Find(screen);
+        Assert.NotNull(found);
+        Assert.Equal("list", found.Value.Row.Name);
+        Assert.Equal(dy, found.Value.Dy);
+        Assert.Equal(tapBox, table.TapBox(found.Value).ToString());
+    }
+
+    [Fact]
+    public void 목록_밖으로_밀린_카드는_못_본_것이다()
+    {
+        var table = Data.Table("haesingung");
+        var (x, _) = table.Pos["list_card"];
+        // 목록이 보이는 높이는 170 ~ 1440. 그 위(제목 띠 자리)에 비친 카드 이름은 세지 않는다
+        Assert.Null(table.Find(Screen(table, "title").With(table.Templates["list_card"], x, 100)));
+    }
+
+    [Fact]
+    public void 고른_던전_카드가_안_보이면_가까운_던전_카드로_들어간다()
+    {
+        var table = Data.Table("yggdrasil");
+        string near = "list_card_gisinsan", far = "list_card_haesingung";
+        var both = Screen(table, "title").With(table.Templates[near], table.Pos[near].X, 400).With(table.Templates[far], table.Pos[far].X, 800);
+        var found = table.Find(both);
+        Assert.Equal(("list_via", "gisinsan"), (found!.Value.Row.Name, found.Value.Row.Via));
+
+        var onlyFar = Screen(table, "title").With(table.Templates[far], table.Pos[far].X, 800);
+        found = table.Find(onlyFar);
+        Assert.Equal(("list_via", "haesingung"), (found!.Value.Row.Name, found.Value.Row.Via));
+        Assert.Equal(800 - table.Pos[far].Y, found.Value.Dy);
+
+        // 고른 던전 카드가 보이면 그쪽이 먼저
+        var mine = both.With(table.Templates["list_card"], table.Pos["list_card"].X, 1100);
+        Assert.Equal("list", table.Find(mine)!.Value.Row.Name);
+    }
+
+    [Fact]
+    public void 던전_화면_제목으로_어느_던전_어느_난이도인지_안다()
+    {
+        var table = Data.Table("yggdrasil");
+        foreach (var combo in table.Combos)
+        {
+            var seen = table.FindCombo(Title(table, combo.Dungeon, combo.Difficulty));
+            Assert.Equal((combo.Dungeon, combo.Difficulty), (seen!.Dungeon, seen.Difficulty));
+        }
+    }
+
+    [Fact]
+    public void 던전_화면에서_고른_곳까지_한_걸음씩_간다()
+    {
+        var table = Data.Table("gisinsan", "hard");
+        Combo At(string dungeon, string difficulty) => table.Combos.Single(c => c.Dungeon == dungeon && c.Difficulty == difficulty);
+
+        Assert.Equal(StepKind.Match, table.NextStep(At("gisinsan", "hard")).Kind);
+
+        var tab = table.NextStep(At("gisinsan", "normal"));
+        Assert.Equal((StepKind.Tab, table.Target.Tab), (tab.Kind, tab.Box!.Value));
+
+        // 목록 순서가 뒤인 던전에 있으면 왼쪽, 앞이면 오른쪽
+        Assert.Equal((StepKind.Prev, (Box?)table.Prev), (table.NextStep(At("haesingung", "hard")).Kind, table.NextStep(At("haesingung", "hard")).Box));
+        Assert.Equal((StepKind.Next, (Box?)table.Next), (table.NextStep(At("yggdrasil", "normal")).Kind, table.NextStep(At("yggdrasil", "normal")).Box));
+
+        // 모르는 제목 (새 던전일 수 있음) → 오른쪽으로 넘겨 본다
+        Assert.Equal(StepKind.Next, table.NextStep(null).Kind);
+        Assert.True(table.IsTarget(At("gisinsan", "hard")));
+        Assert.False(table.IsTarget(At("gisinsan", "normal")));
+        Assert.False(table.IsTarget(null));
+    }
+
+    [Fact]
+    public void 기록에_남는_말에_던전_이름이_들어간다()
+    {
+        var table = Data.Table("yggdrasil");
+        Assert.Contains(table.Rows, r => r.Name == "list" && r.Say == "목록 → 이그드라실");
+        Assert.Contains(table.Rows, r => r.Via == "gisinsan" && r.Say.StartsWith("목록 → 기신산", StringComparison.Ordinal));
+        Assert.DoesNotContain(table.Rows, r => r.Say.Contains('{'));
+    }
+}
+
+/// <summary>자료 파일이 잘못됐을 때: 어느 파일의 무엇이 문제인지 사람이 읽을 말로 알려 준다.</summary>
+public sealed class GameDataErrorTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "sxs-data-" + Guid.NewGuid().ToString("N"));
+
+    private const string Common = """
+        list_area = [170, 1440]
+
+        [dungeon_screen]
+        title_at = [160, 215]
+        prev = [20, 585, 70, 655]
+        next = [830, 585, 882, 655]
+
+        [refs]
+        title = { file = "title.png", at = [40, 40] }
+
+        [[screens]]
+        name = "list"
+        need = ["title", "list_card"]
+        do = "must"
+        tap = "card"
+        say = "목록 → {dungeon}"
+        """;
+
+    private const string Dungeon = """
+        name = "시험 던전"
+        order = 1
+        modes = ["solo"]
+
+        [card]
+        file = "card.png"
+        at = [300, 305]
+        tap = [160, 250, 740, 490]
+
+        [[difficulties]]
+        id = "hard"
+        name = "어려움"
+        title = "title_hard.png"
+        tab = [555, 1492, 855, 1555]
+        """;
+
+    public GameDataErrorTests()
+    {
+        Write("screens.toml", Common);
+        Write("dungeons/test/dungeon.toml", Dungeon);
+        Picture("ref/title.png");
+        Picture("dungeons/test/ref/card.png");
+        Picture("dungeons/test/ref/title_hard.png");
+    }
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private string At(string rel) => Path.Combine(_dir, rel.Replace('/', Path.DirectorySeparatorChar));
+
+    private void Write(string rel, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(At(rel))!);
+        File.WriteAllText(At(rel), text);
+    }
+
+    private void Picture(string rel)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(At(rel))!);
+        File.WriteAllBytes(At(rel), Paint.Png(Paint.Noise(20, 10, seed: rel.Length)));
+    }
+
+    private string Error(Action act) => Assert.Throws<GameDataException>(act).Message;
+
+    [Fact]
+    public void 멀쩡한_자료는_읽힌다()
+    {
+        var table = GameData.Load(_dir).Table("test");
+        var row = Assert.Single(table.Rows);
+        Assert.Equal(("list", "list_card", "목록 → 시험 던전"), (row.Name, row.TapRef, row.Say));
+        Assert.Equal("160,250,740,490", row.Tap.ToString());
+        Assert.Equal((170, 1430), table.Scan["list_card"]);
+    }
+
+    [Fact]
+    public void 화면_정의_파일이_없으면_알려_준다()
+    {
+        File.Delete(At("screens.toml"));
+        Assert.Contains("screens.toml", Error(() => GameData.Load(_dir)));
+    }
+
+    [Fact]
+    public void 문법이_틀리면_어느_파일인지_알려_준다()
+    {
+        Write("dungeons/test/dungeon.toml", "name = \"시험\norder = = 1");
+        Assert.Contains("dungeons/test/dungeon.toml", Error(() => GameData.Load(_dir)));
+    }
+
+    [Fact]
+    public void 모르는_do_는_되는_것을_알려_준다()
+    {
+        Write("screens.toml", Common.Replace("do = \"must\"", "do = \"jump\""));
+        string message = Error(() => GameData.Load(_dir));
+        Assert.Contains("'list'", message);
+        Assert.Contains("jump", message);
+        Assert.Contains("lobby_vote", message);
+    }
+
+    [Fact]
+    public void 모르는_tap_말은_되는_것을_알려_준다()
+    {
+        Write("screens.toml", Common.Replace("tap = \"card\"", "tap = \"somewhere\""));
+        Assert.Contains("card_other", Error(() => GameData.Load(_dir)));
+    }
+
+    [Fact]
+    public void 칸의_숫자_개수가_틀리면_알려_준다()
+    {
+        Write("screens.toml", Common.Replace("prev = [20, 585, 70, 655]", "prev = [20, 585, 70]"));
+        Assert.Contains("prev", Error(() => GameData.Load(_dir)));
+    }
+
+    [Fact]
+    public void 꼭_있어야_하는_값이_없으면_알려_준다()
+    {
+        Write("dungeons/test/dungeon.toml", Dungeon.Replace("order = 1", ""));
+        string message = Error(() => GameData.Load(_dir));
+        Assert.Contains("dungeons/test/dungeon.toml", message);
+        Assert.Contains("order", message);
+    }
+
+    [Fact]
+    public void 없는_기준_그림_이름을_쓰면_알려_준다()
+    {
+        Write("screens.toml", Common.Replace("need = [\"title\", \"list_card\"]", "need = [\"title\", \"nothing\"]"));
+        string message = Error(() => GameData.Load(_dir).Table("test"));
+        Assert.Contains("'list'", message);
+        Assert.Contains("'nothing'", message);
+    }
+
+    [Fact]
+    public void 기준_그림_파일이_없으면_알려_준다()
+    {
+        File.Delete(At("ref/title.png"));
+        Assert.Contains("ref/title.png", Error(() => GameData.Load(_dir).Table("test")));
+    }
+
+    [Fact]
+    public void 기준_그림이_깨졌으면_알려_준다()
+    {
+        File.WriteAllBytes(At("dungeons/test/ref/card.png"), [1, 2, 3]);
+        Assert.Contains("dungeons/test/ref/card.png", Error(() => GameData.Load(_dir).Table("test")));
+    }
+
+    [Fact]
+    public void 없는_던전이나_난이도를_고르면_있는_것을_알려_준다()
+    {
+        var data = GameData.Load(_dir);
+        Assert.Contains("test", Error(() => data.Table("nowhere")));
+        Assert.Contains("hard", Error(() => data.Table("test", "normal")));
+    }
+
+    [Fact]
+    public void 카드가_없는_던전은_고를_수_없다()
+    {
+        Write("dungeons/test/dungeon.toml", Dungeon.Replace("[card]\n", "[other]\n").Replace("[card]\r\n", "[other]\r\n"));
+        Assert.Contains("[card]", Error(() => GameData.Load(_dir).Table("test")));
+    }
+}

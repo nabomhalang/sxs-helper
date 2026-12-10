@@ -11,11 +11,12 @@
 ## 지금 어디까지 됐나요
 
 `0.0.x` 는 **설치와 업데이트만** 들어 있어요. 던전 · 일일 숙제 기능은 아직 없어요.
+2단계는 소스에서 만들고 있고, 설치한 앱에서 달라지는 것은 3 · 4단계부터예요.
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | 설치 파일 · 새 버전 알림 · 버튼 하나로 업데이트 | 지금 여기 |
-| 2 | 화면 알아보기 · 누르기 (속 부품) | 다음 |
+| 1 | 설치 파일 · 새 버전 알림 · 버튼 하나로 업데이트 | 됨 |
+| 2 | 화면 알아보기 · 누르기 (속 부품) | 만드는 중 — 화면 알아보기까지 됨 |
 | 3 | 던전 매크로 | |
 | 4 | 창 (설정 · 기록) | |
 | 5 | 에뮬레이터 해상도 점검 · 맞추기 | |
@@ -72,9 +73,12 @@ dotnet run --project src/Sxs.App     # 창 켜기 (윈도우에서만)
 
 | 폴더 | 내용 |
 |---|---|
-| `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름). 시험은 여기를 봐요 |
+| `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름 · 그림 비교 · 화면 표). 시험은 여기를 봐요 |
 | `src/Sxs.App` | 창 (WPF) 과 Velopack 연결 |
+| `src/Sxs.Cli` | 만드는 사람이 쓰는 명령줄 도구 (`sxs-cli`). 설치 파일에는 안 들어가요 |
+| `data/` | 화면 자료: 어떤 그림이 어디에 보이면 어떤 화면인지 (`screens.toml` · `dungeons/<던전>/dungeon.toml`) 와 기준 그림 조각 (`ref/`) |
 | `tests/Sxs.Tests` | 시험 |
+| `tools/parity/` | PowerShell 판과 같은 값을 내는지 맞춰 볼 때 쓰는 스크립트 |
 | `release-notes/` | 버전마다 바뀐 점. 업데이트 알림 창에 그대로 보여요 |
 | `assets/` · `tools/` | 아이콘 · 아이콘을 그리는 스크립트 · 설치부터 업데이트까지 통째로 해 보는 시험 (`e2e-update.ps1`) |
 
@@ -90,6 +94,34 @@ SxsHelper.exe --render shot.png --state offer --scale 2   # 창을 그림으로 
 결과는 `--out 파일` 을 붙이면 그 파일에 적혀요.
 `--state` 에는 `start` · `uptodate` · `checkfailed` · `offer` · `downloading` · `waiting` · `applying` · `failed` · `updated` 를 쓸 수 있어요.
 
+### 화면을 알아보는 법
+
+찍은 화면(900 x 1600)의 정해진 자리를 기준 그림 조각과 견줘서, 색 차이의 평균이 6 이하면 「맞다」 로 봐요.
+`data/screens.toml` 의 화면 줄을 위에서부터 보고, 적힌 그림이 다 맞는 첫 줄을 그 화면으로 골라요.
+밀리는 목록의 카드는 제자리만 보지 않고 세로로 훑어 찾고, 찾은 만큼 누를 칸도 같이 옮겨요.
+
+```
+dotnet run --project src/Sxs.Cli -- table --data data --dungeon haesingung              # 고른 던전의 화면 표
+dotnet run --project src/Sxs.Cli -- table --data data --dungeon haesingung --opt claim  # 「결과에서 보상 받기」 를 켰을 때
+```
+
+화면 줄에 `opt` 가 적혀 있으면 그 옵션을 켰을 때만 표에 들어가요. 꺼져 있으면 그 화면은 「모르는 화면」 이라 아무것도 누르지 않아요.
+
+### PowerShell 판과 맞춰 보기
+
+옮기는 동안에는 두 판이 같은 화면에서 같은 값을 내는지, 저장해 둔 화면으로 한 줄씩 맞춰 봐요.
+
+```
+powershell -File tools/parity/dump-golden.ps1 -Root <sxs-macro 폴더> -Out golden.txt
+sxs-cli parity --golden golden.txt --shots <sxs-macro 폴더>\tests\shots --data data
+```
+
+- 저장 화면(찍은 화면 그대로)과 정답지는 이 저장소에 없어요. 화면에 다른 사람 닉네임이 보여서 올리지 않아요.
+  저장소의 시험은 빈 바탕에 기준 그림 조각을 붙여 만든 화면으로 봐요.
+- 일부러 다르게 한 것이 둘 있어요.
+  - 끝이 잘린 화면 그림은 읽지 않아요 (PowerShell 판은 아래쪽이 빈 채로 읽었어요).
+  - 로비 맵에서 맨 위 줄에 칸이 여럿이면 왼쪽 칸을 골라요 (PowerShell 판은 그중 어느 칸을 고를지 정해져 있지 않았어요).
+
 ### 새 버전 내는 법
 
 1. `release-notes/1.2.3.md` 에 바뀐 점을 적어요 (목록 몇 줄).
@@ -104,5 +136,8 @@ SxsHelper.exe --render shot.png --state offer --scale 2   # 창을 그림으로 
 - 이 저장소의 코드: [MIT](LICENSE)
 - 글꼴 [Pretendard](https://github.com/orioncactus/pretendard): SIL Open Font License 1.1 (`src/Sxs.App/Fonts/LICENSE.txt`)
 - 설치 · 업데이트: [Velopack](https://github.com/velopack/velopack) (MIT)
+- 화면 자료 읽기: [Tomlyn](https://github.com/xoofx/Tomlyn) (BSD-2-Clause · `src/Sxs.App/Licenses/Tomlyn-LICENSE.txt`)
+- 그림 읽기: [StbImageSharp](https://github.com/StbSharp/StbImageSharp) (Public Domain 또는 MIT)
 
-「소드 x 스태프」 와 그 이름 · 그림은 게임 회사의 것이에요. 이 저장소에는 게임 그림이 들어 있지 않아요.
+「소드 x 스태프」 와 그 이름 · 그림은 게임 회사의 것이에요.
+이 저장소에 든 게임 그림은 화면을 알아보는 데 쓰는 단추 · 제목 조각(`data/` 아래 `ref/` 폴더들)뿐이고, 위의 MIT 라이선스는 그 그림에는 해당하지 않아요.

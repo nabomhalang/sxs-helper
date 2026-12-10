@@ -21,6 +21,8 @@
     <!-- 글꼴: Pretendard (SIL OFL 1.1 · Fonts\LICENSE.txt) -->
     <Resource Include="Fonts\*.ttf" />
     <Content Include="Fonts\LICENSE.txt" Link="licenses\Pretendard-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Sxs.Core 가 쓰는 꾸러미: Tomlyn (BSD-2-Clause) · StbImageSharp (Public Domain 또는 MIT) -->
+    <Content Include="Licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,165 @@
+
+# 모든 던전이 같이 쓰는 화면 (900 x 1600 세로 화면 기준)
+#
+# list_area       일일 던전 목록에서 카드가 보이는 높이 [위, 아래] — 위 제목 띠 아래 ~ 아래 탭 줄 위.
+#                 카드 이름 그림은 이 안에서만 찾고, 누를 칸도 이 안으로 자른다
+# dungeon_screen  던전 화면(제목 띠 · 좌우 화살표)의 자리. 제목 그림은 던전마다 dungeons/<id>/ref/ 에 있다
+#
+# refs     기준 그림 이름 = { file = ref/ 안의 파일, at = [왼쪽 위 x, y] }
+#          "list_card" 는 여기 없고 고른 던전의 dungeon.toml [card] 로 채운다 (던전마다 목록 카드가 다름)
+#          "list_card_other" 는 나머지 던전들의 카드 — 고른 던전 카드가 목록에 안 보일 때 쓴다
+#          목록 카드 그림은 제자리(at)만 보지 않고 list_area 안을 세로로 훑어 찾는다 (목록이 밀려 있을 수 있음)
+#
+# screens  위에서부터 먼저 맞는 화면 하나만 고른다 (순서가 중요). 던전 파일의 screens 는 이 목록보다 먼저 본다
+#   name     이름 (기록 · 창이 씀)
+#   need     이 기준 그림이 다 맞아야(평균 색 차이 6 이하) 이 화면
+#   do       무엇을 할지: must · wait · accept · result · ready_up · lobby_vote · dungeon · wait_match · claim
+#   tap      누를 칸 [x0, y0, x1, y1]. "card" = 고른 던전의 [card] tap (카드를 찾은 자리만큼 같이 옮김)
+#            "card_other" = 다른 던전의 카드 — 이 줄은 다른 던전마다 한 줄씩으로 늘어난다 (가까운 던전부터)
+#   after    누르고 쉬는 시간 (ms)
+#   rest     true = 여기서 쉬는 시간을 가짐 (매칭 전 화면만 — 남을 기다리게 하지 않게)
+#   dawdle   true = 가끔(5%) 3~9초 더 늦게 누름
+#   decline  거절 버튼 칸 (accept 만)
+#   partner  true = 파트너(게임이 채워 주는 동료)가 낀 매칭 수락 창
+#   opt      이 옵션을 켰을 때만 화면 표에 들어가는 줄 ("claim" = 결과에서 보상 받기). 꺼져 있으면 없는 줄 — 그 화면은 모르는 화면
+#   claim    「보상 수령」 단추 안쪽 누를 칸 (do = "claim" 만). tap 이 아닌 까닭: 다른 길로 흘러가도 누를 칸이 없게
+#   say      기록에 남는 말. {dungeon} = 고른 던전 이름 · {via} = 거쳐 가는 던전 이름 ("card_other" 줄)
+
+list_area = [170, 1440]
+
+[dungeon_screen]
+title_at = [160, 215]
+prev = [20, 585, 70, 655]
+next = [830, 585, 882, 655]
+
+[refs]
+title         = { file = "title.png", at = [40, 40] }
+match_btn     = { file = "match_btn.png", at = [480, 1345] }
+cancel_btn    = { file = "cancel_btn.png", at = [480, 1345] }
+accept_btn    = { file = "accept_btn.png", at = [470, 1348] }
+decline_btn   = { file = "decline_btn.png", at = [70, 1348] }
+accept_btn_p  = { file = "accept_btn.png", at = [470, 1441] }
+decline_btn_p = { file = "decline_btn.png", at = [70, 1441] }
+result_btn    = { file = "result_btn.png", at = [460, 1490] }
+claim_btn     = { file = "claim_btn.png", at = [460, 1490] }
+done_btn      = { file = "done_btn.png", at = [460, 1490] }
+back_btn      = { file = "back_btn.png", at = [20, 1484] }
+ready_btn     = { file = "ready_btn.png", at = [300, 1170] }
+lobby_title   = { file = "lobby_title.png", at = [340, 372] }
+home_label    = { file = "home_label.png", at = [410, 1561] }
+note_label    = { file = "note_label.png", at = [235, 1563] }
+note_card     = { file = "note_card.png", at = [20, 185] }
+
+[[screens]]
+name = "result"
+need = ["result_btn", "back_btn"]
+do = "result"
+tap = [28, 1492, 150, 1552]
+after = 4000
+say = "결과 화면 → 나가기"
+
+[[screens]]
+name = "result_claim"
+need = ["claim_btn", "back_btn"]
+do = "claim"
+claim = [500, 1502, 820, 1550]
+after = 0
+opt = "claim"
+say = "결과 화면 → 보상 수령"
+
+[[screens]]
+name = "result_done"
+need = ["done_btn", "back_btn"]
+do = "result"
+tap = [28, 1492, 150, 1552]
+after = 4000
+opt = "claim"
+say = "결과 화면 (획득 완료) → 나가기"
+
+[[screens]]
+name = "accept"
+need = ["accept_btn", "decline_btn"]
+do = "accept"
+tap = [490, 1350, 820, 1402]
+decline = [90, 1352, 410, 1405]
+after = 2500
+say = "매칭 성공 → 수락"
+
+[[screens]]
+name = "accept_partner"
+need = ["accept_btn_p", "decline_btn_p"]
+do = "accept"
+tap = [490, 1443, 820, 1495]
+decline = [90, 1445, 410, 1498]
+after = 2500
+partner = true
+say = "매칭 성공 (파트너 포함) → 수락"
+
+[[screens]]
+name = "prep"
+need = ["ready_btn"]
+do = "ready_up"
+tap = [290, 1160, 610, 1226]
+after = 2500
+say = "전투 준비 → 준비"
+
+[[screens]]
+name = "lobby"
+need = ["lobby_title"]
+do = "lobby_vote"
+after = 2500
+say = "로비 맵 → 투표"
+
+[[screens]]
+name = "ready"
+need = ["title", "match_btn"]
+do = "dungeon"
+tap = [500, 1348, 860, 1398]
+after = 3000
+rest = true
+dawdle = true
+say = "던전 화면"
+
+[[screens]]
+name = "list"
+need = ["title", "list_card"]
+do = "must"
+tap = "card"
+after = 2500
+rest = true
+dawdle = true
+say = "목록 → {dungeon}"
+
+[[screens]]
+name = "list_via"
+need = ["title", "list_card_other"]
+do = "must"
+tap = "card_other"
+after = 2500
+rest = true
+dawdle = true
+say = "목록 → {via} (여기서 {dungeon}까지 화살표로 넘겨요)"
+
+[[screens]]
+name = "matching"
+need = ["cancel_btn"]
+do = "wait_match"
+tap = [500, 1348, 860, 1398]
+after = 0
+say = "매칭 기다리는 중"
+
+[[screens]]
+name = "home"
+need = ["home_label"]
+do = "must"
+tap = [250, 1500, 320, 1530]
+after = 2000
+say = "저택 → 노트"
+
+[[screens]]
+name = "note"
+need = ["note_label", "note_card"]
+do = "must"
+tap = [120, 300, 400, 520]
+after = 2000
+say = "노트 → 일일 던전"

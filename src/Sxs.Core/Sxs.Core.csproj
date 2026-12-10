@@ -5,4 +5,11 @@
     <RootNamespace>Sxs.Core</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- PNG 읽기 (창 없이 · 리눅스에서도 시험이 돌게 System.Drawing 대신) -->
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
+    <!-- 자료 파일 (data/*.toml) 읽기 -->
+    <PackageReference Include="Tomlyn" Version="2.11.2" />
+  </ItemGroup>
+
 </Project>
