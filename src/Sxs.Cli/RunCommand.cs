@@ -16,7 +16,7 @@ internal static class RunCommand
 {
     private static readonly string[] Known = ["claim", "no-blacklist", "no-thumbs", "no-breaks", "skip-partner", "stop-at-target"];
 
-    /// <summary>재생 전용: 보상 수령 확인 창을 읽지 않는다 (늘 「아니다」). 글자 읽기가 들어오기 전까지의 자리.</summary>
+    /// <summary>재생 전용: 보상 수령 확인 창을 읽지 않는다 (늘 「아니다」). 정답지(--confirm)가 없을 때.</summary>
     private sealed class NeverConfirm : IClaimConfirmFinder
     {
         public ClaimConfirm? Find(Picture frame) => null;
@@ -67,7 +67,20 @@ internal static class RunCommand
             Console.WriteLine("다른 재생이 돌고 있어서 시작하지 않아요");
             return 3;
         }
-        if (options.ClaimReward) Console.Error.WriteLine("(재생: 보상 수령 확인 창은 읽지 않아요 — 늘 「확인 창이 아니다」 로 봐요)");
+        IClaimConfirmFinder? confirm = null;
+        if (options.ClaimReward)
+        {
+            if (a.Get("confirm") is { } golden)
+            {
+                confirm = new RecordedConfirm(replay, RecordedConfirm.Parse(File.ReadLines(golden)));
+                Console.Error.WriteLine("(재생: 보상 수령 확인 창은 정답지에 적힌 대로 봐요)");
+            }
+            else
+            {
+                confirm = new NeverConfirm();
+                Console.Error.WriteLine("(재생: 보상 수령 확인 창은 읽지 않아요 — 늘 「확인 창이 아니다」 로 봐요. 정답지가 있으면 --confirm 으로 주세요)");
+            }
+        }
         var runner = DungeonRunner.Create(data, a.Get("dungeon") ?? "haesingung", a.Get("difficulty") ?? "hard", options, new RunParts
         {
             Emulator = replay,
@@ -77,7 +90,7 @@ internal static class RunCommand
             StopRequested = () => replay.Ended,
             Atlas = atlas,
             AtlasProblem = atlasProblem,
-            ClaimConfirm = options.ClaimReward ? new NeverConfirm() : null,
+            ClaimConfirm = confirm,
         });
         int cycles = runner.RunAsync().GetAwaiter().GetResult();
         if (a.Get("log") is { } file) File.WriteAllLines(file, log.Lines, new UTF8Encoding(false));

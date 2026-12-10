@@ -11,13 +11,21 @@
 #
 #   -Shots 아래 폴더 하나가 재생 하나. 던전은 -Dungeons @{ 폴더이름 = 던전id } 로 (없으면 haesingung).
 #   옵션 묶음마다 · 찍는 시간 0 / 900 마다 돌리고, 다르면 처음 달라진 줄 둘레를 보여 준다. 다른 것이 있으면 끝 코드 1.
-#   「결과에서 보상 받기」 묶음은 새 판의 재생이 확인 창을 읽지 않아서, 확인 창이 나오는 재생은 그 줄부터 달라진다 (알고 있는 차이).
+#   「결과에서 보상 받기」 묶음: 새 판의 재생은 확인 창을 글자로 읽지 않는다. PowerShell 판이 화면마다 낸 답을 dump-claim.ps1 로 적어
+#   -Confirm <정답지> 로 주면 그 답대로 본다. 안 주면 늘 「확인 창이 아니다」 라서, 확인 창이 나오는 재생은 그 줄부터 달라진다.
 param(
     [Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$Shots, [Parameter(Mandatory)][string]$Cli,
     [Parameter(Mandatory)][string]$Data, [Parameter(Mandatory)][string]$Out,
-    [hashtable]$Dungeons = @{}, [int[]]$Seeds = @(12345, 7), [string]$Only = '')
+    [hashtable]$Dungeons = @{}, [int[]]$Seeds = @(12345, 7), [string]$Only = '', [string]$Confirm = '')
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+# 쓰던 폴더에서는 돌리지 않는다: PowerShell 판이 여기에 「최근 만난 사람」 을 적고, 끝나면 이 도구가 그것들을 지운다.
+#   막 복사한 폴더에는 아래 것들이 없다. (도중에 끊겨서 남은 것이라면 복사본인지 확인하고 손으로 지운 뒤 다시.)
+foreach ($used in 'blacklist.json', 'seen.json', 'seen', 'status.json', 'macro.log') {
+    if (Test-Path -LiteralPath (Join-Path $Old $used)) {
+        throw ('-Old 폴더에 {0} 이(가) 있어요. 쓰던 폴더로 보여서 멈춰요 — 새로 복사한 폴더를 주세요.' -f $used)
+    }
+}
 if (-not (Test-Path -LiteralPath $Out)) { $null = New-Item -ItemType Directory -Path $Out }
 
 # 복사본에 macro-parity.ps1 만들기
@@ -41,14 +49,19 @@ if ($at -lt 0) { throw 'macro.ps1 에서 Start-Run 줄을 못 찾았어요' }
 $parity = Join-Path $Old 'macro-parity.ps1'
 [IO.File]::WriteAllText($parity, ($src.Substring(0, $at + 1) + $shim + $src.Substring($at + 1)), (New-Object Text.UTF8Encoding $true))
 
-# 이름 · PowerShell 판 인자 · 새 판 --opt
+# 이름 · PowerShell 판 인자 · 새 판 인자
+$claimNew = @('--opt', 'claim'); if ($Confirm) { $claimNew += @('--confirm', $Confirm) }
 $sets = @(
-    @{ Name = 'default'; Old = @(); New = '' },
-    @{ Name = 'noblack'; Old = @('-NoBlacklist'); New = 'no-blacklist' },
-    @{ Name = 'claim'; Old = @('-ClaimReward'); New = 'claim' },
-    @{ Name = 'nothumb-skip'; Old = @('-NoThumbs', '-SkipPartner', '-NoBreaks'); New = 'no-thumbs,skip-partner,no-breaks' },
-    @{ Name = 'other'; Old = @(); New = ''; Other = $true },
-    @{ Name = 'stopat'; Old = @('-StopAtTarget', '-MaxCycles', '1'); New = 'stop-at-target'; MaxCycles = 1 })
+    @{ Name = 'default'; Old = @(); New = @() },
+    @{ Name = 'noblack'; Old = @('-NoBlacklist'); New = @('--opt', 'no-blacklist') },
+    @{ Name = 'claim'; Old = @('-ClaimReward'); New = $claimNew },
+    @{ Name = 'nothumb-skip'; Old = @('-NoThumbs', '-SkipPartner', '-NoBreaks'); New = @('--opt', 'no-thumbs,skip-partner,no-breaks') },
+    @{ Name = 'other'; Old = @(); New = @(); Other = $true },
+    @{ Name = 'stopat'; Old = @('-StopAtTarget', '-MaxCycles', '1'); New = @('--opt', 'stop-at-target', '--max-cycles', '1') },
+    @{ Name = 'normal'; Old = @('-Difficulty', 'normal'); New = @('--difficulty', 'normal') },
+    # 지난 시간으로 멈추는 것: 가짜 시계라 바로 밟힌다 (아는 화면이 1분 안 나옴 · 정한 시간 36초)
+    @{ Name = 'idle1'; Old = @('-IdleLimitMin', '1'); New = @('--idle-min', '1') },
+    @{ Name = 'hours'; Old = @('-MaxHours', '0.01'); New = @('--max-hours', '0.01') })
 $same = 0; $diff = 0
 foreach ($dir in Get-ChildItem -LiteralPath $Shots -Directory | Sort-Object Name) {
     if ($Only -and $dir.Name -notlike $Only) { continue }
@@ -64,9 +77,7 @@ foreach ($dir in Get-ChildItem -LiteralPath $Shots -Directory | Sort-Object Name
                 $env:PARITY_SEED = [string]$seed; $env:PARITY_CAPTURE_MS = [string]$cap; $env:PARITY_LOG = $oldLog
                 $oa = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $parity, '-Replay', $dir.FullName, '-Dungeon', $dungeon) + $s.Old
                 & powershell.exe @oa 2>$null | Out-Null
-                $na = @('run', '--replay', $dir.FullName, '--data', $Data, '--dungeon', $dungeon, '--seed', [string]$seed, '--capture-ms', [string]$cap, '--log', $newLog)
-                if ($s.New) { $na += @('--opt', $s.New) }
-                if ($s.MaxCycles) { $na += @('--max-cycles', [string]$s.MaxCycles) }
+                $na = @('run', '--replay', $dir.FullName, '--data', $Data, '--dungeon', $dungeon, '--seed', [string]$seed, '--capture-ms', [string]$cap, '--log', $newLog) + $s.New
                 & $Cli @na 2>$null | Out-Null
                 $a = @(); if (Test-Path -LiteralPath $oldLog) { $a = @(Get-Content -LiteralPath $oldLog -Encoding UTF8) }
                 $b = @(); if (Test-Path -LiteralPath $newLog) { $b = @(Get-Content -LiteralPath $newLog -Encoding UTF8) }

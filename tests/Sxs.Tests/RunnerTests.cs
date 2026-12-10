@@ -941,6 +941,116 @@ public class DungeonRunnerTests
         }
     }
 
+    private static (List<string> Said, RecordedConfirm Confirm) ReplayClaim(string dir, Picture[] frames, string golden)
+    {
+        for (int i = 0; i < frames.Length; i++) File.WriteAllBytes(Path.Combine(dir, $"f{i + 1:D5}.png"), Paint.Png(frames[i], alpha: true));
+        var clock = new VirtualClock(new DateTime(2026, 12, 10, 8, 0, 0));
+        var log = new ListRunLog();
+        var replay = new ReplayEmulator(ReplayEmulator.FilesIn(dir), m => log.Line(clock.Now, m), () => clock.Advance(900), "LD플레이어");
+        var confirm = new RecordedConfirm(replay, RecordedConfirm.Parse(golden.Split('\n')));
+        var runner = DungeonRunner.Create(Data, "haesingung", "hard", new RunOptions { ClaimReward = true }, new RunParts
+        {
+            Emulator = replay,
+            Clock = clock,
+            Random = new SystemRandom(7),
+            Log = log,
+            StopRequested = () => replay.Ended,
+            ClaimConfirm = confirm,
+        });
+        Assert.True(runner.ClaimReward);
+        runner.RunAsync().GetAwaiter().GetResult();
+        return (log.Lines.Select(l => Regex.Replace(l[16..], @"\d+,\d+ · \d+ms", "@")).ToList(), confirm);
+    }
+
+    [Fact]
+    public void 재생에서는_적어_둔_답으로_확인_창을_본다()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "sxs-claim-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var dialog = Paint.Blank().WithRect(100, 700, 700, 400, 60, 60, 70);
+            string folder = Path.GetFileName(dir);
+            // 폴더/파일 로 적은 것 · 파일 이름만 적은 것 둘 다 찾는다
+            string golden = $"# sxs claim v1\nF {folder}/f00001.png 900x1600\nC -\nF f00002.png 900x1600\nC ok=480,900,800,980 tap=538,916,742,964\n" +
+                            "F f00003.png 900x1600\nC -\nF f00004.png 900x1600\nC -\n";
+            var (said, confirm) = ReplayClaim(dir, [ResultClaim, dialog, ResultDone, List], golden);
+
+            Assert.Equal("시작해요 (LD플레이어 · 해신궁 유적 · 어려움 · 결과에서 보상 받기)", said[0]);      // 「제한 없음」 은 적을 것이 하나도 없을 때만 (PowerShell 판과 같음)
+            Assert.Equal("결과 화면 → 보상 수령", said[1]);
+            Assert.Matches(@"^  \(시험\) f00001\.png · input swipe ", said[2]);
+            Assert.Equal("  보상 수령을 눌렀어요 (@)", said[3]);
+            Assert.Matches(@"^  \(시험\) f00002\.png · input swipe ", said[4]);
+            Assert.Equal("  확인 창 (보상 수령 횟수 1회 소모) → 확인 (@)", said[5]);
+            Assert.Equal("결과 화면 (획득 완료) → 나가기", said[6]);
+            Assert.Equal("멈춰 달라는 요청이 와서 멈춰요", said[^1]);
+            Assert.Equal(2, confirm.Asked);     // 처음 본 것 · 다 떴는지 다시 본 것 (둘 다 f00002)
+            // 「확인」 은 적힌 누를 칸 안을 눌렀다
+            var tap = Regex.Match(ReplayRaw(dir, golden)[4], @"input swipe (\d+) (\d+) ");
+            Assert.InRange(int.Parse(tap.Groups[1].Value), 538, 742);
+            Assert.InRange(int.Parse(tap.Groups[2].Value), 916, 964);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static List<string> ReplayRaw(string dir, string golden)
+    {
+        var clock = new VirtualClock(new DateTime(2026, 12, 10, 8, 0, 0));
+        var log = new ListRunLog();
+        var replay = new ReplayEmulator(ReplayEmulator.FilesIn(dir), m => log.Line(clock.Now, m), () => clock.Advance(900), "LD플레이어");
+        DungeonRunner.Create(Data, "haesingung", "hard", new RunOptions { ClaimReward = true }, new RunParts
+        {
+            Emulator = replay,
+            Clock = clock,
+            Random = new SystemRandom(7),
+            Log = log,
+            StopRequested = () => replay.Ended,
+            ClaimConfirm = new RecordedConfirm(replay, RecordedConfirm.Parse(golden.Split('\n'))),
+        }).RunAsync().GetAwaiter().GetResult();
+        return log.Lines.Select(l => l[16..]).ToList();
+    }
+
+    [Fact]
+    public void 적어_둔_답에_없는_화면을_물으면_조용히_넘기지_않는다()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "sxs-claim-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var dialog = Paint.Blank().WithRect(100, 700, 700, 400, 60, 60, 70);
+            var (said, _) = ReplayClaim(dir, [ResultClaim, dialog, ResultDone], "F f00001.png 900x1600\nC -\n");
+
+            Assert.Equal($"예상 못 한 오류로 멈춰요: 확인 창 정답지에 없는 화면이에요: {Path.GetFileName(dir)}/f00002.png", said[^1]);
+            Assert.DoesNotContain(said, l => l.Contains("→ 확인", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("F a.png 900x1600\nC ok=1,2,3\ntap=1,2,3,4")]
+    [InlineData("F a.png 900x1600\nC ok=1,2,3,4 tap=1,2,x,4")]
+    [InlineData("C -")]
+    [InlineData("X a.png")]
+    public void 확인_창_정답지가_이상하면_읽지_않는다(string text)
+    {
+        Assert.Throws<FormatException>(() => RecordedConfirm.Parse(text.Split('\n')));
+    }
+
+    [Fact]
+    public void 확인_창_정답지를_읽는다()
+    {
+        var answers = RecordedConfirm.Parse(["# sxs claim v1", "", "F d/a.png 900x1600", "C -", "F d/B.png 900x1600", "C ok=480,900,800,980 tap=538,916,742,964"]);
+        Assert.Equal(2, answers.Count);
+        Assert.Null(answers["d/a.png"]);
+        Assert.Equal(new ClaimConfirm(new Box(480, 900, 800, 980), new Box(538, 916, 742, 964)), answers["d/b.png"]);
+    }
+
     [Fact]
     public void 재생_잠금은_에뮬레이터_잠금과_따로다()
     {

@@ -65,6 +65,9 @@ public sealed class ReplayEmulator : IEmulator
     /// <summary>화면을 다 보여 줬다 → 매크로가 다음 바퀴 맨 위에서 멈춘다.</summary>
     public bool Ended { get; private set; }
 
+    /// <summary>방금 보여 준 화면의 파일. 아직 한 번도 안 찍었으면 null.</summary>
+    public string? CurrentFile => _loadedIndex >= 0 ? _files[_loadedIndex] : null;
+
     /// <summary>읽지 못한 화면 파일 (끝이 잘린 그림). 그 자리에는 아무 화면도 아닌 그림을 보여 줬다.</summary>
     public List<string> Unreadable { get; } = [];
 

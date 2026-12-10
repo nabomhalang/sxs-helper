@@ -78,6 +78,23 @@ public class ReplayEmulatorTests : IDisposable
     }
 
     [Fact]
+    public async Task 방금_보여_준_화면의_파일을_알려_준다()
+    {
+        string a = Frame("f00001.png", seed: 1);
+        string b = Frame("f00002.png", seed: 2);
+        var replay = new ReplayEmulator([a, b], _ => { });
+        Assert.Null(replay.CurrentFile);
+        await replay.CaptureAsync();
+        Assert.Equal(a, replay.CurrentFile);
+        await replay.CaptureAsync();
+        Assert.Equal(a, replay.CurrentFile);
+        await replay.CaptureAsync();
+        Assert.Equal(b, replay.CurrentFile);
+        for (int i = 0; i < 5; i++) await replay.CaptureAsync();
+        Assert.Equal(b, replay.CurrentFile);        // 다 보여 준 뒤에는 마지막 장
+    }
+
+    [Fact]
     public void 화면_파일은_PowerShell_판과_같은_순서로_보여_준다()
     {
         // 윈도우 PowerShell 의 Sort-Object Name 이 낸 순서 (붙임표는 건너뛰고 · 기호 → 숫자 → 글자)

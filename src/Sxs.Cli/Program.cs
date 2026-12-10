@@ -83,7 +83,7 @@ static int Usage()
         sxs-cli names --golden <정답지> --shots <저장 화면 폴더> [--show 10]
             수락 화면에서 찾는 「내 칸 · 이름 줄 · 이름 그림」 을 PowerShell 판의 값(tools/parity/dump-names.ps1)과 맞춰 본다.
         sxs-cli run --replay <저장 화면 폴더> --data <data 폴더> [--dungeon haesingung] [--difficulty hard] [--seed 1] [--log <파일>]
-                    [--opt claim,no-blacklist,no-thumbs,no-breaks,skip-partner,stop-at-target] [--max-cycles 0] [--max-hours 0]
+                    [--opt claim,no-blacklist,no-thumbs,no-breaks,skip-partner,stop-at-target] [--confirm <확인 창 정답지>] [--max-cycles 0] [--max-hours 0]
                     [--idle-min 10] [--capture-ms 0] [--start "2026-01-01 09:00:00"]
             던전 매크로를 저장 화면으로 돌려 본다. 에뮬레이터는 안 쓰고, 누르기는 기록에 「(시험)」 으로만 남는다.
             시계가 가짜라 바로 끝난다 (--capture-ms = 한 번 찍는 데 드는 것으로 칠 시간). 씨앗을 주면 늘 같은 기록.
