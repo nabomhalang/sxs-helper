@@ -11,6 +11,7 @@ try
         "parity" => Parity.Run(Args.Parse(args[1..])),
         "table" => Table(Args.Parse(args[1..])),
         "atlas" => AtlasCommand(Args.Parse(args[1..])),
+        "probe" => Probe.Run(Args.Parse(args[1..])),
         _ => Usage(),
     };
 }
@@ -77,6 +78,10 @@ static int Usage()
         sxs-cli atlas --data <data 폴더> [--from <id> --to <id>] [--routes all]
             화면 지도를 적는다 (보는 순서 · 조각 · 나가는 법 · 이어진 화면). --from · --to 를 주면 그 길만,
             --routes all 이면 모든 화면 쌍의 길까지 (시험 고정 자료 atlas.txt 의 꼴).
+        sxs-cli probe [--emulator ld|mumu|bluestacks] [--index 0] [--data <data 폴더> [--dungeon <id>]] [--save <파일.png>]
+            실제 에뮬레이터를 읽기만 하며 점검한다: 찾기 · 켜짐 · 화면 설정 · 한 장 찍기 · (자료를 주면) 화면 이름.
+            누르지 않는다. 매크로가 도는 중이면 아무것도 하지 않고 끝 코드 3.
+            (폴더를 직접 줄 때: --ld-dir · --mumu-dir · --bluestacks-dir · --adb · --serial)
         """);
     return 2;
 }

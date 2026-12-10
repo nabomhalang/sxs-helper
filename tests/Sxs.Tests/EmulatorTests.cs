@@ -652,6 +652,96 @@ public class EmulatorLockTests
     }
 }
 
+public class EmulatorProbeTests
+{
+    private const string Dir = @"C:\LDPlayer\LDPlayer9";
+    private static readonly byte[] Png = Paint.Png(Paint.Noise(900, 1600, seed: 3), alpha: true);
+
+    private sealed class FakeLock : IDisposable
+    {
+        public int Released;
+        public void Dispose() => Released++;
+    }
+
+    private static (LdEmulator Emulator, FakeHost Host) Ld(string list, byte[]? png)
+    {
+        var host = new FakeHost().File(Dir + @"\ld.exe", Dir + @"\ldconsole.exe");
+        host.Answer = (exe, args) =>
+            exe.EndsWith("ldconsole.exe", StringComparison.Ordinal) ? list
+            : args.Contains("screencap", StringComparison.Ordinal) ? (png is null ? null : Convert.ToBase64String(png))
+            : "";
+        return (new LdEmulator(host, new EmulatorOptions()), host);
+    }
+
+    [Fact]
+    public async Task 매크로가_쓰는_중이면_에뮬레이터에_아무것도_보내지_않는다()
+    {
+        var (emulator, host) = Ld("0,LDPlayer,1,2,1,3,4,1600,900,240", Png);
+        var report = await EmulatorProbe.RunAsync(emulator, () => null);
+        Assert.Equal(ProbeResult.Busy, report.Result);
+        Assert.Empty(host.Runs);
+        Assert.Contains("아무것도 하지 않았어요", Assert.Single(report.Lines));
+    }
+
+    [Fact]
+    public async Task 켜져_있으면_설정을_읽고_한_장_찍고_잠금을_푼다()
+    {
+        var (emulator, host) = Ld("0,LDPlayer,1,2,1,3,4,1600,900,240", Png);
+        var held = new FakeLock();
+        var report = await EmulatorProbe.RunAsync(emulator, () => held, frame => [$"본 화면: {frame.Width}"]);
+        Assert.Equal(ProbeResult.Ok, report.Result);
+        Assert.Equal(
+            ["LD플레이어: 켜져 있어요", "화면 설정: 1600 x 900 · 240 dpi", $"화면 찍기: 900 x 1600 ({Png.Length / 1024} KB)", "본 화면: 900"],
+            report.Lines);
+        Assert.Equal(Png, report.Shot!.Png);
+        Assert.Equal(1, held.Released);
+        // 읽기만 한다: 누르기 · 키 명령은 하나도 안 나간다
+        Assert.DoesNotContain(host.Runs, run => run.Contains("input ", StringComparison.Ordinal));
+        Assert.Single(host.Runs, run => run.Contains("screencap", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 꺼져_있으면_찍지_않는다()
+    {
+        var (emulator, host) = Ld("0,LDPlayer,0,0,0,-1,-1,1600,900,240", Png);
+        var held = new FakeLock();
+        var report = await EmulatorProbe.RunAsync(emulator, () => held);
+        Assert.Equal(ProbeResult.NotReady, report.Result);
+        Assert.Equal(["LD플레이어: 꺼져 있어요"], report.Lines);
+        Assert.DoesNotContain(host.Runs, run => run.Contains("screencap", StringComparison.Ordinal));
+        Assert.Equal(1, held.Released);
+    }
+
+    [Fact]
+    public async Task 못_찾으면_까닭을_알려_준다()
+    {
+        var emulator = new LdEmulator(new FakeHost(), new EmulatorOptions());
+        var report = await EmulatorProbe.RunAsync(emulator, () => new FakeLock());
+        Assert.Equal(ProbeResult.NotReady, report.Result);
+        Assert.Contains("ld.exe 를 못 찾았어요", Assert.Single(report.Lines));
+    }
+
+    [Fact]
+    public async Task 못_찍으면_까닭을_알려_준다()
+    {
+        var (emulator, _) = Ld("0,LDPlayer,1,2,1,3,4,1600,900,240", null);
+        var report = await EmulatorProbe.RunAsync(emulator, () => new FakeLock(), _ => ["안 불려야 함"]);
+        Assert.Equal(ProbeResult.NoCapture, report.Result);
+        Assert.StartsWith("화면 찍기: 실패", report.Lines[^1]);
+        Assert.DoesNotContain("안 불려야 함", report.Lines);
+    }
+
+    [Fact]
+    public async Task 크기가_다르면_알려_준다()
+    {
+        var wide = Paint.Png(Paint.Noise(1600, 900, seed: 5), alpha: true);
+        var (emulator, _) = Ld("0,LDPlayer,1,2,1,3,4,1600,900,240", wide);
+        var report = await EmulatorProbe.RunAsync(emulator, () => new FakeLock());
+        Assert.Equal(ProbeResult.Ok, report.Result);
+        Assert.Contains(report.Lines, line => line.Contains("900 x 1600 이 아니에요", StringComparison.Ordinal));
+    }
+}
+
 public class SystemHostTests
 {
     [Fact]
