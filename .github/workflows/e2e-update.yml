@@ -9,6 +9,11 @@ on:
         description: 먼저 깔 버전 (예 0.0.3). 가장 새 버전으로 업데이트되는지 봐요
         required: true
         type: string
+      feed:
+        description: 새 버전을 찾는 길. app = 앱이 원래 찾는 대로 · latest-download = 가장 새 릴리스의 파일 주소로만 (0.0.3 까지는 이쪽으로 — 빌드 컴퓨터에서는 GitHub API 가 자주 막혀요)
+        type: choice
+        options: [app, latest-download]
+        default: app
 
 permissions:
   contents: read
@@ -19,9 +24,8 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      # 0.0.3 까지는 GitHub API 로 새 버전을 찾는데, 빌드 컴퓨터는 여럿이 같은 인터넷 주소를 써서 자주 막힌다.
-      # 시험에서는 릴리스 파일 주소로 바로 찾게 한다 (0.0.4 부터는 앱이 원래 이렇게 찾는다)
-      SXS_UPDATE_FEED: https://github.com/${{ github.repository }}/releases/latest/download
+      # 비어 있으면 앱이 원래 찾는 대로 찾는다
+      SXS_UPDATE_FEED: ${{ inputs.feed == 'latest-download' && format('https://github.com/{0}/releases/latest/download', github.repository) || '' }}
     steps:
       - uses: actions/checkout@v7
 

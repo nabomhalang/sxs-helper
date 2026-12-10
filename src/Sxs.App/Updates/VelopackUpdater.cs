@@ -6,36 +6,74 @@ using Velopack.Sources;
 
 namespace Sxs.App.Updates;
 
-/// <summary>Velopack 으로 GitHub Releases 에서 새 버전을 찾아 받고 바꿔 끼운다.</summary>
+/// <summary>
+/// Velopack 으로 GitHub Releases 에서 새 버전을 찾아 받고 바꿔 끼운다.
+/// 찾는 길은 둘: 먼저 GitHub API (지난 릴리스 열 개를 다 보여 줘서 여러 버전을 건너뛰어도 delta 로 받을 수 있다),
+/// 안 되면 가장 새 릴리스의 파일 주소 (API 는 같은 인터넷 주소에서 한 시간에 60번까지만 답한다).
+/// </summary>
 internal sealed class VelopackUpdater : IUpdater
 {
-    private readonly UpdateManager _manager;
+    /// <summary>Velopack 이 delta 를 이 개수까지만 이어 붙인다 (UpdateOptions.MaximumDeltasBeforeFallback 의 기본값).</summary>
+    private const int MaxDeltas = 10;
+
+    private readonly UpdateManager _primary;
+    private readonly Func<UpdateManager>? _makeFallback;
+    private UpdateManager? _fallback;
+
+    /// <summary>마지막 확인에 쓴 쪽. 받기 · 바꿔 끼우기도 이쪽으로 한다.</summary>
+    private UpdateManager _manager;
     private UpdateInfo? _found;
 
     public VelopackUpdater()
     {
         var feed = Environment.GetEnvironmentVariable(AppInfo.FeedVariable);
-        _manager = string.IsNullOrWhiteSpace(feed)
-            ? new UpdateManager(new SimpleWebSource(AppInfo.FeedUrl))
-            : new UpdateManager(feed);
+        if (string.IsNullOrWhiteSpace(feed))
+        {
+            _primary = Manager(new GithubSource(AppInfo.RepoUrl, accessToken: null, prerelease: false));
+            _makeFallback = () => Manager(new SimpleWebSource(AppInfo.FeedUrl));
+        }
+        else
+        {
+            // 시험용: 주소(http) 나 폴더를 직접 준다
+            var isWeb = Uri.TryCreate(feed, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+            _primary = Manager(isWeb ? new SimpleWebSource(feed) : new SimpleFileSource(new DirectoryInfo(feed)));
+        }
+        _manager = _primary;
     }
 
+    private static UpdateManager Manager(IUpdateSource source) => new(new ProvenDeltaSource(source));
+
+    /// <summary>마지막 확인을 어느 길로 했는가 (점검용).</summary>
+    public string Source => ReferenceEquals(_manager, _fallback) ? "latest-download" : _makeFallback is null ? "custom" : "github-api";
+
     /// <summary>Setup.exe 로 깔았거나 Portable 묶음을 푼 것이면 true. 소스에서 바로 켠 것은 false.</summary>
-    public bool CanUpdate => _manager.IsInstalled;
+    public bool CanUpdate => _primary.IsInstalled;
 
-    public bool IsPortable => _manager.IsInstalled && _manager.IsPortable;
+    public bool IsPortable => _primary.IsInstalled && _primary.IsPortable;
 
-    public string CurrentVersion => _manager.CurrentVersion?.ToString() ?? AppInfo.Version;
+    public string CurrentVersion => _primary.CurrentVersion?.ToString() ?? AppInfo.Version;
 
     public async Task<UpdateOffer?> CheckAsync(CancellationToken ct)
     {
-        _found = await _manager.CheckForUpdatesAsync().WaitAsync(ct);
+        try
+        {
+            _found = await _primary.CheckForUpdatesAsync().WaitAsync(ct);
+            _manager = _primary;
+        }
+        catch (Exception e) when (_makeFallback is not null && e is not OperationCanceledException)
+        {
+            _fallback ??= _makeFallback();
+            _found = await _fallback.CheckForUpdatesAsync().WaitAsync(ct);
+            _manager = _fallback;
+        }
         if (_found is null) return null;
+
         var target = _found.TargetFullRelease;
-        // 바뀐 부분만 담은 묶음(delta)으로 받을 수 있으면 그 크기를, 아니면 전체 크기를 알려 준다
+        // Velopack 이 받는 방식 그대로 크기를 센다: 얹을 바탕이 있고 delta 가 이어지면 delta 들만, 아니면 전체
         var deltas = _found.DeltasToTarget ?? [];
-        var bytes = deltas.Length > 0 ? deltas.Sum(d => d.Size) : target.Size;
-        return new UpdateOffer(target.Version.ToString(), target.NotesMarkdown ?? "", bytes);
+        var deltaBytes = deltas.Sum(d => d.Size);
+        var viaDelta = _found.BaseRelease is not null && deltas.Length is > 0 and <= MaxDeltas && deltaBytes <= target.Size;
+        return new UpdateOffer(target.Version.ToString(), target.NotesMarkdown ?? "", viaDelta ? deltaBytes : target.Size);
     }
 
     public Task DownloadAsync(Action<int> progress, CancellationToken ct)

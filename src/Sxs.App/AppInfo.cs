@@ -9,9 +9,9 @@ internal static class AppInfo
     public const string RepoUrl = "https://github.com/nabomhalang/sxs-helper";
 
     /// <summary>
-    /// 새 버전을 찾아보는 곳: 가장 새 릴리스에 붙은 파일들의 주소.
-    /// GitHub API 로 물어보면 같은 인터넷 주소에서 한 시간에 60번까지만 답해 줘서 (여럿이 같이 쓰는 곳에서는 금방 막힌다),
-    /// 릴리스 파일을 바로 받는 주소를 쓴다.
+    /// 가장 새 릴리스에 붙은 파일들의 주소. GitHub API 가 답을 안 해 줄 때 여기서 새 버전을 찾는다.
+    /// (API 는 같은 인터넷 주소에서 한 시간에 60번까지만 답해서, 여럿이 같이 쓰는 곳에서는 막힐 수 있다.)
+    /// 여기에는 가장 새 버전의 묶음만 있어서 늘 전체 묶음을 받게 된다.
     /// </summary>
     public const string FeedUrl = RepoUrl + "/releases/latest/download";
 

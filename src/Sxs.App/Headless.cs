@@ -63,6 +63,7 @@ internal static class Headless
         if (!updater.CanUpdate) { Say("unavailable (not installed)"); return 2; }
 
         var offer = await updater.CheckAsync(CancellationToken.None);
+        if (updater is VelopackUpdater checkedBy) Say("source " + checkedBy.Source);
         if (offer is null) { Say("up-to-date " + updater.CurrentVersion); return 0; }
         Say($"offer {updater.CurrentVersion} -> {offer.Version} ({offer.DownloadBytes} bytes)");
         foreach (var line in ReleaseNotes.ToLines(offer.Notes)) Say("note " + line);
