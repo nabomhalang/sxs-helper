@@ -30,9 +30,9 @@
 
 - 윈도우 10 · 11 (64비트)
 - 관리자 권한이 필요 없어요. .NET 도 따로 깔지 않아도 돼요 (설치 파일 안에 들어 있어요).
-- 깔리는 곳은 `%LocalAppData%\SxsHelper` 이고, 바탕 화면과 시작 메뉴에 바로가기가 생겨요.
+- 깔리는 곳은 `%LocalAppData%\SxsHelper` 이고, 바탕 화면과 시작 메뉴에 **Sword x Staff Helper** 라는 바로가기가 생겨요.
 
-설치 없이 써 보려면 `SxsHelper-win-Portable.zip` 을 받아 아무 폴더에나 풀고 그 안의 실행 파일을 켜면 돼요.
+설치 없이 써 보려면 `SxsHelper-win-Portable.zip` 을 받아 아무 폴더에나 풀고 그 안의 `Sword x Staff Helper.exe` 를 켜면 돼요.
 
 ### 「Windows의 PC 보호」 창이 뜰 때
 
@@ -55,7 +55,7 @@
 
 ## 지우기
 
-윈도우 **설정 → 앱 → 설치된 앱** 에서 「소드 x 스태프 도우미」 를 제거해요.
+윈도우 **설정 → 앱 → 설치된 앱** 에서 「Sword x Staff Helper」 를 제거해요.
 설정까지 지우려면 `%AppData%\SxsHelper` 폴더도 지워 주세요.
 
 ## 소스에서 빌드하기

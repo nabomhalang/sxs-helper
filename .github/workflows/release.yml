@@ -16,7 +16,9 @@ concurrency:
 env:
   REPO_URL: https://github.com/${{ github.repository }}
   VPK_PACK_ID: SxsHelper
-  VPK_PACK_TITLE: 소드 x 스태프 도우미
+  # 바로가기 · 설치된 앱 목록에 보이는 이름. 묶음 안 파일 이름으로도 쓰이므로 영어로만 쓴다
+  # (한글이면 바뀐 부분만 담는 묶음을 만들 때 압축 도구가 그 파일을 못 찾는다)
+  VPK_PACK_TITLE: Sword x Staff Helper
   VPK_PACK_AUTHORS: nabomhalang
   VPK_MAIN_EXE: SxsHelper.exe
   VPK_CHANNEL: win
@@ -63,6 +65,19 @@ jobs:
 
       - name: 설치 파일 · 업데이트 묶음 만들기
         run: vpk pack --packVersion ${{ steps.ver.outputs.version }} --packDir publish --icon assets/app.ico --releaseNotes release-notes/${{ steps.ver.outputs.version }}.md
+
+      - name: 묶음 안 파일 이름이 전부 영어인지 보기
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $bad = @()
+          Get-ChildItem Releases -Include *.nupkg, *.zip -Recurse | ForEach-Object {
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($_.FullName)
+            try { $bad += $zip.Entries | Where-Object { $_.FullName -match '[^\x20-\x7E]' } | ForEach-Object { "$($zip.Name): $($_.FullName)" } }
+            finally { $zip.Dispose() }
+          }
+          Get-ChildItem Releases | Format-Table Name, Length
+          if ($bad) { $bad; throw '묶음 안에 영어가 아닌 파일 이름이 있어요' }
 
       - name: Releases 에 올리기
         env:
