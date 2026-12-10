@@ -13,6 +13,7 @@ public sealed class ReplayEmulator : IEmulator
     private readonly IReadOnlyList<string> _files;
     private readonly Action<string> _say;
     private readonly Action? _onCapture;
+    private readonly string _name;
     private int _calls;
     private int _loadedIndex = -1;
     private Shot _loaded = new(null, null, "");
@@ -20,12 +21,14 @@ public sealed class ReplayEmulator : IEmulator
     /// <param name="files">저장 화면 파일들 (보여 줄 순서대로).</param>
     /// <param name="say">기록 한 줄.</param>
     /// <param name="onCapture">찍을 때마다 (가짜 시계에 「찍는 데 드는 시간」 을 더할 때).</param>
-    public ReplayEmulator(IReadOnlyList<string> files, Action<string> say, Action? onCapture = null)
+    /// <param name="name">기록에 적히는 에뮬레이터 이름 (PowerShell 판의 재생은 고른 에뮬레이터 이름을 그대로 적는다).</param>
+    public ReplayEmulator(IReadOnlyList<string> files, Action<string> say, Action? onCapture = null, string name = "재생")
     {
         if (files.Count == 0) throw new ArgumentException("재생할 화면이 없어요.");
         _files = files;
         _say = say;
         _onCapture = onCapture;
+        _name = name;
     }
 
     /// <summary>폴더의 PNG 를 이름 순으로.</summary>
@@ -33,7 +36,7 @@ public sealed class ReplayEmulator : IEmulator
         Directory.GetFiles(dir, "*.png").OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToList();
 
     public EmulatorKind Kind => EmulatorKind.Ld;
-    public string Name => "재생";
+    public string Name => _name;
 
     /// <summary>화면을 다 보여 줬다 → 매크로가 다음 바퀴 맨 위에서 멈춘다.</summary>
     public bool Ended { get; private set; }

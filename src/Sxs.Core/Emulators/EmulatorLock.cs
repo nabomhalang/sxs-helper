@@ -20,6 +20,12 @@ public static class EmulatorLock
     /// </summary>
     public static IDisposable? TryTake(EmulatorOptions options) => Holder.Take(Name(options));
 
+    /// <summary>저장 화면 재생(시험)의 잠금 이름. 에뮬레이터 잠금과 따로라서, 진짜 매크로가 도는 중에도 재생은 돌릴 수 있다.</summary>
+    public const string ReplayName = @"Global\sxs-macro-replay";
+
+    /// <summary>재생 잠금을 잡는다. 다른 재생이 돌고 있으면 null.</summary>
+    public static IDisposable? TryTakeReplay() => Holder.Take(ReplayName);
+
     /// <summary>
     /// 뮤텍스는 잡은 스레드만 풀 수 있다. await 를 지나면 스레드가 바뀌므로, 잡고 푸는 일만 하는 스레드를 따로 둔다.
     /// 배경 스레드라서 프로그램이 그냥 꺼져도 잠금은 풀린다.

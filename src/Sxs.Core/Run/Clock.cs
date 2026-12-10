@@ -27,6 +27,7 @@ public sealed class VirtualClock(DateTime start) : IClock
 
     public Task Delay(int milliseconds, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         Advance(milliseconds);
         Delays.Add(milliseconds);
         return Task.CompletedTask;
