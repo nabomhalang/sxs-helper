@@ -7,7 +7,8 @@ namespace Sxs.Cli;
 /// <summary>sxs-cli probe: 실제 에뮬레이터를 읽기만 하며 점검한다 (누르지 않는다).</summary>
 internal static class Probe
 {
-    public static int Run(Args a)
+    /// <summary>「--emulator ld|mumu|bluestacks --index 0 …」 → 어느 에뮬레이터의 몇 번째 창인지.</summary>
+    public static EmulatorOptions EmulatorFrom(Args a)
     {
         var options = new EmulatorOptions
         {
@@ -25,7 +26,12 @@ internal static class Probe
             AdbSerial = a.Get("serial") ?? "",
         };
         if (a.Get("ld-dir") is { } ldDir) options = options with { LdDir = ldDir };
+        return options;
+    }
 
+    public static int Run(Args a)
+    {
+        var options = EmulatorFrom(a);
         Func<Picture, IEnumerable<string>>? describe = null;
         if (a.Get("data") is { } dataDir)
         {

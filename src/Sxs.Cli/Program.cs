@@ -15,6 +15,7 @@ try
         "names" => NamesParity.Run(Args.Parse(args[1..])),
         "run" => RunCommand.Run(Args.Parse(args[1..])),
         "people" => PeopleCommand.Run(Args.Parse(args[1..])),
+        "live" => LiveCommand.Run(Args.Parse(args[1..])),
         "ocr-pixels" => OcrPixels.Run(Args.Parse(args[1..])),
         "ocr-check" => OcrCommands.Check(),
         "ocr-claim" => OcrCommands.Claim(Args.Parse(args[1..])),
@@ -94,6 +95,10 @@ static int Usage()
             시계가 가짜라 바로 끝난다 (--capture-ms = 한 번 찍는 데 드는 것으로 칠 시간). 씨앗을 주면 늘 같은 기록.
             --people 을 주면 그 폴더의 블랙리스트로 수락 화면을 살피고, 본 사람을 거기에 남긴다.
             --ocr windows 를 주면 이름 글자 · 보상 수령 확인 창을 Windows 글자 읽기로 실제로 읽는다 (윈도우에서만 · 안 주면 이름 그림으로만).
+        sxs-cli live --data <data 폴더> [--dungeon haesingung] [--difficulty hard] [--emulator ld] [--index 0] [--press yes]
+                     [--opt …] [--max-cycles 0] [--max-hours 0] [--idle-min 10] [--people <장부 폴더>] [--log <파일>] [--stop-file <파일>] [--seconds 60]
+            던전 매크로를 실제 에뮬레이터로 돌린다. **기본은 보기만 한다** (찍고 읽기만 · 누르려던 것은 기록에 「(누르지 않음)」 · 60초 뒤 멈춤).
+            --press yes 를 줘야 실제로 누른다. 멈추기: Ctrl+C · --stop-file 로 준 파일 만들기. PowerShell 판 매크로가 돌고 있으면 시작하지 않는다.
         sxs-cli ocr-pixels --shots <저장 화면 폴더> --out <파일> [--only <폴더 이름>]      (윈도우에서만)
             글자 읽기에 넣을 그림의 지문을 적는다 (tools/parity/dump-ocr-pixels.ps1 의 것과 견준다). 글자는 읽지 않는다.
         sxs-cli ocr-check                                                                  (윈도우에서만)

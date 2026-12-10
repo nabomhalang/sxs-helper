@@ -24,11 +24,31 @@ internal sealed class ScriptEmulator : IEmulator
     public EmulatorKind Kind => EmulatorKind.Ld;
     public string Name { get; init; } = "LD플레이어";
 
-    public Task<string?> PrepareAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
-    public Task<bool?> IsRunningAsync(CancellationToken ct = default) => Task.FromResult<bool?>(true);
-    public Task<string?> ShellAsync(string command, int timeoutMs = 20000, CancellationToken ct = default) => Task.FromResult<string?>("");
+    /// <summary>준비에서 낼 문제 (없으면 준비됨).</summary>
+    public string? PrepareProblem { get; init; }
+
+    /// <summary>켜져 있나 (null = 모름).</summary>
+    public bool? Running { get; init; } = true;
+
+    public List<int> Keys { get; } = [];
+    public List<string> Shells { get; } = [];
+
+    public Task<string?> PrepareAsync(CancellationToken ct = default) => Task.FromResult(PrepareProblem);
+    public Task<bool?> IsRunningAsync(CancellationToken ct = default) => Task.FromResult(Running);
+
+    public Task<string?> ShellAsync(string command, int timeoutMs = 20000, CancellationToken ct = default)
+    {
+        Shells.Add(command);
+        return Task.FromResult<string?>("");
+    }
+
     public Task<ScreenSetting?> ReadScreenAsync(CancellationToken ct = default) => Task.FromResult<ScreenSetting?>(null);
-    public Task<bool> KeyAsync(int key, CancellationToken ct = default) => Task.FromResult(true);
+
+    public Task<bool> KeyAsync(int key, CancellationToken ct = default)
+    {
+        Keys.Add(key);
+        return Task.FromResult(true);
+    }
 
     public Task<Shot> CaptureAsync(CancellationToken ct = default)
     {

@@ -24,15 +24,13 @@ internal static class RunCommand
         public ClaimConfirm? Find(Picture frame) => null;
     }
 
-    public static int Run(Args a)
+    /// <summary>「--opt a,b --max-cycles n --max-hours h --idle-min m」 → 매크로 옵션.</summary>
+    public static RunOptions OptionsFrom(Args a)
     {
-        string replayDir = a.Get("replay") ?? throw new ArgumentException("--replay <저장 화면 폴더> 가 필요해요 (실제 에뮬레이터로 돌리는 것은 아직 없어요).");
-        string dataDir = a.Need("data");
-        var data = GameData.Load(dataDir);
         var opts = (a.Get("opt") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
         if (opts.FirstOrDefault(o => !Known.Contains(o)) is { } unknown)
             throw new ArgumentException($"--opt 에 모르는 것이 있어요: {unknown} (쓸 수 있는 것: {string.Join(" · ", Known)})");
-        var options = new RunOptions
+        return new RunOptions
         {
             MaxCycles = a.Int("max-cycles", 0),
             MaxHours = double.Parse(a.Get("max-hours") ?? "0", CultureInfo.InvariantCulture),
@@ -44,6 +42,27 @@ internal static class RunCommand
             SkipPartner = opts.Contains("skip-partner"),
             StopAtTarget = opts.Contains("stop-at-target"),
         };
+    }
+
+    /// <summary>화면 지도 읽기. 못 읽어도 매크로는 돈다 (까닭만 돌려준다).</summary>
+    public static (Atlas? Atlas, string Problem) AtlasFrom(string dataDir)
+    {
+        try
+        {
+            return (Atlas.Load(Path.Combine(dataDir, "atlas")), "");
+        }
+        catch (Exception e) when (e is GameDataException or IOException)
+        {
+            return (null, e.Message);
+        }
+    }
+
+    public static int Run(Args a)
+    {
+        string replayDir = a.Get("replay") ?? throw new ArgumentException("--replay <저장 화면 폴더> 가 필요해요 (실제 에뮬레이터로 돌리는 것은 아직 없어요).");
+        string dataDir = a.Need("data");
+        var data = GameData.Load(dataDir);
+        var options = OptionsFrom(a);
 
         var clock = new VirtualClock(DateTime.Parse(a.Get("start") ?? "2026-01-01 09:00:00", CultureInfo.InvariantCulture));
         int captureMs = a.Int("capture-ms", 0);
@@ -52,16 +71,7 @@ internal static class RunCommand
         var replay = new ReplayEmulator(ReplayEmulator.FilesIn(replayDir), message => log.Line(clock.Now, message),
             () => clock.Advance(captureMs), a.Get("emulator-name") ?? "LD플레이어");
 
-        Atlas? atlas = null;
-        string atlasProblem = "";
-        try
-        {
-            atlas = Atlas.Load(Path.Combine(dataDir, "atlas"));
-        }
-        catch (Exception e) when (e is GameDataException or IOException)
-        {
-            atlasProblem = e.Message;
-        }
+        var (atlas, atlasProblem) = AtlasFrom(dataDir);
 
         using var held = EmulatorLock.TryTakeReplay();
         if (held is null)

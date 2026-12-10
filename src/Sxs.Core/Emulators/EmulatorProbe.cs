@@ -61,7 +61,7 @@ public static class EmulatorProbe
             lines.Add($"화면 찍기: 실패 — {shot.Problem}");
             return new ProbeReport(ProbeResult.NoCapture, lines, shot);
         }
-        lines.Add($"화면 찍기: {picture.Width} x {picture.Height} ({shot.Png!.Length / 1024} KB)");
+        lines.Add($"화면 찍기: {picture.Width} x {picture.Height}" + (shot.Png is { } png ? $" ({png.Length / 1024} KB)" : ""));
         if (picture.Width != ExpectedWidth || picture.Height != ExpectedHeight)
             lines.Add($"  찍힌 화면이 {ExpectedWidth} x {ExpectedHeight} 이 아니에요 — 이 크기가 아니면 화면을 알아보지 못해요");
         if (describe is not null) lines.AddRange(describe(picture));
