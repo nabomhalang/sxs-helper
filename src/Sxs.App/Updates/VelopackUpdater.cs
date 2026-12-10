@@ -16,7 +16,7 @@ internal sealed class VelopackUpdater : IUpdater
     {
         var feed = Environment.GetEnvironmentVariable(AppInfo.FeedVariable);
         _manager = string.IsNullOrWhiteSpace(feed)
-            ? new UpdateManager(new GithubSource(AppInfo.RepoUrl, accessToken: null, prerelease: false))
+            ? new UpdateManager(new SimpleWebSource(AppInfo.FeedUrl))
             : new UpdateManager(feed);
     }
 
@@ -32,7 +32,10 @@ internal sealed class VelopackUpdater : IUpdater
         _found = await _manager.CheckForUpdatesAsync().WaitAsync(ct);
         if (_found is null) return null;
         var target = _found.TargetFullRelease;
-        return new UpdateOffer(target.Version.ToString(), target.NotesMarkdown ?? "", target.Size);
+        // 바뀐 부분만 담은 묶음(delta)으로 받을 수 있으면 그 크기를, 아니면 전체 크기를 알려 준다
+        var deltas = _found.DeltasToTarget ?? [];
+        var bytes = deltas.Length > 0 ? deltas.Sum(d => d.Size) : target.Size;
+        return new UpdateOffer(target.Version.ToString(), target.NotesMarkdown ?? "", bytes);
     }
 
     public Task DownloadAsync(Action<int> progress, CancellationToken ct)

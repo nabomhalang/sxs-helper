@@ -1,0 +1,40 @@
+# 손으로 돌리는 끝에서 끝까지 시험 (Actions → e2e-update → Run workflow):
+# 지난 버전을 Setup.exe 로 깔고 → 업데이트 알림 창 → 「지금 업데이트」 → 가장 새 버전으로 다시 켜지는지.
+name: e2e-update
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 먼저 깔 버전 (예 0.0.3). 가장 새 버전으로 업데이트되는지 봐요
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # 0.0.3 까지는 GitHub API 로 새 버전을 찾는데, 빌드 컴퓨터는 여럿이 같은 인터넷 주소를 써서 자주 막힌다.
+      # 시험에서는 릴리스 파일 주소로 바로 찾게 한다 (0.0.4 부터는 앱이 원래 이렇게 찾는다)
+      SXS_UPDATE_FEED: https://github.com/${{ github.repository }}/releases/latest/download
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 깔고 → 알림 창 → 업데이트 → 다시 켜짐
+        shell: pwsh
+        env:
+          FROM: ${{ inputs.from }}
+        run: ./tools/e2e-update.ps1 -From $env:FROM
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-shots
+          path: shots
+          retention-days: 14
+          if-no-files-found: ignore

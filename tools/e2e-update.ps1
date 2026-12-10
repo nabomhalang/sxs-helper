@@ -1,0 +1,125 @@
+<#
+끝에서 끝까지 시험: 지난 버전을 Setup.exe 로 깔고 → 업데이트 알림 창이 뜨는지 → 「지금 업데이트」 를 눌러
+가장 새 버전으로 바뀌어 다시 켜지는지 → 설정이 남는지.
+
+실제로 깔고 창을 띄우므로 깃허브 빌드 컴퓨터에서 돌린다 (.github/workflows/e2e-update.yml).
+내 컴퓨터에서 돌리면 진짜로 깔린다.
+
+    pwsh tools/e2e-update.ps1 -From 0.0.3
+#>
+param(
+    [Parameter(Mandatory)][string]$From,
+    [string]$Repo = $env:GITHUB_REPOSITORY,
+    [string]$ShotDir = 'shots'
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+
+function Save-Shot([string]$Name) {
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+    New-Item -ItemType Directory -Force $ShotDir | Out-Null
+    $bitmap.Save((Join-Path (Resolve-Path $ShotDir) "$Name.png"))
+    $graphics.Dispose(); $bitmap.Dispose()
+}
+
+function Wait-Until([scriptblock]$Test, [int]$Seconds, [string]$What) {
+    $end = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $end) {
+        $result = & $Test
+        if ($result) { return $result }
+        Start-Sleep -Milliseconds 500
+    }
+    Save-Shot 'failed'
+    throw "기다렸지만 안 됐어요 ($Seconds 초): $What"
+}
+
+# 창이 떠 있는 앱 프로세스
+function Get-App {
+    Get-Process SxsHelper -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+}
+
+# 창 안의 부품을 이름(x:Name)으로 찾는다. 안 보이는 부품은 없는 것으로 나온다
+function Find-Part([string]$Id) {
+    $app = Get-App
+    if (-not $app) { return $null }
+    try {
+        $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+        $byId = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::AutomationIdProperty), $Id
+        return $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byId)
+    } catch { return $null }     # 창이 막 닫히는 중
+}
+
+function Get-PartText([string]$Id) {
+    $part = Find-Part $Id
+    if ($part) { $part.Current.Name }
+}
+
+$latest = (gh release view -R $Repo --json tagName --jq .tagName).TrimStart('v')
+if ($latest -eq $From) { throw "v$From 이 가장 새 버전이에요. 그보다 앞 버전을 넣어 주세요" }
+"시험: $From 을 깔고 → $latest 로 업데이트"
+
+# 1. 설치 파일을 받아 조용히 깐다
+gh release download "v$From" -R $Repo -p 'SxsHelper-win-Setup.exe' -D setup
+$setup = Start-Process setup/SxsHelper-win-Setup.exe -ArgumentList '--silent' -PassThru
+if (-not $setup.WaitForExit(180000)) { throw '설치가 3분 안에 끝나지 않았어요' }
+if ($setup.ExitCode -ne 0) { throw "설치가 $($setup.ExitCode) 로 끝났어요" }
+
+$root = Join-Path $env:LOCALAPPDATA 'SxsHelper'
+'--- 깔린 곳'; Get-ChildItem $root | ForEach-Object { '{0,-40} {1}' -f $_.Name, $_.Length }
+if (-not (Test-Path (Join-Path $root 'current\SxsHelper.exe'))) { throw "깔린 곳에 앱이 없어요: $root" }
+
+$links = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) |
+    ForEach-Object { Get-ChildItem $_ -Filter *.lnk -Recurse -ErrorAction SilentlyContinue } |
+    Where-Object { $_.Name -like '*Staff*' -or $_.Name -like '*스태프*' }
+'--- 바로가기'; $links | ForEach-Object { $_.FullName }
+if (@($links).Count -lt 2) { throw '바탕 화면 · 시작 메뉴 바로가기가 둘 다 있어야 해요' }
+
+$entry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.InstallLocation -like "$root*" } | Select-Object -First 1
+'--- 설치된 앱 목록'; if ($entry) { "$($entry.DisplayName) $($entry.DisplayVersion)" }
+if (-not $entry) { throw '설치된 앱 목록(제거 항목)에 없어요' }
+
+# 2. 설치가 끝나면 앱이 스스로 켜진다
+Wait-Until { Get-App } 30 '설치 뒤 앱이 켜짐' | Out-Null
+$shown = Wait-Until { Get-PartText 'VersionText' } 20 '창에 지금 버전이 보임'
+if ($shown -ne $From) { throw "창의 버전이 $From 이 아니에요: $shown" }
+
+# 3. 켜지면서 새 버전을 찾고 알림 창을 띄운다
+$meta = Wait-Until { Get-PartText 'SheetMeta' } 60 '업데이트 알림 창이 뜸'
+"알림 창: $(Get-PartText 'SheetTitle') · $meta"
+if ($meta -notlike "$From*$latest*") { throw "알림 창에 $From → $latest 가 안 보여요: $meta" }
+Start-Sleep -Milliseconds 600      # 뜨는 움직임이 끝난 뒤에 찍는다
+Save-Shot '1-offer'
+
+# 4. 「지금 업데이트」 를 누른다
+$button = Find-Part 'SheetPrimary'
+if (-not $button) { throw '「지금 업데이트」 단추를 못 찾았어요' }
+$oldId = (Get-App).Id
+$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+Start-Sleep -Milliseconds 300
+Save-Shot '2-after-click'
+
+# 5. 받아서 바꿔 끼우고, 새 버전으로 다시 켜진다
+Wait-Until { $app = Get-App; $app -and $app.Id -ne $oldId -and (Get-PartText 'VersionText') -eq $latest } 180 "$latest 로 다시 켜짐" | Out-Null
+Start-Sleep -Seconds 2
+Save-Shot '3-updated'
+$banner = Get-PartText 'UpdatedText'
+"다시 켜진 뒤: 버전 $(Get-PartText 'VersionText') · 알림 '$banner' · 상태 '$(Get-PartText 'StatusText')'"
+if (-not $banner -or $banner -notlike "*$latest*") { throw '「업데이트했어요」 알림이 안 보여요' }
+if (Find-Part 'SheetMeta') { throw '업데이트한 뒤에도 알림 창이 떠 있어요' }
+
+# 6. 설정 파일이 남아 있고, 새 버전을 적어 뒀다
+$settingsFile = Join-Path $env:APPDATA 'SxsHelper\settings.json'
+'--- 설정 파일'; Get-Content $settingsFile
+$settings = Get-Content $settingsFile -Raw | ConvertFrom-Json
+if ($settings.lastRunVersion -ne $latest) { throw "설정에 적힌 버전이 $latest 가 아니에요: $($settings.lastRunVersion)" }
+
+'--- 업데이트 기록 (끝부분)'
+Get-Content (Join-Path $env:LOCALAPPDATA 'velopack\velopack_SxsHelper.log') -ErrorAction SilentlyContinue |
+    Where-Object { $_ -match 'delta|full release|applied successfully|ERROR' } | Select-Object -Last 8
+
+Get-Process SxsHelper -ErrorAction SilentlyContinue | Stop-Process -Force
+"통과: $From → $latest"
