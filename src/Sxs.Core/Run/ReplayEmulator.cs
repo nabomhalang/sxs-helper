@@ -1,0 +1,110 @@
+using Sxs.Core.Emulators;
+using Sxs.Core.Vision;
+
+namespace Sxs.Core.Run;
+
+/// <summary>
+/// 시험용: 에뮬레이터 대신 저장해 둔 화면을 차례로 보여 준다. PowerShell 판의 lib/replay.ps1.
+/// 화면 한 장을 **두 번 찍을 때까지** 보여 주고 다음 장으로 간다 (매크로가 누르기 직전 한 번 더 보는 것까지 같은 화면).
+/// 누르기 · 셸 명령은 보내지 않고 기록에 「(시험)」 으로만 남긴다. 다 보여 주면 <see cref="Ended"/> 가 켜지고 마지막 장을 계속 보여 준다.
+/// </summary>
+public sealed class ReplayEmulator : IEmulator
+{
+    private readonly IReadOnlyList<string> _files;
+    private readonly Action<string> _say;
+    private readonly Action? _onCapture;
+    private int _calls;
+    private int _loadedIndex = -1;
+    private Shot _loaded = new(null, null, "");
+
+    /// <param name="files">저장 화면 파일들 (보여 줄 순서대로).</param>
+    /// <param name="say">기록 한 줄.</param>
+    /// <param name="onCapture">찍을 때마다 (가짜 시계에 「찍는 데 드는 시간」 을 더할 때).</param>
+    public ReplayEmulator(IReadOnlyList<string> files, Action<string> say, Action? onCapture = null)
+    {
+        if (files.Count == 0) throw new ArgumentException("재생할 화면이 없어요.");
+        _files = files;
+        _say = say;
+        _onCapture = onCapture;
+    }
+
+    /// <summary>폴더의 PNG 를 이름 순으로.</summary>
+    public static IReadOnlyList<string> FilesIn(string dir) =>
+        Directory.GetFiles(dir, "*.png").OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToList();
+
+    public EmulatorKind Kind => EmulatorKind.Ld;
+    public string Name => "재생";
+
+    /// <summary>화면을 다 보여 줬다 → 매크로가 다음 바퀴 맨 위에서 멈춘다.</summary>
+    public bool Ended { get; private set; }
+
+    /// <summary>읽지 못한 화면 파일 (끝이 잘린 그림). 그 자리에는 아무 화면도 아닌 그림을 보여 줬다.</summary>
+    public List<string> Unreadable { get; } = [];
+
+    public Task<string?> PrepareAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    public Task<bool?> IsRunningAsync(CancellationToken ct = default) => Task.FromResult<bool?>(true);
+
+    public Task<ScreenSetting?> ReadScreenAsync(CancellationToken ct = default) => Task.FromResult<ScreenSetting?>(null);
+
+    public Task<Shot> CaptureAsync(CancellationToken ct = default)
+    {
+        int index = _calls / 2;
+        _calls++;
+        if (index >= _files.Count)
+        {
+            Ended = true;
+            index = _files.Count - 1;
+        }
+        if (index != _loadedIndex)
+        {
+            _loaded = Load(_files[index]);
+            _loadedIndex = index;
+        }
+        _onCapture?.Invoke();
+        return Task.FromResult(_loaded);
+    }
+
+    private Shot Load(string file)
+    {
+        byte[] png = File.ReadAllBytes(file);
+        try
+        {
+            return new Shot(Picture.Load(png), png, "");
+        }
+        catch (InvalidDataException)
+        {
+            // 끝이 잘린 그림: PowerShell 판은 아래가 빈 채로 읽어 「모르는 화면」 으로 봤다 → 여기서도 아무 화면과도 안 맞는 그림을 준다
+            if (!Unreadable.Contains(file)) Unreadable.Add(file);
+            return new Shot(Nothing, png, "");
+        }
+    }
+
+    /// <summary>어느 기준 그림과도 안 맞는 900 x 1600 (한 가지 밝은 자주색).</summary>
+    private static readonly Picture Nothing = Fill(900, 1600, 255, 0, 255);
+
+    private static Picture Fill(int width, int height, byte r, byte g, byte b)
+    {
+        var rgb = new byte[width * height * 3];
+        for (int i = 0; i < rgb.Length; i += 3)
+        {
+            rgb[i] = r;
+            rgb[i + 1] = g;
+            rgb[i + 2] = b;
+        }
+        return new Picture(width, height, rgb);
+    }
+
+    public Task<string?> ShellAsync(string command, int timeoutMs = 20000, CancellationToken ct = default)
+    {
+        int index = Math.Min(Math.Max(0, _calls - 1) / 2, _files.Count - 1);
+        _say($"  (시험) {Path.GetFileName(_files[index])} · {command}");
+        return Task.FromResult<string?>("");
+    }
+
+    public async Task<bool> PressAsync(int x, int y, int x2, int y2, int durationMs, CancellationToken ct = default) =>
+        await ShellAsync($"input swipe {x} {y} {x2} {y2} {durationMs}", ct: ct) is not null;
+
+    public async Task<bool> KeyAsync(int key, CancellationToken ct = default) =>
+        await ShellAsync($"input keyevent {key}", ct: ct) is not null;
+}
