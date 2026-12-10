@@ -190,12 +190,18 @@ public sealed class DungeonRunner
             }
             if (read!.Me < 0) Log("  (같이 잡힌 사람 이름이 안 보여서 확인 못 했어요)");
             // 같은 수락 창을 두 번 읽어도 「최근 만난 사람」 엔 한 번만 (거절 · 취소 뒤 새로 뜬 창은 따로 남김)
+            //   읽다가 오류가 나면 못 남긴 것이니 번호를 그대로 둔다 → 같은 창을 다시 읽을 때 한 번 더 남겨 본다 (PowerShell 판과 같음)
             bool remember = seenNo != acceptNo;
-            seenNo = acceptNo;
-            if (people is null) return (null, false);
+            if (people is null)
+            {
+                seenNo = acceptNo;
+                return (null, false);
+            }
             try
             {
-                return (people.Check(source, read, remember), false);
+                var hit = people.Check(source, read, remember);
+                seenNo = acceptNo;
+                return (hit, false);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

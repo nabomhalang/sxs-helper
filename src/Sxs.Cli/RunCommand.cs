@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Sxs.Core.Emulators;
+using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
 using Sxs.Core.Vision;
@@ -91,6 +92,8 @@ internal static class RunCommand
             Atlas = atlas,
             AtlasProblem = atlasProblem,
             ClaimConfirm = confirm,
+            // 글자 읽기는 아직 없다 → 이름 그림으로만 맞춘다 (기록 첫머리에 그렇게 적힌다)
+            People = a.Get("people") is { } peopleDir ? new PeopleBook(new PeopleStore(peopleDir), clock, reader: null) : null,
         });
         int cycles = runner.RunAsync().GetAwaiter().GetResult();
         if (a.Get("log") is { } file) File.WriteAllLines(file, log.Lines, new UTF8Encoding(false));
