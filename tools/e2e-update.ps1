@@ -120,7 +120,8 @@ if ($settings.lastRunVersion -ne $latest) { throw "설정에 적힌 버전이 $l
 
 '--- 업데이트 기록 (끝부분)'
 Get-Content (Join-Path $env:LOCALAPPDATA 'velopack\velopack_SxsHelper.log') -ErrorAction SilentlyContinue |
-    Where-Object { $_ -match 'delta|full release|applied successfully|ERROR' } | Select-Object -Last 8
+    Where-Object { $_ -match 'delta|full|Downloading|applied successfully|WARN|ERROR|Unable|fall' } |
+    ForEach-Object { if ($_.Length -gt 230) { $_.Substring(0, 230) } else { $_ } } | Select-Object -Last 30
 
 Get-Process SxsHelper -ErrorAction SilentlyContinue | Stop-Process -Force
 
