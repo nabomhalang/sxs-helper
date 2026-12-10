@@ -1,0 +1,75 @@
+# 올릴 때마다: 시험을 돌리고, 윈도우용으로 묶어 지는지 본다. 릴리스는 만들지 않는다.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: 시험
+        run: dotnet test -c Release
+
+      - name: 윈도우용으로 묶기 (.NET 을 같이 넣음)
+        run: dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained -o publish
+
+      - name: 켜지는지 보기 (창 없이 버전만 물어본다)
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'version.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--version', '--out', $out -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "SxsHelper.exe --version 이 $($p.ExitCode) 로 끝났어요" }
+          Get-Content $out
+
+      - name: 창이 실제로 켜지는지 보기 (5초 동안 살아 있고, 설정 파일을 적어야 한다)
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data
+        run: |
+          $p = Start-Process -FilePath publish/SxsHelper.exe -PassThru
+          Start-Sleep -Seconds 5
+          $p.Refresh()
+          if ($p.HasExited) { throw "창이 켜지자마자 꺼졌어요 (끝난 값 $($p.ExitCode))" }
+          "창 제목: '$($p.MainWindowTitle)' · 창 손잡이: $($p.MainWindowHandle)"
+
+          # 켜진 모습을 그림으로 남긴다 (아래에서 올림)
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          New-Item -ItemType Directory -Force shot | Out-Null
+          $bitmap.Save("$PWD/shot/window.png")
+
+          Stop-Process -Id $p.Id -Force
+          $settings = Join-Path $env:SXS_DATA_DIR 'settings.json'
+          if (-not (Test-Path $settings)) { throw "설정 파일이 안 생겼어요: $settings" }
+          Get-Content $settings
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: window-shot
+          path: shot
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SxsHelper-win-x64
+          path: publish
+          retention-days: 14

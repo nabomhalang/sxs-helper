@@ -1,0 +1,44 @@
+using System.Windows;
+using System.Windows.Media;
+using Sxs.App.Updates;
+using Sxs.Core;
+using Sxs.Core.Updates;
+using Velopack;
+
+namespace Sxs.App;
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        // Velopack 이 설치 · 업데이트 · 제거 때 앱을 잠깐 켜서 일을 시킨다. 다른 무엇보다 먼저 불러야 한다
+        VelopackApp.Build().Run();
+
+        if (Headless.TryRun(args, out var code)) return code;
+
+        var store = new SettingsStore(AppPaths.SettingsFile);
+        var app = CreateApp();
+        var window = new MainWindow(store, store.Load(), new UpdateFlow(CreateUpdater()), animate: true);
+        return app.Run(window);
+    }
+
+    internal static IUpdater CreateUpdater()
+    {
+        try { return new VelopackUpdater(); }
+        catch (Exception) { return new NoUpdater(); }
+    }
+
+    /// <summary>창을 띄울 바탕 (꾸밈 값 · 글꼴). 화면을 그림으로 뽑을 때도 같은 것을 쓴다.</summary>
+    internal static Application CreateApp()
+    {
+        var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        // 글꼴: 실행 파일 안에 같이 든 Pretendard. 못 읽으면 윈도우 글꼴로 열린다
+        app.Resources["UiFont"] = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Pretendard, Malgun Gothic, Segoe UI");
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/SxsHelper;component/Theme.xaml", UriKind.Relative),
+        });
+        return app;
+    }
+}

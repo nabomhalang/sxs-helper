@@ -1,0 +1,201 @@
+<Window x:Class="Sxs.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="소드 x 스태프 도우미" Width="588" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        FontFamily="{DynamicResource UiFont}" FontSize="13" Foreground="{StaticResource Ink}"
+        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <!-- 그림자는 바탕 판에만 건다 (내용에 효과를 걸면 글자가 흐려진다) -->
+  <Grid x:Name="Root" Margin="14">
+    <Border CornerRadius="20" Background="{StaticResource Bg}">
+      <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="4" Direction="270" Opacity="0.5" Color="Black"/></Border.Effect>
+    </Border>
+    <Border CornerRadius="20" Background="{StaticResource Bg}" BorderBrush="#17FFFFFF" BorderThickness="1">
+      <Grid>
+        <!-- ===== 본 화면 ===== -->
+        <Grid x:Name="Body" Margin="24,16,24,22">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+
+          <!-- 창 머리: 여기를 잡고 창을 옮긴다 -->
+          <Grid x:Name="TitleBar" Background="Transparent">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Viewbox Width="18" Height="18">
+                <Canvas Width="20" Height="20">
+                  <Path Data="M5,15 L15,5" Stroke="{StaticResource AccentRing}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  <Path Data="M5,5 L15,15" Stroke="{StaticResource Ink}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock Text="소드 x 스태프 도우미" Foreground="{StaticResource Muted}" FontSize="12.5" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="MinBtn" Style="{StaticResource ChromeBtn}" ToolTip="최소화">
+                <Viewbox Width="14" Height="14">
+                  <Canvas Width="20" Height="20">
+                    <Path Data="M5,10 H15" Stroke="{StaticResource Ink}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  </Canvas>
+                </Viewbox>
+              </Button>
+              <Button x:Name="CloseBtn" Style="{StaticResource ChromeBtn}" ToolTip="닫기" Margin="8,0,0,0">
+                <Viewbox Width="14" Height="14">
+                  <Canvas Width="20" Height="20">
+                    <Path Data="M5.5,5.5 L14.5,14.5 M14.5,5.5 L5.5,14.5" Stroke="{StaticResource Ink}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  </Canvas>
+                </Viewbox>
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- 제목 -->
+          <StackPanel Grid.Row="1" Margin="2,26,2,0">
+            <TextBlock Text="소드 x 스태프 도우미" Style="{StaticResource BigTitle}"/>
+            <TextBlock Style="{StaticResource Lead}" Margin="0,8,0,0">
+              <Run Text="새로 만드는 설치형 버전이에요. 지금은 설치와 업데이트만 들어 있어요."/><LineBreak/><Run Text="던전 · 숙제 기능은 다음 버전부터 차례로 옮겨 와요."/>
+            </TextBlock>
+          </StackPanel>
+
+          <!-- 방금 업데이트했다는 알림 (버전이 바뀐 뒤 처음 켰을 때만) -->
+          <Border x:Name="UpdatedBanner" Grid.Row="2" Margin="0,18,0,0" Background="{StaticResource AccentSoft}" CornerRadius="12" Padding="14,9,8,9" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                <Canvas Width="20" Height="20">
+                  <Path Data="M4.5,10.5 L8.5,14.5 L15.5,6" Stroke="{StaticResource AccentText}" StrokeThickness="2.2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock x:Name="UpdatedText" Grid.Column="1" Text="0.0.2 버전으로 업데이트했어요" Foreground="{StaticResource AccentText}" FontSize="13" FontWeight="SemiBold"
+                         Margin="9,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              <Button x:Name="BannerClose" Grid.Column="2" Style="{StaticResource BtnTintS}" Background="Transparent" Content="닫기"/>
+            </Grid>
+          </Border>
+
+          <StackPanel Grid.Row="3" Margin="0,22,0,0">
+            <!-- 묶음: 업데이트 -->
+            <TextBlock Text="업데이트" Style="{StaticResource GroupHead}"/>
+            <Border Style="{StaticResource Group}">
+              <StackPanel>
+                <Border Style="{StaticResource Row}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="지금 버전" Style="{StaticResource RowTitle}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="VersionText" Grid.Column="1" Text="0.0.0" Style="{StaticResource RowValue}"/>
+                  </Grid>
+                </Border>
+                <Border Style="{StaticResource RowLine}"/>
+                <Border Style="{StaticResource Row}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                      <TextBlock Text="새 버전" Style="{StaticResource RowTitle}"/>
+                      <TextBlock x:Name="StatusText" Text="아직 확인하지 않았어요" Style="{StaticResource RowSub}"/>
+                    </StackPanel>
+                    <Button x:Name="CheckBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="업데이트 확인" VerticalAlignment="Center"/>
+                  </Grid>
+                </Border>
+                <Border Style="{StaticResource RowLine}"/>
+                <Border Style="{StaticResource Row}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                      <TextBlock Text="켤 때 새 버전 확인하기" Style="{StaticResource RowTitle}"/>
+                      <TextBlock Text="끄면 「업데이트 확인」 을 눌렀을 때만 확인해요" Style="{StaticResource RowSub}"/>
+                    </StackPanel>
+                    <CheckBox x:Name="AutoCheck" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                              AutomationProperties.Name="켤 때 새 버전 확인하기"/>
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!-- 묶음: 설정 파일 -->
+            <TextBlock Text="설정" Style="{StaticResource GroupHead}" Margin="4,20,0,7"/>
+            <Border Style="{StaticResource Group}">
+              <Border Style="{StaticResource Row}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="설정이 저장되는 곳" Style="{StaticResource RowTitle}"/>
+                    <TextBlock x:Name="DataPathText" Text="C:\Users\…\AppData\Roaming\SxsHelper" Style="{StaticResource RowSub}"/>
+                  </StackPanel>
+                  <Button x:Name="OpenDataBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="폴더 열기" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+            </Border>
+            <TextBlock Style="{StaticResource Foot}" Margin="4,9,4,0" Text="설정은 프로그램 폴더 밖에 따로 두어서, 업데이트해도 그대로 남아요."/>
+          </StackPanel>
+        </Grid>
+
+        <!-- ===== 업데이트 알림 창 (본 화면 위를 덮는다) ===== -->
+        <Grid x:Name="Sheet" Visibility="Collapsed">
+          <Border x:Name="SheetScrim" CornerRadius="19" Background="{StaticResource Scrim}"/>
+          <Grid x:Name="SheetCard" Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform><ScaleTransform x:Name="SheetScale" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
+            <Border CornerRadius="18" Background="{StaticResource Raised}">
+              <Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.55" Color="Black"/></Border.Effect>
+            </Border>
+            <Border CornerRadius="18" Background="{StaticResource Raised}" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="22,22,22,18">
+              <StackPanel>
+                <TextBlock x:Name="SheetTitle" Text="새 버전이 나왔어요" Foreground="{StaticResource Ink}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="SheetMeta" Text="0.0.1 → 0.0.2 · 3.2 MB" Foreground="{StaticResource Muted}" FontSize="12.5" FontWeight="Medium" Margin="0,5,0,0"
+                           Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis"/>
+
+                <!-- 바뀐 점 -->
+                <Border x:Name="SheetNotesBox" Margin="0,16,0,0" Background="#14FFFFFF" CornerRadius="12" Padding="14,11">
+                  <ScrollViewer MaxHeight="148" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel x:Name="SheetNotes"/>
+                  </ScrollViewer>
+                </Border>
+
+                <!-- 안내 한 줄 (기다리는 까닭 · 실패한 까닭) -->
+                <TextBlock x:Name="SheetHint" Margin="0,14,0,0" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" LineHeight="18" Visibility="Collapsed"/>
+
+                <!-- 내려받는 정도 -->
+                <Grid x:Name="SheetProgress" Margin="0,18,0,0" Visibility="Collapsed">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border Height="6" CornerRadius="3" Background="{StaticResource Fill}" VerticalAlignment="Center">
+                    <Border x:Name="SheetBar" Height="6" CornerRadius="3" Background="{StaticResource AccentRing}" HorizontalAlignment="Left" Width="0"/>
+                  </Border>
+                  <TextBlock x:Name="SheetPercent" Grid.Column="1" Text="0%" Foreground="{StaticResource Muted}" FontSize="12" FontWeight="Medium" MinWidth="38" TextAlignment="Right"
+                             Margin="8,0,0,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                </Grid>
+
+                <StackPanel x:Name="SheetButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                  <Button x:Name="SheetSecondary" Style="{StaticResource Btn}" Content="나중에"/>
+                  <Button x:Name="SheetPrimary" Style="{StaticResource BtnPri}" Content="지금 업데이트" Margin="8,0,0,0"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

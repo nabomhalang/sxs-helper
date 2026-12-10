@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>SxsHelper</AssemblyName>
+    <RootNamespace>Sxs.App</RootNamespace>
+    <StartupObject>Sxs.App.Program</StartupObject>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <!-- 창에 쓰는 말은 한국어 하나. 다른 나라 말 꾸러미는 설치 파일에 안 넣는다 -->
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <ProjectReference Include="..\Sxs.Core\Sxs.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 글꼴: Pretendard (SIL OFL 1.1 · Fonts\LICENSE.txt) -->
+    <Resource Include="Fonts\*.ttf" />
+    <Content Include="Fonts\LICENSE.txt" Link="licenses\Pretendard-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

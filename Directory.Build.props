@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 윈도우 전용 앱이지만 리눅스에서도 빌드 · 시험이 되게 -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- 릴리스 빌드는 태그에서 -p:Version=… 으로 덮어써요 -->
+    <Version>0.0.0-dev</Version>
+    <Authors>nabomhalang</Authors>
+    <!-- 깃허브에서 빌드할 때는 빌드한 컴퓨터의 폴더 경로가 실행 파일에 남지 않게 한다 -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <Product>소드 x 스태프 도우미</Product>
+  </PropertyGroup>
+</Project>

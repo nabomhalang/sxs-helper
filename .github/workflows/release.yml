@@ -1,0 +1,70 @@
+# v1.2.3 꼴 태그를 올리면: 시험 → 묶기 → 설치 파일 · 업데이트 묶음을 만들어 Releases 에 올린다.
+# 앱은 이 Releases 를 보고 새 버전이 나왔는지 안다.
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REPO_URL: https://github.com/${{ github.repository }}
+  VPK_PACK_ID: SxsHelper
+  VPK_PACK_TITLE: 소드 x 스태프 도우미
+  VPK_PACK_AUTHORS: nabomhalang
+  VPK_MAIN_EXE: SxsHelper.exe
+  VPK_CHANNEL: win
+  VPK_RUNTIME: win-x64
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: 버전 정하기 (태그에서 v 를 뗀 것)
+        id: ver
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "태그가 v1.2.3 꼴이 아니에요: $env:TAG" }
+          if (-not (Test-Path "release-notes/$version.md")) { throw "release-notes/$version.md 가 없어요. 바뀐 점을 먼저 적어 주세요" }
+          # 묶는 도구(vpk)는 앱에 든 Velopack 과 같은 버전을 쓴다
+          $velopack = (Select-Xml -Path src/Sxs.App/Sxs.App.csproj -XPath "//PackageReference[@Include='Velopack']").Node.Version
+          if (-not $velopack) { throw 'Sxs.App.csproj 에서 Velopack 버전을 못 찾았어요' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "velopack=$velopack" >> $env:GITHUB_OUTPUT
+
+      - name: 시험
+        run: dotnet test -c Release
+
+      - name: 윈도우용으로 묶기 (.NET 을 같이 넣음)
+        run: dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained -p:Version=${{ steps.ver.outputs.version }} -o publish
+
+      - name: 묶는 도구 깔기
+        run: dotnet tool install -g vpk --version ${{ steps.ver.outputs.velopack }}
+
+      - name: 지난 릴리스 받기 (바뀐 부분만 담은 작은 묶음을 만들려고 · 첫 릴리스면 그냥 넘어감)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: vpk download github --repoUrl $env:REPO_URL --channel win --token $env:GITHUB_TOKEN
+
+      - name: 설치 파일 · 업데이트 묶음 만들기
+        run: vpk pack --packVersion ${{ steps.ver.outputs.version }} --packDir publish --icon assets/app.ico --releaseNotes release-notes/${{ steps.ver.outputs.version }}.md
+
+      - name: Releases 에 올리기
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: vpk upload github --repoUrl $env:REPO_URL --channel win --token $env:GITHUB_TOKEN --publish --releaseName v${{ steps.ver.outputs.version }} --tag v${{ steps.ver.outputs.version }}

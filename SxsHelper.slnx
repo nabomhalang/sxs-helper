@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sxs.App/Sxs.App.csproj" />
+    <Project Path="src/Sxs.Core/Sxs.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sxs.Tests/Sxs.Tests.csproj" />
+  </Folder>
+</Solution>
