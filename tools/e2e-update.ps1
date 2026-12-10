@@ -82,8 +82,9 @@ $entry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstal
 '--- 설치된 앱 목록'; if ($entry) { "$($entry.DisplayName) $($entry.DisplayVersion)" }
 if (-not $entry) { throw '설치된 앱 목록(제거 항목)에 없어요' }
 
-# 2. 설치가 끝나면 앱이 스스로 켜진다
-Wait-Until { Get-App } 30 '설치 뒤 앱이 켜짐' | Out-Null
+# 2. 조용히 깔면 앱이 스스로 켜지지 않는다 → 바탕 화면 바로가기를 눌러 켠다
+if (-not (Get-App)) { Start-Process ($links | Where-Object { $_.DirectoryName -eq [Environment]::GetFolderPath('Desktop') } | Select-Object -First 1).FullName }
+Wait-Until { Get-App } 30 '바로가기로 앱이 켜짐' | Out-Null
 $shown = Wait-Until { Get-PartText 'VersionText' } 20 '창에 지금 버전이 보임'
 if ($shown -ne $From) { throw "창의 버전이 $From 이 아니에요: $shown" }
 
