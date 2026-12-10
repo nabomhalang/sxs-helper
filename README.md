@@ -167,6 +167,10 @@ sxs-cli names --golden names.txt --shots <sxs-macro 폴더>\tests\shots
 sxs-cli run --replay <저장 화면 폴더> --data data --dungeon haesingung --seed 12345 --log new.log
 ```
 
+`tools/parity/replay-parity.ps1` 이 이 비교를 통째로 해요: PowerShell 판의 **복사본**에 가짜 시계 · 씨앗 난수를 끼워 돌리고, 새 판과 기록을 견줘요.
+옵션 묶음 여섯 가지 × 찍는 시간 두 가지로 돌려서 지금은 확인 창이 나오는 재생(「결과에서 보상 받기」) 말고는 전부 글자까지 같아요.
+화면 파일은 PowerShell 판과 같은 이름 순으로 보여 줘요 (붙임표는 건너뛰고 · 기호 → 숫자 → 글자).
+
 - 「결과에서 보상 받기」(`--opt claim`)는 재생에서는 「보상 수령」 을 누르는 데까지만 봐요. 확인 창은 글자로 읽어야 해서, 글자 읽기가 들어온 뒤에 맞춰 봐요.
 - 실제 에뮬레이터로 매크로를 돌리는 명령은 아직 없어요.
 

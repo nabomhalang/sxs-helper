@@ -31,9 +31,33 @@ public sealed class ReplayEmulator : IEmulator
         _name = name;
     }
 
-    /// <summary>폴더의 PNG 를 이름 순으로.</summary>
+    /// <summary>폴더의 PNG 를 이름 순으로 (<see cref="NameOrder"/>).</summary>
     public static IReadOnlyList<string> FilesIn(string dir) =>
-        Directory.GetFiles(dir, "*.png").OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToList();
+        Directory.GetFiles(dir, "*.png").OrderBy(f => Path.GetFileName(f)!, NameOrder).ToList();
+
+    /// <summary>
+    /// 화면 파일을 보여 주는 순서. PowerShell 판의 <c>Sort-Object Name</c> (윈도우의 낱말 정렬)과 같게 맞춘 것:
+    /// 대소문자는 안 가리고, 붙임표(-)와 작은따옴표는 건너뛰고 견주며, 기호 → 숫자 → 글자 순이다
+    /// (list-top.png → list-top2.png → list-top-back.png · a_b.png → a2.png).
+    /// 컴퓨터의 언어 설정에 따라 달라지지 않게 직접 정해 둔다.
+    /// </summary>
+    public static IComparer<string> NameOrder { get; } = Comparer<string>.Create(CompareNames);
+
+    private static int CompareNames(string a, string b)
+    {
+        static string Key(string s) => s.ToLowerInvariant().Replace("-", "", StringComparison.Ordinal).Replace("'", "", StringComparison.Ordinal);
+        static int Class(char c) => char.IsLetter(c) ? 2 : char.IsDigit(c) ? 1 : 0;
+        string ka = Key(a), kb = Key(b);
+        for (int i = 0; i < Math.Min(ka.Length, kb.Length); i++)
+        {
+            char x = ka[i], y = kb[i];
+            if (x == y) continue;
+            return Class(x) != Class(y) ? Class(x) - Class(y) : x.CompareTo(y);
+        }
+        if (ka.Length != kb.Length) return ka.Length - kb.Length;
+        // 붙임표만 다른 이름: 짧은 것 먼저, 그래도 같으면 글자 그대로
+        return a.Length != b.Length ? a.Length - b.Length : string.CompareOrdinal(a, b);
+    }
 
     public EmulatorKind Kind => EmulatorKind.Ld;
     public string Name => _name;

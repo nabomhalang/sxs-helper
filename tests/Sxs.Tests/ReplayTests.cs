@@ -78,6 +78,24 @@ public class ReplayEmulatorTests : IDisposable
     }
 
     [Fact]
+    public void 화면_파일은_PowerShell_판과_같은_순서로_보여_준다()
+    {
+        // 윈도우 PowerShell 의 Sort-Object Name 이 낸 순서 (붙임표는 건너뛰고 · 기호 → 숫자 → 글자)
+        string[] want =
+        [
+            "arena_back.png", "arena_back_b.png", "arena_back2.png", "arena_back2_b.png", "c_class.png", "char_a.png",
+            "daily-0088.png", "daily-0094.png", "f00001.png", "F00002.png", "f00010.png",
+            "list.png", "list2.png", "list-bottom.png", "list-bottom-back.png", "list-open.png", "list-top.png", "list-top2.png", "list-top-back.png",
+            "map.png", "map-exit.png", "note2.png", "note-menu.png", "solo-01.png", "solo-11.png", "t-daily.png",
+        ];
+        var shuffled = want.OrderBy(n => n.GetHashCode(StringComparison.Ordinal)).ThenBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(want, shuffled.OrderBy(n => n, ReplayEmulator.NameOrder));
+        Assert.Equal(want, want.Reverse().OrderBy(n => n, ReplayEmulator.NameOrder));
+        foreach (var name in want) File.WriteAllBytes(Path.Combine(_dir, name), [1]);
+        Assert.Equal(want, ReplayEmulator.FilesIn(_dir).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public void 화면이_없으면_만들지_않는다()
     {
         Assert.Throws<ArgumentException>(() => new ReplayEmulator([], _said.Add));
