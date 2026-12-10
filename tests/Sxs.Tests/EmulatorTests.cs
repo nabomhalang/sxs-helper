@@ -627,7 +627,14 @@ public class EmulatorLockTests
         }
 
         // 2) 매크로가 풀지 않고 죽었으면 (버려진 잠금) 내가 잡을 수 있다
-        using var mine = EmulatorLock.TryTake(options);
+        //    프로그램이 끝났다는 신호가 온 직후에는 잠금이 아직 안 풀려 있을 때가 있어서 (빌드에서 한 번 그랬다) 잠깐 다시 잡아 본다
+        IDisposable? taken = null;
+        for (var until = DateTime.UtcNow.AddSeconds(10); taken is null && DateTime.UtcNow < until; )
+        {
+            taken = EmulatorLock.TryTake(options);
+            if (taken is null) await Task.Delay(50);
+        }
+        using var mine = taken;
         Assert.NotNull(mine);
 
         // 3) 거꾸로: 내가 잡고 있으면 옛 매크로는 못 잡는다
