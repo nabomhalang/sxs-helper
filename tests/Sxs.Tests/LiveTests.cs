@@ -37,6 +37,7 @@ public class LiveSessionTests
         public Held Lock { get; } = new();
         public int LockAsked { get; private set; }
         public bool Busy { get; init; }
+        public IPeopleBook? People { get; init; }
 
         public Task<LiveOutcome> Run(bool press = false, string dungeon = "haesingung") => LiveSession.RunAsync(new LiveRequest
         {
@@ -52,6 +53,7 @@ public class LiveSessionTests
             Random = new SystemRandom(1),
             Log = Log,
             StopRequested = () => Emulator.Captures >= 8,
+            People = People,
             Press = press,
         });
 
@@ -169,6 +171,43 @@ public class LiveSessionTests
         await Assert.ThrowsAnyAsync<Exception>(() => rig.Run(press: true, dungeon: "no-such-dungeon"));
         Assert.Equal(0, rig.LockAsked);
         Assert.Equal(0, rig.Emulator.Captures);
+    }
+
+    private sealed class CountingBook : IPeopleBook
+    {
+        public List<bool> Remembered { get; } = [];
+
+        public int BlackCount => 0;
+
+        public string ReaderProblem => "";
+
+        public BlackHit? Check(Picture frame, Sxs.Core.People.MatchNames names, bool remember)
+        {
+            Remembered.Add(remember);
+            return null;
+        }
+    }
+
+    /// <summary>수락 화면 (내 노란 이름이 1번 칸에 보임).</summary>
+    private static readonly Picture Accept = Screen("accept_btn", "decline_btn").WithRect(4 + 225, 1118, 217, 108, 245, 200, 60);
+
+    [Fact]
+    public async Task 보기만_할_때는_최근_만난_사람에_남기지_않는다()
+    {
+        var book = new CountingBook();
+        var rig = new Rig { Emulator = new ScriptEmulator { Now = Accept }, People = book };
+        await rig.Run();
+        Assert.NotEmpty(book.Remembered);
+        Assert.DoesNotContain(true, book.Remembered);
+    }
+
+    [Fact]
+    public async Task 실제로_누를_때는_최근_만난_사람에_남긴다()
+    {
+        var book = new CountingBook();
+        var rig = new Rig { Emulator = new ScriptEmulator { Now = Accept }, People = book };
+        await rig.Run(press: true);
+        Assert.Contains(true, book.Remembered);
     }
 
     [Fact]

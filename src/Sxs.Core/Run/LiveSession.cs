@@ -41,6 +41,7 @@ public sealed record LiveRequest
 
     /// <summary>
     /// 실제로 누를지. **기본은 안 누른다**: 찍고 읽기만 하고, 누르려던 것은 기록에 「(누르지 않음)」 으로만 남긴다.
+    /// 그때는 「최근 만난 사람」 에도 남기지 않는다.
     /// </summary>
     public bool Press { get; init; }
 }
@@ -62,6 +63,16 @@ public static class LiveSession
         }
     }
 
+    /// <summary>보기만 할 때의 장부: 블랙리스트는 그대로 보되 「최근 만난 사람」 에는 남기지 않는다 (보기만 하는데 파일이 바뀌지 않게).</summary>
+    private sealed class LookOnlyPeople(IPeopleBook inner) : IPeopleBook
+    {
+        public int BlackCount => inner.BlackCount;
+
+        public string ReaderProblem => inner.ReaderProblem;
+
+        public BlackHit? Check(Vision.Picture frame, People.MatchNames names, bool remember) => inner.Check(frame, names, remember: false);
+    }
+
     public static async Task<LiveOutcome> RunAsync(LiveRequest r, CancellationToken ct = default)
     {
         void Log(string message) => r.Log.Line(r.Clock.Now, message);
@@ -79,7 +90,7 @@ public static class LiveSession
             AtlasProblem = r.AtlasProblem,
             ClaimConfirm = r.ClaimConfirm,
             ClaimConfirmProblem = r.ClaimConfirmProblem,
-            People = r.People,
+            People = r.Press || r.People is null ? r.People : new LookOnlyPeople(r.People),
         });
 
         using var held = r.TakeLock();
