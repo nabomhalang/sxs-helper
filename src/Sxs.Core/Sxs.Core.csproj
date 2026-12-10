@@ -10,6 +10,8 @@
     <PackageReference Include="StbImageSharp" Version="2.30.15" />
     <!-- 자료 파일 (data/*.toml) 읽기 -->
     <PackageReference Include="Tomlyn" Version="2.11.2" />
+    <!-- 켜져 있는 블루스택 창 이름 알아내기 (다른 프로세스의 명령줄 · 윈도우에서만) -->
+    <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

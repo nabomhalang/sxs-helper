@@ -16,7 +16,7 @@
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | 설치 파일 · 새 버전 알림 · 버튼 하나로 업데이트 | 됨 |
-| 2 | 화면 알아보기 · 누르기 (속 부품) | 만드는 중 — 화면 알아보기까지 됨 |
+| 2 | 화면 알아보기 · 누르기 (속 부품) | 부품은 다 옮김 — 실제 에뮬레이터에서 찍기 · 누르기를 확인하는 일이 남았어요 |
 | 3 | 던전 매크로 | |
 | 4 | 창 (설정 · 기록) | |
 | 5 | 에뮬레이터 해상도 점검 · 맞추기 | |
@@ -73,7 +73,7 @@ dotnet run --project src/Sxs.App     # 창 켜기 (윈도우에서만)
 
 | 폴더 | 내용 |
 |---|---|
-| `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름 · 그림 비교 · 화면 표). 시험은 여기를 봐요 |
+| `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름 · 그림 비교 · 화면 표 · 에뮬레이터에 명령 넘기기). 시험은 여기를 봐요 |
 | `src/Sxs.App` | 창 (WPF) 과 Velopack 연결 |
 | `src/Sxs.Cli` | 만드는 사람이 쓰는 명령줄 도구 (`sxs-cli`). 설치 파일에는 안 들어가요 |
 | `data/` | 화면 자료: 어떤 그림이 어디에 보이면 어떤 화면인지 (`screens.toml` · `dungeons/<던전>/dungeon.toml`), 화면 지도 (`atlas/<구역>.toml`), 기준 그림 조각 (`ref/`) |
@@ -115,6 +115,28 @@ dotnet run --project src/Sxs.Cli -- atlas --data data                           
 dotnet run --project src/Sxs.Cli -- atlas --data data --from guild_raid --to quest_weekly  # 두 화면 사이의 가장 짧은 길
 ```
 
+### 에뮬레이터에 명령 넘기기
+
+화면 찍기 · 누르기 · 키는 모두 안드로이드 셸 명령 한 줄이고, 에뮬레이터마다 넘기는 길만 달라요 (`src/Sxs.Core/Emulators`).
+
+| 에뮬레이터 | 넘기는 길 | 켜져 있는지 · 주소 |
+|---|---|---|
+| LD플레이어 9 | `ld.exe -s <창 번호> "<명령>"` (ADB 디버깅을 안 켜도 돼요) | `ldconsole.exe list2` |
+| MuMu 플레이어 12 | 함께 깔린 `adb.exe` | 명령줄 도구의 `info -v <창 번호>` · 없으면 `127.0.0.1:16384 + 32 x 창 번호` |
+| 블루스택 5 | 함께 깔린 `HD-Adb.exe` (설정 → 고급에서 ADB 를 켜야 해요) | `bluestacks.conf` 와 켜져 있는 창 |
+
+- 명령은 한 번에 하나만 나가요.
+- 찍은 화면은 글자(base64)로 받아요. 받은 그림이 끝까지 오지 않았으면 바로 한 번 더 찍고, 그래도 안 되면 「못 찍음」 한 번으로 쳐요.
+- 한 에뮬레이터 창은 한 프로그램만 쓰게 잠가요. PowerShell 판과 같은 잠금 이름을 써서, 둘을 같이 켜도 한쪽만 눌러요.
+
+**아직 실제 에뮬레이터로는 확인하지 않았어요.** 지금 시험은 「가짜 컴퓨터」 (있는 파일 · 레지스트리 · 프로그램이 낼 답을 정해 둔 것) 로 명령이 맞게 나가는지, 답을 맞게 읽는지까지만 봐요.
+진짜 컴퓨터에서 하는 일(프로그램 돌리기 · 레지스트리 · 켜진 프로세스 보기)은 윈도우 빌드에서 시험하고, 실제 에뮬레이터에서 찍고 누르는 것은 3단계에서 확인해요.
+
+알고 있는 빈 곳:
+
+- LD플레이어는 설치 폴더를 찾지 않고 `C:\LDPlayer\LDPlayer9` 로 봐요. 다른 곳에 깔았을 때 폴더를 고르는 칸은 4단계의 설정 창에 넣을 거예요.
+- 해상도 · dpi 점검과 맞추기는 5단계예요. 지금은 설정값을 읽는 것까지만 있어요.
+
 ### PowerShell 판과 맞춰 보기
 
 옮기는 동안에는 두 판이 같은 화면에서 같은 값을 내는지, 저장해 둔 화면으로 한 줄씩 맞춰 봐요.
@@ -146,6 +168,7 @@ sxs-cli parity --golden golden.txt --shots <sxs-macro 폴더>\tests\shots --data
 - 설치 · 업데이트: [Velopack](https://github.com/velopack/velopack) (MIT)
 - 화면 자료 읽기: [Tomlyn](https://github.com/xoofx/Tomlyn) (BSD-2-Clause · `src/Sxs.App/Licenses/Tomlyn-LICENSE.txt`)
 - 그림 읽기: [StbImageSharp](https://github.com/StbSharp/StbImageSharp) (Public Domain 또는 MIT)
+- 켜져 있는 블루스택 창 알아내기: [System.Management · System.CodeDom](https://github.com/dotnet/dotnet) (MIT · `src/Sxs.App/Licenses/dotnet-LICENSE.txt`)
 
 「소드 x 스태프」 와 그 이름 · 그림은 게임 회사의 것이에요.
 이 저장소에 든 게임 그림은 화면을 알아보는 데 쓰는 단추 · 제목 조각(`data/` 아래 `ref/` 폴더들)뿐이고, 위의 MIT 라이선스는 그 그림에는 해당하지 않아요.
