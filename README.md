@@ -17,7 +17,7 @@
 |---|---|---|
 | 1 | 설치 파일 · 새 버전 알림 · 버튼 하나로 업데이트 | 됨 |
 | 2 | 화면 알아보기 · 누르기 (속 부품) | 부품은 다 옮김 — 실제 에뮬레이터에서 찍기 · 누르기를 확인하는 일이 남았어요 |
-| 3 | 던전 매크로 | |
+| 3 | 던전 매크로 | 만드는 중 — 사람처럼 누르기 · 재생 · 이름 찾기까지 |
 | 4 | 창 (설정 · 기록) | |
 | 5 | 에뮬레이터 해상도 점검 · 맞추기 | |
 | 6 | 일일 숙제 | |
@@ -73,7 +73,7 @@ dotnet run --project src/Sxs.App     # 창 켜기 (윈도우에서만)
 
 | 폴더 | 내용 |
 |---|---|
-| `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름 · 그림 비교 · 화면 표 · 에뮬레이터에 명령 넘기기). 시험은 여기를 봐요 |
+| `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름 · 그림 비교 · 화면 표 · 에뮬레이터에 명령 넘기기 · 사람처럼 누르기 · 이름 찾기). 시험은 여기를 봐요 |
 | `src/Sxs.App` | 창 (WPF) 과 Velopack 연결 |
 | `src/Sxs.Cli` | 만드는 사람이 쓰는 명령줄 도구 (`sxs-cli`). 설치 파일에는 안 들어가요 |
 | `data/` | 화면 자료: 어떤 그림이 어디에 보이면 어떤 화면인지 (`screens.toml` · `dungeons/<던전>/dungeon.toml`), 화면 지도 (`atlas/<구역>.toml`), 기준 그림 조각 (`ref/`) |
@@ -152,6 +152,13 @@ dotnet run --project src/Sxs.Cli -- probe --emulator mumu --index 1 --data data
 ```
 powershell -File tools/parity/dump-golden.ps1 -Root <sxs-macro 폴더> -Out golden.txt
 sxs-cli parity --golden golden.txt --shots <sxs-macro 폴더>\tests\shots --data data
+```
+
+수락 화면에서 같이 잡힌 사람의 이름 자리 · 이름 그림(글자 점 모양)을 찾는 부분도 같은 식으로 맞춰 봐요. 글자는 읽지 않아서 정답지에 닉네임이 들어가지 않아요.
+
+```
+powershell -File tools/parity/dump-names.ps1 -Root <sxs-macro 폴더> -Out names.txt
+sxs-cli names --golden names.txt --shots <sxs-macro 폴더>\tests\shots
 ```
 
 - 저장 화면(찍은 화면 그대로)과 정답지는 이 저장소에 없어요. 화면에 다른 사람 닉네임이 보여서 올리지 않아요.
