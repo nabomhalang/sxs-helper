@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 윈도우에만 있는 것: Windows 글자 읽기(Windows.Media.Ocr) · GDI+ 로 그림 키우기. 속 부품(Sxs.Core)은 이쪽을 모른다 -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Sxs.Windows</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 글자 읽기에 넣을 그림을 PowerShell 판과 똑같이 키우려고 (GDI+ HighQualityBicubic) -->
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
+    <ProjectReference Include="..\Sxs.Core\Sxs.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -3,6 +3,7 @@
     <Project Path="src/Sxs.App/Sxs.App.csproj" />
     <Project Path="src/Sxs.Cli/Sxs.Cli.csproj" />
     <Project Path="src/Sxs.Core/Sxs.Core.csproj" />
+    <Project Path="src/Sxs.Windows/Sxs.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Sxs.Tests/Sxs.Tests.csproj" />

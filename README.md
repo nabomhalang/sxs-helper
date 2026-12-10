@@ -17,7 +17,7 @@
 |---|---|---|
 | 1 | 설치 파일 · 새 버전 알림 · 버튼 하나로 업데이트 | 됨 |
 | 2 | 화면 알아보기 · 누르기 (속 부품) | 부품은 다 옮김 — 실제 에뮬레이터에서 찍기 · 누르기를 확인하는 일이 남았어요 |
-| 3 | 던전 매크로 | 만드는 중 — 화면을 보고 무엇을 누를지 정하는 몸통까지 옮겼고, 저장 화면으로 돌린 기록이 PowerShell 판과 같아요. 블랙리스트 · 최근 만난 사람 장부도 옮겼어요 (지금은 이름 그림으로만 맞춰요). 남은 것: 글자 읽기(이름 · 보상 수령 확인 창) · 실제 에뮬레이터에서 돌리기 |
+| 3 | 던전 매크로 | 만드는 중 — 화면을 보고 무엇을 누를지 정하는 몸통까지 옮겼고, 저장 화면으로 돌린 기록이 PowerShell 판과 같아요. 블랙리스트 · 최근 만난 사람 장부와 Windows 글자 읽기(이름 · 보상 수령 확인 창)도 옮겼고, 저장 화면에서 읽은 결과가 PowerShell 판과 같아요. 남은 것: 실제 에뮬레이터에서 돌리기 · 창에 붙이기 |
 | 4 | 창 (설정 · 기록) | |
 | 5 | 에뮬레이터 해상도 점검 · 맞추기 | |
 | 6 | 일일 숙제 | |
@@ -74,6 +74,7 @@ dotnet run --project src/Sxs.App     # 창 켜기 (윈도우에서만)
 | 폴더 | 내용 |
 |---|---|
 | `src/Sxs.Core` | 창과 상관없는 속 부품 (설정 저장 · 업데이트 흐름 · 그림 비교 · 화면 표 · 에뮬레이터에 명령 넘기기 · 사람처럼 누르기 · 이름 찾기 · 블랙리스트 장부 · 던전 매크로 몸통). 시험은 여기를 봐요 |
+| `src/Sxs.Windows` | 윈도우에만 있는 것: Windows 글자 읽기(한국어)로 이름 · 보상 수령 확인 창 읽기. 글자 읽기에 넣을 그림은 PowerShell 판과 점 하나까지 같게 만들어요 |
 | `src/Sxs.App` | 창 (WPF) 과 Velopack 연결 |
 | `src/Sxs.Cli` | 만드는 사람이 쓰는 명령줄 도구 (`sxs-cli`). 설치 파일에는 안 들어가요 |
 | `data/` | 화면 자료: 어떤 그림이 어디에 보이면 어떤 화면인지 (`screens.toml` · `dungeons/<던전>/dungeon.toml`), 화면 지도 (`atlas/<구역>.toml`), 기준 그림 조각 (`ref/`) |
@@ -179,13 +180,40 @@ powershell -File tools/parity/replay-parity.ps1 -Old <sxs-macro 복사본> -Shot
 
 - 「결과에서 보상 받기」 는 켰을 때만, 그리고 **확인 창을 읽을 수 있을 때만** 눌러요. 읽을 수 없으면(Windows 한국어 글자 읽기가 없음) 끈 것으로 돌고 그 까닭을 기록에 적어요.
   확인 창은 매크로가 스스로 「보상 수령」 을 누른 직후에만 찾고, 다 뜬 뒤에(두 번 봐서 「확인」 단추가 같은 자리일 때) 눌러요.
-- 재생에서는 확인 창을 글자로 읽지 않아요. PowerShell 판이 화면마다 낸 답(`dump-claim.ps1` — 단추 자리만 적고 읽은 글자는 안 적어요)을 `--confirm` 으로 주면 그 답대로 봐요.
-  새 판이 직접 글자를 읽어 같은 답을 내는지는 글자 읽기가 들어온 뒤에 맞춰 봐요.
+- 재생에서 확인 창을 보는 길은 둘이에요. `--confirm <정답지>` = PowerShell 판이 화면마다 낸 답(`dump-claim.ps1` — 단추 자리만 적고 읽은 글자는 안 적어요)대로 보기 (리눅스에서도 돼요).
+  `--ocr windows` = 새 판이 Windows 글자 읽기로 직접 읽기 (윈도우에서만 · `replay-parity.ps1 -Ocr`). 둘 다 안 주면 늘 「확인 창이 아니다」 로 봐요.
 - 블랙리스트 · 최근 만난 사람 파일(`blacklist.json` · `seen.json` · 이름 그림 폴더)은 PowerShell 판과 같은 꼴이에요. `sxs-cli people --dir <폴더>` 로 읽어 볼 수 있고
   (이름은 안 보여 주고 수 · 글자 수 · 이름 그림의 지문만), `sxs-cli run --replay … --people <폴더>` 는 그 블랙리스트로 수락 화면을 살펴요.
+  `--ocr windows` 를 같이 주면 이름 글자도 읽어요 (안 주면 이름 그림으로만 맞춰요).
   이 파일들에는 같이 매칭된 다른 사람의 닉네임이 들어가요. 그 컴퓨터에만 두고 어디로도 보내지 않아요.
 - `replay-parity.ps1` 은 **복사본에서만** 돌려요. 쓰던 폴더(블랙리스트 · 최근 만난 사람 · 기록이 있는 폴더)를 주면 멈춰요.
 - 실제 에뮬레이터로 매크로를 돌리는 명령은 아직 없어요.
+
+글자 읽기(Windows 글자 읽기 · 한국어)는 세 겹으로 맞춰 봐요. 모두 윈도우에서만 돌고, **읽은 글자는 어디에도 적지 않아요** (그림의 지문 · 글자 수와 글자의 지문 · 단추 자리만).
+
+```
+sxs-cli ocr-check                                                          # 이 컴퓨터에서 한국어 글자 읽기가 되는지
+
+# 1) 글자 읽기에 넣는 그림이 같은가 (글자는 안 읽음)
+powershell -File tools/parity/dump-ocr-pixels.ps1 -Root <sxs-macro 복사본> -Shots <저장 화면 폴더> -Out pixels-old.txt
+sxs-cli ocr-pixels --shots <저장 화면 폴더> --out pixels-new.txt
+
+# 2) 읽은 결과가 같은가: 수락 화면의 이름 · 화면마다 확인 창인지
+sxs-cli ocr-names --shots <저장 화면 폴더> --data data --out names-new.txt
+powershell -File tools/parity/dump-ocr-text.ps1 -Root <sxs-macro 복사본> -Shots <저장 화면 폴더> -Like names-new.txt -Out names-old.txt
+powershell -File tools/parity/dump-claim.ps1 -Root <sxs-macro 복사본> -Shots <저장 화면 폴더> -Out claim-old.txt
+sxs-cli ocr-claim --shots <저장 화면 폴더> --out claim-new.txt
+
+# 3) 두 판이 각자 읽으면서 돌린 기록 · 장부가 같은가
+powershell -File tools/parity/replay-parity.ps1 … -Ocr -Pick claim
+powershell -File tools/parity/people-parity.ps1 -Old <sxs-macro 복사본> -Shots <저장 화면 폴더> -Cli sxs-cli.exe -Data data -Work <임시 폴더>
+```
+
+- 지금 가진 저장 화면에서: 넣는 그림 4,219장(이름 줄 3,185 · 확인 창 범위 1,034)의 지문이 전부 같고, 수락 화면 14장의 이름 37개를 다섯 가지로 읽은 것과 대표로 고른 글자(236줄)가 전부 같고,
+  확인 창인지 본 답이 517장 모두 같아요 (확인 창은 그중 한 장뿐이에요 — 뜨는 도중의 화면). 「결과에서 보상 받기」 재생은 두 판이 각자 읽어도 기록이 같고,
+  장부는 재생 네 묶음에서 「최근 만난 사람」(읽은 글자 · 때 · 이름 그림) 과 블랙리스트에 걸려 거절하는 기록(이름 그림으로 · 적어 넣은 이름으로)이 24 가지 모두 같아요.
+- `people-parity.ps1` 은 다른 사람의 닉네임을 다뤄요. 화면에는 수와 같음 · 다름만 찍고, 끝나면 만든 장부 · 기록을 지워요. 복사본에서만 돌려요.
+- 잘려서 못 읽는 화면 파일은 새 판이 건너뛰어요 (PowerShell 판은 읽는 데까지 읽어요).
 
 - 저장 화면(찍은 화면 그대로)과 정답지는 이 저장소에 없어요. 화면에 다른 사람 닉네임이 보여서 올리지 않아요.
   저장소의 시험은 빈 바탕에 기준 그림 조각을 붙여 만든 화면으로 봐요.
@@ -210,6 +238,7 @@ powershell -File tools/parity/replay-parity.ps1 -Old <sxs-macro 복사본> -Shot
 - 화면 자료 읽기: [Tomlyn](https://github.com/xoofx/Tomlyn) (BSD-2-Clause · `src/Sxs.App/Licenses/Tomlyn-LICENSE.txt`)
 - 그림 읽기: [StbImageSharp](https://github.com/StbSharp/StbImageSharp) (Public Domain 또는 MIT)
 - 켜져 있는 블루스택 창 알아내기: [System.Management · System.CodeDom](https://github.com/dotnet/dotnet) (MIT · `src/Sxs.App/Licenses/dotnet-LICENSE.txt`)
+- 글자 읽기에 넣을 그림 만들기 · Windows 글자 읽기 연결: [System.Drawing.Common](https://github.com/dotnet/winforms) · [C#/WinRT](https://github.com/microsoft/CsWinRT) (MIT) — 지금은 `sxs-cli` 에만 들어가요
 
 「소드 x 스태프」 와 그 이름 · 그림은 게임 회사의 것이에요.
 이 저장소에 든 게임 그림은 화면을 알아보는 데 쓰는 단추 · 제목 조각(`data/` 아래 `ref/` 폴더들)뿐이고, 위의 MIT 라이선스는 그 그림에는 해당하지 않아요.

@@ -5,6 +5,7 @@ using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
 using Sxs.Core.Vision;
+using Sxs.Windows;
 
 namespace Sxs.Cli;
 
@@ -68,13 +69,28 @@ internal static class RunCommand
             Console.WriteLine("다른 재생이 돌고 있어서 시작하지 않아요");
             return 3;
         }
+        // --ocr windows: 이름 글자 · 보상 수령 확인 창을 Windows 글자 읽기로 실제로 읽는다 (윈도우에서만 켜진다)
+        WindowsOcr? ocr = null;
+        if (a.Get("ocr") is { } how)
+        {
+            if (how != "windows") throw new ArgumentException($"--ocr 에는 windows 만 쓸 수 있어요: {how}");
+            ocr = WindowsOcr.Create();
+            Console.Error.WriteLine(ocr.Ready ? "(재생: 글자는 Windows 글자 읽기로 읽어요)" : $"(재생: {ocr.Problem})");
+        }
         IClaimConfirmFinder? confirm = null;
+        string confirmProblem = "";
         if (options.ClaimReward)
         {
             if (a.Get("confirm") is { } golden)
             {
                 confirm = new RecordedConfirm(replay, RecordedConfirm.Parse(File.ReadLines(golden)));
                 Console.Error.WriteLine("(재생: 보상 수령 확인 창은 정답지에 적힌 대로 봐요)");
+            }
+            else if (ocr is not null)
+            {
+                // 글자 읽기를 못 쓰면 PowerShell 판처럼 옵션을 끈 것으로 돈다 (까닭이 기록 첫머리에 적힌다)
+                if (ocr.Ready) confirm = new WindowsClaimConfirmFinder(ocr);
+                else confirmProblem = ocr.Problem;
             }
             else
             {
@@ -92,8 +108,11 @@ internal static class RunCommand
             Atlas = atlas,
             AtlasProblem = atlasProblem,
             ClaimConfirm = confirm,
-            // 글자 읽기는 아직 없다 → 이름 그림으로만 맞춘다 (기록 첫머리에 그렇게 적힌다)
-            People = a.Get("people") is { } peopleDir ? new PeopleBook(new PeopleStore(peopleDir), clock, reader: null) : null,
+            ClaimConfirmProblem = confirmProblem,
+            // --ocr 이 없으면 이름 그림으로만 맞춘다 (기록 첫머리에 그렇게 적힌다)
+            People = a.Get("people") is { } peopleDir
+                ? new PeopleBook(new PeopleStore(peopleDir), clock, ocr is null ? null : new WindowsNameTextReader(ocr))
+                : null,
         });
         int cycles = runner.RunAsync().GetAwaiter().GetResult();
         if (a.Get("log") is { } file) File.WriteAllLines(file, log.Lines, new UTF8Encoding(false));

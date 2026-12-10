@@ -26,6 +26,16 @@ jobs:
       - name: 시험
         run: dotnet test -c Release
 
+      - name: Windows 글자 읽기 점검 (한국어가 없으면 경고만 · 읽는 길이 고장이면 실패)
+        shell: pwsh
+        run: |
+          dotnet run --project src/Sxs.Cli -c Release -- ocr-check
+          if ($LASTEXITCODE -eq 3) {
+            "한국어 글자 읽기가 없는 컴퓨터예요 (위 경고). 이름 · 보상 수령 확인 창을 글자로 읽는 부분은 여기서 확인되지 않았어요 — tools/parity 로 맞춰 봐요."
+            exit 0
+          }
+          exit $LASTEXITCODE
+
       - name: 윈도우용으로 묶기 (.NET 을 같이 넣음)
         run: dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained -o publish
 

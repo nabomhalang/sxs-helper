@@ -15,6 +15,10 @@ try
         "names" => NamesParity.Run(Args.Parse(args[1..])),
         "run" => RunCommand.Run(Args.Parse(args[1..])),
         "people" => PeopleCommand.Run(Args.Parse(args[1..])),
+        "ocr-pixels" => OcrPixels.Run(Args.Parse(args[1..])),
+        "ocr-check" => OcrCommands.Check(),
+        "ocr-claim" => OcrCommands.Claim(Args.Parse(args[1..])),
+        "ocr-names" => OcrCommands.Names(Args.Parse(args[1..])),
         _ => Usage(),
     };
 }
@@ -85,10 +89,19 @@ static int Usage()
             수락 화면에서 찾는 「내 칸 · 이름 줄 · 이름 그림」 을 PowerShell 판의 값(tools/parity/dump-names.ps1)과 맞춰 본다.
         sxs-cli run --replay <저장 화면 폴더> --data <data 폴더> [--dungeon haesingung] [--difficulty hard] [--seed 1] [--log <파일>]
                     [--opt claim,no-blacklist,no-thumbs,no-breaks,skip-partner,stop-at-target] [--confirm <확인 창 정답지>] [--max-cycles 0] [--max-hours 0]
-                    [--idle-min 10] [--capture-ms 0] [--start "2026-01-01 09:00:00"] [--people <장부 폴더>]
+                    [--idle-min 10] [--capture-ms 0] [--start "2026-01-01 09:00:00"] [--people <장부 폴더>] [--ocr windows]
             던전 매크로를 저장 화면으로 돌려 본다. 에뮬레이터는 안 쓰고, 누르기는 기록에 「(시험)」 으로만 남는다.
             시계가 가짜라 바로 끝난다 (--capture-ms = 한 번 찍는 데 드는 것으로 칠 시간). 씨앗을 주면 늘 같은 기록.
-            --people 을 주면 그 폴더의 블랙리스트로 수락 화면을 살피고, 본 사람을 거기에 남긴다 (글자 읽기 없이 이름 그림으로만).
+            --people 을 주면 그 폴더의 블랙리스트로 수락 화면을 살피고, 본 사람을 거기에 남긴다.
+            --ocr windows 를 주면 이름 글자 · 보상 수령 확인 창을 Windows 글자 읽기로 실제로 읽는다 (윈도우에서만 · 안 주면 이름 그림으로만).
+        sxs-cli ocr-pixels --shots <저장 화면 폴더> --out <파일> [--only <폴더 이름>]      (윈도우에서만)
+            글자 읽기에 넣을 그림의 지문을 적는다 (tools/parity/dump-ocr-pixels.ps1 의 것과 견준다). 글자는 읽지 않는다.
+        sxs-cli ocr-check                                                                  (윈도우에서만)
+            이 컴퓨터에서 Windows 글자 읽기(한국어)가 되는지 본다.
+        sxs-cli ocr-claim --shots <저장 화면 폴더> --out <파일> [--only <폴더 이름>]       (윈도우에서만)
+            화면마다 보상 수령 확인 창인지 글자로 읽어 본 답 (tools/parity/dump-claim.ps1 의 것과 견준다). 읽은 글자는 안 적는다.
+        sxs-cli ocr-names --shots <저장 화면 폴더> --data <data> --out <파일> [--only <폴더 이름>]   (윈도우에서만)
+            수락 화면의 이름 줄을 읽은 글자 수와 지문 (tools/parity/dump-ocr-text.ps1 의 것과 견준다). 읽은 글자는 안 적는다.
         sxs-cli people --dir <장부 폴더>
             블랙리스트 · 최근 만난 사람 파일을 읽어 본다. 이름은 안 보여 주고 수 · 글자 수 · 이름 그림의 지문만.
         sxs-cli probe [--emulator ld|mumu|bluestacks] [--index 0] [--data <data 폴더> [--dungeon <id>]] [--save <파일.png>]

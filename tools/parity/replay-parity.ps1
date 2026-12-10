@@ -13,10 +13,11 @@
 #   옵션 묶음마다 · 찍는 시간 0 / 900 마다 돌리고, 다르면 처음 달라진 줄 둘레를 보여 준다. 다른 것이 있으면 끝 코드 1.
 #   「결과에서 보상 받기」 묶음: 새 판의 재생은 확인 창을 글자로 읽지 않는다. PowerShell 판이 화면마다 낸 답을 dump-claim.ps1 로 적어
 #   -Confirm <정답지> 로 주면 그 답대로 본다. 안 주면 늘 「확인 창이 아니다」 라서, 확인 창이 나오는 재생은 그 줄부터 달라진다.
+#   -Ocr 을 주면 새 판도 Windows 글자 읽기로 직접 읽는다 (sxs-cli run --ocr windows) — 정답지 없이 두 판이 각자 읽은 결과를 견준다.
 param(
     [Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$Shots, [Parameter(Mandatory)][string]$Cli,
     [Parameter(Mandatory)][string]$Data, [Parameter(Mandatory)][string]$Out,
-    [hashtable]$Dungeons = @{}, [int[]]$Seeds = @(12345, 7), [string]$Only = '', [string]$Confirm = '')
+    [hashtable]$Dungeons = @{}, [int[]]$Seeds = @(12345, 7), [string]$Only = '', [string]$Confirm = '', [switch]$Ocr, [string[]]$Pick = @())
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 # 쓰던 폴더에서는 돌리지 않는다: PowerShell 판이 여기에 「최근 만난 사람」 을 적고, 끝나면 이 도구가 그것들을 지운다.
@@ -62,6 +63,8 @@ $sets = @(
     # 지난 시간으로 멈추는 것: 가짜 시계라 바로 밟힌다 (아는 화면이 1분 안 나옴 · 정한 시간 36초)
     @{ Name = 'idle1'; Old = @('-IdleLimitMin', '1'); New = @('--idle-min', '1') },
     @{ Name = 'hours'; Old = @('-MaxHours', '0.01'); New = @('--max-hours', '0.01') })
+if ($Ocr) { foreach ($s in $sets) { $s.New = @($s.New) + @('--ocr', 'windows') } }
+if ($Pick.Count -gt 0) { $sets = @($sets | Where-Object { $Pick -contains $_.Name }) }     # -Pick claim,default 처럼 몇 묶음만
 $same = 0; $diff = 0
 foreach ($dir in Get-ChildItem -LiteralPath $Shots -Directory | Sort-Object Name) {
     if ($Only -and $dir.Name -notlike $Only) { continue }
