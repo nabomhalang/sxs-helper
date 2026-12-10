@@ -14,7 +14,7 @@ namespace Sxs.Cli;
 ///   LB 칸                               (Marks.LobbyBox)
 ///   H 차이 네 개 · TB 칸들               (Marks.ThumbSlots · ThumbBoxes)
 /// --data 를 주면 화면 자료(data/*.toml)로 만든 화면 표와 판정도 본다:
-///   TABLE 던전/난이도/옵션 + 그 아래 P · LISTAREA · DS · COMBO · TARGET · ROW   (GameData.Table)
+///   TABLE 던전/난이도/옵션 + 그 아래 P · LISTAREA · DS · COMBO · TARGET · ROW · STEP   (GameData.Table · ScreenTable.NextStep)
 ///   S 던전/옵션 화면 dy=밀린양 tapbox=누를칸                                    (ScreenTable.Find · TapBox — 난이도는 어려움)
 ///   K 던전:난이도                                                              (ScreenTable.FindCombo)
 /// </summary>
@@ -59,7 +59,7 @@ internal static class Parity
             string? problem;
             if (kind == "F") skipFrame = false;
             else if (skipFrame) continue;
-            if (data is null && kind is "TABLE" or "P" or "LISTAREA" or "DS" or "COMBO" or "TARGET" or "ROW" or "S" or "K")
+            if (data is null && kind is "TABLE" or "P" or "LISTAREA" or "DS" or "COMBO" or "TARGET" or "ROW" or "STEP" or "S" or "K")
             {
                 skipped[kind] = skipped.GetValueOrDefault(kind) + 1;
                 continue;
@@ -78,7 +78,7 @@ internal static class Parity
                     file = w[1];
                     break;
                 }
-                case "P" or "LISTAREA" or "DS" or "COMBO" or "TARGET" or "ROW":
+                case "P" or "LISTAREA" or "DS" or "COMBO" or "TARGET" or "ROW" or "STEP":
                 {
                     string got = expect.Count > 0 ? expect.Dequeue() : "(줄 없음)";
                     problem = got == line ? null : got;

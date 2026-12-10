@@ -144,7 +144,8 @@ public sealed class ScreenTable
     }
 
     /// <summary>
-    /// 표를 글로 적는다 (점검 · 시험용): 기준 그림 자리(P) · 목록 높이 · 던전 화면 자리 · 제목(COMBO) · 고른 곳 · 화면 줄(ROW).
+    /// 표를 글로 적는다 (점검 · 시험용): 기준 그림 자리(P) · 목록 높이 · 던전 화면 자리 · 제목(COMBO) · 고른 곳 · 화면 줄(ROW) ·
+    /// 던전 화면의 제목마다 다음 한 걸음(STEP · 맨 끝 줄은 모르는 제목).
     /// PowerShell 판에서 뽑은 표(tools/parity/dump-golden.ps1)와 글자까지 같은 꼴이라 그대로 맞춰 볼 수 있다.
     /// </summary>
     public IReadOnlyList<string> Describe()
@@ -170,6 +171,12 @@ public sealed class ScreenTable
             var r = Rows[i];
             lines.Add($"ROW {i} | {r.Name} | need={string.Join(',', r.Need)} | do={r.Do} | tap={r.Tap} | tapref={r.TapRef} | via={r.Via} | after={r.After}"
                 + $" | rest={Bit(r.Rest)} | dawdle={Bit(r.Dawdle)} | decline={r.Decline} | partner={Bit(r.Partner)} | claim={r.Claim} | say={r.Say}");
+        }
+        foreach (var now in Combos.Append(null))
+        {
+            var step = NextStep(now);
+            string at = now is null ? "-" : $"{now.Dungeon}:{now.Difficulty}";
+            lines.Add($"STEP {at} kind={step.Kind.ToString().ToLowerInvariant()} box={step.Box} say={step.Say}");
         }
         return lines;
     }

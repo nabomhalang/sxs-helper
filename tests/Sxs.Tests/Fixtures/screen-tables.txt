@@ -41,6 +41,13 @@ ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,9
 ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=match box= say=매칭
+STEP yggdrasil:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE yggdrasil/normal/claim
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -84,6 +91,13 @@ ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,
 ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=match box= say=매칭
+STEP yggdrasil:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE yggdrasil/hard/-
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -125,6 +139,13 @@ ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,9
 ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP yggdrasil:hard kind=match box= say=매칭
+STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE yggdrasil/hard/claim
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -168,6 +189,13 @@ ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,
 ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP yggdrasil:hard kind=match box= say=매칭
+STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/normal/-
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -209,6 +237,13 @@ ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,9
 ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=match box= say=매칭
+STEP gisinsan:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/normal/claim
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -252,6 +287,13 @@ ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,
 ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=match box= say=매칭
+STEP gisinsan:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/hard/-
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -293,6 +335,13 @@ ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,9
 ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP gisinsan:hard kind=match box= say=매칭
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/hard/claim
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -336,6 +385,13 @@ ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,
 ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP gisinsan:hard kind=match box= say=매칭
+STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/normal/-
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -377,6 +433,13 @@ ROW 8 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,49
 ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:normal kind=match box= say=매칭
+STEP haesingung:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/normal/claim
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -420,6 +483,13 @@ ROW 10 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,4
 ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:normal kind=match box= say=매칭
+STEP haesingung:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/hard/-
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -461,6 +531,13 @@ ROW 8 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,49
 ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP haesingung:hard kind=match box= say=매칭
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/hard/claim
 P accept_btn 470,1348 360x56 scan=
 P accept_btn_p 470,1441 360x56 scan=
@@ -504,3 +581,10 @@ ROW 10 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,4
 ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
 ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
 ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP haesingung:hard kind=match box= say=매칭
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표

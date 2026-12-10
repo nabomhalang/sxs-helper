@@ -16,7 +16,7 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 function Num17([double]$v) { return $v.ToString('G17', $inv) }
 function BoxText($b) { if ($null -eq $b) { return '' }; if ($b -is [string]) { return [string]$b }; return ((@($b) | ForEach-Object { [int]$_ }) -join ',') }
 $L = New-Object System.Collections.Generic.List[string]
-$L.Add('# sxs golden v1')
+$L.Add('# sxs golden v2')
 $defs = @((Get-DungeonDefs $Here).List)
 $cfgs = @()
 foreach ($dgn in $defs) { foreach ($dfn in 'normal', 'hard') { foreach ($opn in '', 'claim') {
@@ -35,6 +35,12 @@ foreach ($dgn in $defs) { foreach ($dfn in 'normal', 'hard') { foreach ($opn in 
     $i = 0
     foreach ($s in $States) {
         $L.Add(('ROW {0} | {1} | need={2} | do={3} | tap={4} | tapref={5} | via={6} | after={7} | rest={8} | dawdle={9} | decline={10} | partner={11} | claim={12} | say={13}' -f $i, $s.Name, ($s.Need -join ','), $s.Do, (BoxText $s.Tap), $s.TapRef, $s.Via, $s.After, [int]$s.Rest, [int]$s.Dawdle, (BoxText $s.Decline), [int]$s.Partner, (BoxText $s.Claim), $s.Say)); $i++
+    }
+    # 던전 화면에서 다음 한 걸음: 제목마다 (맨 끝은 모르는 제목)
+    foreach ($c in (@($Combos) + @($null))) {
+        $sp = Get-DungeonStep $c
+        $cn = '-'; if ($c) { $cn = $c.Dungeon + ':' + $c.Difficulty }
+        $L.Add(('STEP {0} kind={1} box={2} say={3}' -f $cn, $sp.Kind, (BoxText $sp.Box), $sp.Say))
     }
     if ($dfn -eq 'hard') { $cfgs += @{ Key = ('{0}/{1}' -f $dgn.Id, $on); States = $States; Pos = $Pos; T = $T; Scan = $Scan; ListArea = $ListArea } }
 } } }
