@@ -588,6 +588,60 @@ public class EmulatorLockTests
         taken.Dispose();
     }
 
+    // macro.ps1 이 잠금을 잡는 세 줄 그대로 (Windows PowerShell 5.1 = .NET Framework)
+    private static string OldMacroLock(string name, string after) =>
+        $"$m = New-Object Threading.Mutex($false, '{name}'); $got = $false; " +
+        "try { $got = $m.WaitOne(0) } catch [Threading.AbandonedMutexException] { $got = $true }; " +
+        "[Console]::Out.WriteLine($got); [Console]::Out.Flush(); " + after;
+
+    private static Process StartPowerShell(string script)
+    {
+        var info = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", script }) info.ArgumentList.Add(argument);
+        return Process.Start(info)!;
+    }
+
+    [Fact]
+    public async Task 윈도우에서는_PowerShell_판과_같은_잠금을_본다()
+    {
+        // 이름 글자가 같은 것만으로는 모자라다: 옛 판(.NET Framework)과 새 판(.NET 10)이 실제로 같은 잠금을 보는지 윈도우 빌드에서 본다
+        if (!OperatingSystem.IsWindows()) return;
+        var options = Unused(6);
+        string name = EmulatorLock.Name(options);
+        var wait = TimeSpan.FromSeconds(90);
+
+        // 1) 옛 매크로가 잡고 있으면 나는 못 잡는다
+        using var keep = new Mutex(false, name);      // 손잡이만 쥐어 둔다 (잡지는 않음) — 매크로가 죽은 뒤에도 잠금이 「버려진」 채로 남게
+        using (var macro = StartPowerShell(OldMacroLock(name, "Start-Sleep -Seconds 120")))
+        {
+            try
+            {
+                Assert.Equal("True", await macro.StandardOutput.ReadLineAsync().WaitAsync(wait));
+                Assert.Null(EmulatorLock.TryTake(options));
+            }
+            finally
+            {
+                macro.Kill();
+                await macro.WaitForExitAsync().WaitAsync(wait);
+            }
+        }
+
+        // 2) 매크로가 풀지 않고 죽었으면 (버려진 잠금) 내가 잡을 수 있다
+        using var mine = EmulatorLock.TryTake(options);
+        Assert.NotNull(mine);
+
+        // 3) 거꾸로: 내가 잡고 있으면 옛 매크로는 못 잡는다
+        using var late = StartPowerShell(OldMacroLock(name, ""));
+        Assert.Equal("False", await late.StandardOutput.ReadLineAsync().WaitAsync(wait));
+        await late.WaitForExitAsync().WaitAsync(wait);
+
+        // 4) 내가 풀면 옛 매크로가 잡는다
+        mine.Dispose();
+        using var next = StartPowerShell(OldMacroLock(name, ""));
+        Assert.Equal("True", await next.StandardOutput.ReadLineAsync().WaitAsync(wait));
+        await next.WaitForExitAsync().WaitAsync(wait);
+    }
+
     [Fact]
     public void 다른_창은_따로_잡힌다()
     {
