@@ -66,12 +66,15 @@ jobs:
       - name: 설치 파일 · 업데이트 묶음 만들기
         run: vpk pack --packVersion ${{ steps.ver.outputs.version }} --packDir publish --icon assets/app.ico --releaseNotes release-notes/${{ steps.ver.outputs.version }}.md
 
-      - name: 묶음 안 파일 이름이 전부 영어인지 보기
+      - name: 이번 버전 묶음 안 파일 이름이 전부 영어인지 보기
         shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $bad = @()
-          Get-ChildItem Releases -Include *.nupkg, *.zip -Recurse | ForEach-Object {
+          # 지난 릴리스에서 받아 온 묶음은 보지 않는다 (이번에 만든 것만)
+          Get-ChildItem Releases -File | Where-Object { $_.Name -like "*-$env:VERSION-*.nupkg" -or $_.Name -like '*-Portable.zip' } | ForEach-Object {
             $zip = [System.IO.Compression.ZipFile]::OpenRead($_.FullName)
             try { $bad += $zip.Entries | Where-Object { $_.FullName -match '[^\x20-\x7E]' } | ForEach-Object { "$($zip.Name): $($_.FullName)" } }
             finally { $zip.Dispose() }
