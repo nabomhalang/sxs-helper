@@ -13,13 +13,14 @@ internal static class Program
     private static int Main(string[] args)
     {
         // Velopack 이 설치 · 업데이트 · 제거 때 앱을 잠깐 켜서 일을 시킨다. 다른 무엇보다 먼저 불러야 한다
-        VelopackApp.Build().Run();
+        var restarted = false;      // 업데이트를 바꿔 끼운 뒤 Velopack 이 다시 켠 것인가
+        VelopackApp.Build().OnRestarted(_ => restarted = true).Run();
 
         if (Headless.TryRun(args, out var code)) return code;
 
         var store = new SettingsStore(AppPaths.SettingsFile);
         var app = CreateApp();
-        var window = new MainWindow(store, store.Load(), new UpdateFlow(CreateUpdater()), animate: true);
+        var window = new MainWindow(store, store.Load(), new UpdateFlow(CreateUpdater()), animate: true, bringToFront: restarted);
         return app.Run(window);
     }
 

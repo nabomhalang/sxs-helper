@@ -18,7 +18,8 @@ public partial class MainWindow : Window
     private AppSettings _settings;
     private bool _sheetShown;
 
-    public MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, bool animate)
+    /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
+    public MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, bool animate, bool bringToFront = false)
     {
         _store = store;
         _settings = settings;
@@ -53,6 +54,13 @@ public partial class MainWindow : Window
         };
         Loaded += async (_, _) =>
         {
+            if (bringToFront)
+            {
+                // 잠깐 「항상 위」 로 올렸다 내리면, 초점을 못 가져오는 때에도 창이 맨 앞에 놓인다
+                Topmost = true;
+                Activate();
+                Topmost = false;
+            }
             if (_settings.CheckUpdatesOnStart) await CheckAsync(manual: false);
         };
         Render();
