@@ -10,9 +10,9 @@ on:
         required: true
         type: string
       feed:
-        description: 새 버전을 찾는 길. app = 앱이 원래 찾는 대로 · latest-download = 가장 새 릴리스의 파일 주소로만 (0.0.3 까지는 이쪽으로 — 빌드 컴퓨터에서는 GitHub API 가 자주 막혀요)
+        description: 새 버전을 찾는 길. app = 앱이 원래 찾는 대로 · latest-download = 가장 새 릴리스의 파일 주소로만 · api-blocked = GitHub API 를 막아 놓고 앱이 원래 찾는 대로 (파일 주소로 넘어가는지)
         type: choice
-        options: [app, latest-download]
+        options: [app, latest-download, api-blocked]
         default: app
 
 permissions:
@@ -33,7 +33,8 @@ jobs:
         shell: pwsh
         env:
           FROM: ${{ inputs.from }}
-        run: ./tools/e2e-update.ps1 -From $env:FROM
+          FEED: ${{ inputs.feed }}
+        run: ./tools/e2e-update.ps1 -From $env:FROM -BlockApi:($env:FEED -eq 'api-blocked')
 
       - uses: actions/upload-artifact@v7
         if: always()

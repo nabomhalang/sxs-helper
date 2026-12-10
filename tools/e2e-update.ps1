@@ -6,9 +6,13 @@
 내 컴퓨터에서 돌리면 진짜로 깔린다.
 
     pwsh tools/e2e-update.ps1 -From 0.0.3
+
+-BlockApi: 앱을 켜기 전에 GitHub API 로 가는 길을 막는다 (API 가 답을 안 해 줄 때 릴리스 파일 주소로
+넘어가는지 보려고). hosts 파일을 고치므로 빌드 컴퓨터에서만 된다.
 #>
 param(
     [Parameter(Mandatory)][string]$From,
+    [switch]$BlockApi,
     [string]$Repo = $env:GITHUB_REPOSITORY,
     [string]$ShotDir = 'shots'
 )
@@ -63,6 +67,12 @@ if ($latest -eq $From) { throw "v$From 이 가장 새 버전이에요. 그보다
 
 # 1. 설치 파일을 받아 조용히 깐다
 gh release download "v$From" -R $Repo -p 'SxsHelper-win-Setup.exe' -D setup
+if ($BlockApi) {
+    if ($env:GITHUB_ACTIONS -ne 'true') { throw '-BlockApi 는 빌드 컴퓨터에서만 써요 (hosts 파일을 고쳐요)' }
+    Add-Content (Join-Path $env:SystemRoot 'System32\drivers\etc\hosts') "`n127.0.0.1 api.github.com"
+    ipconfig /flushdns | Out-Null
+    'GitHub API 로 가는 길을 막았어요 (api.github.com → 127.0.0.1)'
+}
 $setup = Start-Process setup/SxsHelper-win-Setup.exe -ArgumentList '--silent' -PassThru
 if (-not $setup.WaitForExit(180000)) { throw '설치가 3분 안에 끝나지 않았어요' }
 if ($setup.ExitCode -ne 0) { throw "설치가 $($setup.ExitCode) 로 끝났어요" }
