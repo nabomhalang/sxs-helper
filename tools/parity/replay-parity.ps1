@@ -104,3 +104,5 @@ foreach ($leftover in 'seen', 'seen.json', 'status.json', 'STOP') {
 }
 Write-Output ('TOTAL same={0} diff={1}' -f $same, $diff)
 if ($diff -gt 0) { exit 1 }
+# 하나도 안 돌았으면 통과가 아니다 (-Only · -Pick 이 아무것도 못 고른 것)
+if ($same -eq 0) { Write-Output '아무것도 돌지 않았어요 (-Only · -Pick 을 확인해 주세요)'; exit 2 }
