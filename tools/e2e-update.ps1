@@ -1,6 +1,6 @@
 <#
 끝에서 끝까지 시험: 지난 버전을 Setup.exe 로 깔고 → 업데이트 알림 창이 뜨는지 → 「지금 업데이트」 를 눌러
-가장 새 버전으로 바뀌어 다시 켜지는지 → 설정이 남는지.
+가장 새 버전으로 바뀌어 다시 켜지는지 → 설정이 남는지 → 지우면 깨끗이 지워지고 설정만 남는지.
 
 실제로 깔고 창을 띄우므로 깃허브 빌드 컴퓨터에서 돌린다 (.github/workflows/e2e-update.yml).
 내 컴퓨터에서 돌리면 진짜로 깔린다.
@@ -123,4 +123,21 @@ Get-Content (Join-Path $env:LOCALAPPDATA 'velopack\velopack_SxsHelper.log') -Err
     Where-Object { $_ -match 'delta|full release|applied successfully|ERROR' } | Select-Object -Last 8
 
 Get-Process SxsHelper -ErrorAction SilentlyContinue | Stop-Process -Force
+
+# 7. 지우기: 「설치된 앱」 목록에 적힌 조용히 지우는 명령을 그대로 쓴다
+$entry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
+    ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.InstallLocation -like "$root*" } | Select-Object -First 1
+"--- 지우기: $($entry.QuietUninstallString)"
+$uninstall = Start-Process cmd.exe -ArgumentList '/c', $entry.QuietUninstallString -PassThru
+if (-not $uninstall.WaitForExit(120000)) { throw '지우기가 2분 안에 끝나지 않았어요' }
+Wait-Until { -not (Test-Path (Join-Path $root 'current')) } 60 '프로그램 폴더가 지워짐' | Out-Null
+$leftLinks = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) |
+    ForEach-Object { Get-ChildItem $_ -Filter *.lnk -Recurse -ErrorAction SilentlyContinue } | Where-Object { $_.Name -like '*Staff*' }
+if ($leftLinks) { $leftLinks | ForEach-Object { $_.FullName }; throw '지운 뒤에도 바로가기가 남아 있어요' }
+$leftEntry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.InstallLocation -like "$root*" }
+if ($leftEntry) { throw '지운 뒤에도 설치된 앱 목록에 남아 있어요' }
+if (-not (Test-Path $settingsFile)) { throw '지웠더니 설정 파일까지 없어졌어요' }
+"지운 뒤: 프로그램 폴더 없음 · 바로가기 없음 · 설정 파일은 남음 ($settingsFile)"
+
 "통과: $From → $latest"
