@@ -407,9 +407,43 @@ internal static class Headless
             Step("reopen", () => window.Press("black"), "page=black");
             Step("menu-dungeon-again", () => window.Press("dungeon"), "page=dungeon", "back=False");
 
+            // 옛 판에서 가져오기: 도는 중엔 잠김 → 멈춘 뒤 지어낸 옛 폴더(설정 + 이름 둘 · 하나는 이미 있음)
+            void Check(string what, string now, params string[] want)
+            {
+                var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+                if (missing.Count > 0) failed++;
+                Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+            }
+            string old = Path.Combine(temp, "old-v5");
+            Directory.CreateDirectory(old);
+            var target = files.Data?.Dungeons.Skip(1).FirstOrDefault() ?? files.Data?.Dungeons.FirstOrDefault();
+            var level = target?.Difficulties.FirstOrDefault();
+            File.WriteAllText(Path.Combine(old, LegacySettings.FileName),
+                $$"""{"emulator":"mumu","dungeon":"{{target?.Id}}","difficulty":"{{level?.Id}}","partner":false,"breaks":false,"thumbs":true,"claim":false,"hours":0,"cycles":-1,"custom":"50","page":"dungeon","tier":"free"}""");
+            var oldPeople = new PeopleStore(old);
+            oldPeople.AddName("단팥죽", DateTime.Now);
+            oldPeople.AddName("식혜", DateTime.Now);
+            bool running = host.Running;
+            Check("import-locked", window.DescribeImport(), running ? "import=False" : "import=True");
+            if (running) Check("import-while-running", window.ImportFrom(old), "매크로가 도는 중에는 가져올 수 없어요");
+            hold.Set();
+            Pump(TimeSpan.FromSeconds(5), () => !host.Running);
+            Pump(TimeSpan.FromMilliseconds(300), () => false);
+            Check("import-unlocked", window.DescribeImport(), "import=True");
+            window.ImportFrom(old);
+            Pump(TimeSpan.FromMilliseconds(200), () => false);
+            string label = target is null ? "" : $"{target.Name} · {level?.Name}";
+            Check("import", window.DescribeImport(), $"dungeon={label}", "hours=0", "cycles=x50", "breaks=False", "thumbs=True", "partner=False", "claim=False",
+                $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label})", "새 판은 아직 LD플레이어만", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
+            var saved = store.Load().Dungeon;
+            bool kept = saved.DungeonId == target?.Id && saved.MaxCycles == 50 && saved.MaxHours == 0 && !saved.Breaks && !saved.Partner;
+            if (!kept) failed++;
+            Say($"{(kept ? "" : "FAIL ")}saved dungeon={saved.DungeonId} difficulty={saved.DifficultyId} cycles={saved.MaxCycles} hours={saved.MaxHours}");
+            Check("import-empty-folder", window.ImportFrom(Path.Combine(temp, "nothing")), "blacklist.json 이 없어요");
+
             // 장부 자체가 그렇게 바뀌었나
             string names = string.Join(",", people.Black().Select(p => p.Name.Length > 0 ? p.Name : "(그림만)"));
-            bool ledger = names == "꿀떡,(그림만),식혜,유자차";
+            bool ledger = names == "꿀떡,(그림만),식혜,유자차,단팥죽";
             if (!ledger) failed++;
             Say($"{(ledger ? "" : "FAIL ")}ledger {names}");
             Say(failed == 0 ? "result ok" : $"result failed {failed}");

@@ -202,6 +202,11 @@ public partial class MainWindow : Window
 
     internal void TypeName(string text) => BlackName.Text = text;
 
+    /// <summary>옛 판에서 가져오기 줄과 던전 화면 칸을 한 줄로.</summary>
+    internal string DescribeImport() =>
+        $"import={ImportBtn.IsEnabled} dungeon={PickedLabel()} hours={Picked(HoursBox)} cycles={(CX.IsChecked == true ? "x" + CustomCycles.Text : Picked(CyclesBox))} " +
+        $"breaks={BreakToggle.IsChecked} thumbs={ThumbToggle.IsChecked} partner={PartnerToggle.IsChecked} claim={ClaimToggle.IsChecked} head={Korean.Plain(SubTitle.Text)} foot=[{Korean.Plain(ImportFoot.Text)}]";
+
     /// <summary>키를 누른 것처럼: 이름 칸에서는 KeyDown, 그 밖에는 창의 PreviewKeyDown.</summary>
     internal void PressKey(Key key, bool inNameBox, PresentationSource source)
     {
@@ -366,29 +371,7 @@ public partial class MainWindow : Window
 
     private void InitDungeon()
     {
-        _filling = true;
-        try
-        {
-            var d = _settings.Dungeon;
-            FillDungeons(d.DungeonId, d.DifficultyId);
-            Check(HoursBox, DungeonSettings.HourPresets.Contains(d.MaxHours) ? d.MaxHours : new DungeonSettings().MaxHours);
-            bool custom = !DungeonSettings.CyclePresets.Contains(d.MaxCycles);
-            if (custom)
-            {
-                CX.IsChecked = true;
-                CustomCycles.Text = Math.Clamp(d.MaxCycles, 1, DungeonSettings.MaxCustomCycles).ToString(CultureInfo.InvariantCulture);
-            }
-            else Check(CyclesBox, d.MaxCycles);
-            CustomRow.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
-            BreakToggle.IsChecked = d.Breaks;
-            ThumbToggle.IsChecked = d.Thumbs;
-            PartnerToggle.IsChecked = d.Partner;
-            ClaimToggle.IsChecked = d.ClaimReward;
-        }
-        finally
-        {
-            _filling = false;
-        }
+        FillDungeonControls();
         LdDirText.Text = _settings.LdDirOrDefault;
         LdDirText.ToolTip = _settings.LdDirOrDefault;
 
@@ -413,6 +396,35 @@ public partial class MainWindow : Window
         StartBtn.Click += (_, _) => StartOrStop();
         ProbeBtn.Click += async (_, _) => await CheckScreenAsync();
         LdDirBtn.Click += (_, _) => PickLdDir();
+    }
+
+    /// <summary>던전 화면의 칸을 지금 설정 값으로 채운다 (처음 · 옛 판 설정을 가져온 뒤). 채우는 동안은 저장하지 않는다.</summary>
+    private void FillDungeonControls()
+    {
+        _filling = true;
+        try
+        {
+            var d = _settings.Dungeon;
+            FillDungeons(d.DungeonId, d.DifficultyId);
+            Check(HoursBox, DungeonSettings.HourPresets.Contains(d.MaxHours) ? d.MaxHours : new DungeonSettings().MaxHours);
+            bool custom = !DungeonSettings.CyclePresets.Contains(d.MaxCycles);
+            if (custom)
+            {
+                CX.IsChecked = true;
+                CustomCycles.Text = Math.Clamp(d.MaxCycles, 1, DungeonSettings.MaxCustomCycles).ToString(CultureInfo.InvariantCulture);
+            }
+            else Check(CyclesBox, d.MaxCycles);
+            CustomRow.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+            BreakToggle.IsChecked = d.Breaks;
+            ThumbToggle.IsChecked = d.Thumbs;
+            PartnerToggle.IsChecked = d.Partner;
+            ClaimToggle.IsChecked = d.ClaimReward;
+        }
+        finally
+        {
+            _filling = false;
+        }
+        UpdateHeader();
     }
 
     private RadioButton NewSeg(string group, string text, string tag)
@@ -649,7 +661,7 @@ public partial class MainWindow : Window
             AddBlackName();
             e.Handled = true;
         };
-        ImportBtn.Click += (_, _) => ImportBlack();
+        ImportBtn.Click += (_, _) => ImportOld();
         RenderBlackCount();
     }
 
@@ -866,39 +878,82 @@ public partial class MainWindow : Window
         return bitmap;
     }
 
-    /// <summary>설정 → PowerShell 판 블랙리스트 가져오기. 옛 폴더는 읽기만 한다.</summary>
-    private void ImportBlack()
+    /// <summary>설정 → 옛 판에서 가져오기: 폴더를 고르게 하고 <see cref="ImportFrom"/>.</summary>
+    private void ImportOld()
     {
-        var dialog = new OpenFolderDialog { Title = "PowerShell 판 매크로 폴더를 골라 주세요 (blacklist.json 이 있는 곳)" };
+        if (_host.Running) return;
+        var dialog = new OpenFolderDialog { Title = "PowerShell 판 매크로 폴더를 골라 주세요 (gui.ps1 이 있는 곳)" };
         if (dialog.ShowDialog(this) != true) return;
-        string dir = dialog.FolderName;
+        ImportFrom(dialog.FolderName);
+    }
+
+    /// <summary>
+    /// 옛 판 폴더에서 설정(gui-settings.json)과 블랙리스트(blacklist.json + 이름 그림)를 가져온다. 옛 폴더는 읽기만 한다.
+    /// 결과는 가져오기 줄 아래에 한 줄로 (창 없이 시험할 때 돌려받는다).
+    /// </summary>
+    internal string ImportFrom(string dir)
+    {
         void Foot(string text, bool warn)
         {
             ImportFoot.Text = text;
             ImportFoot.Foreground = (Brush)FindResource(warn ? "Red" : "Muted");
         }
-        if (!File.Exists(Path.Combine(dir, "blacklist.json")))
+        if (_host.Running)
         {
-            Foot("고른 폴더에 blacklist.json 이 없어요. PowerShell 판 매크로 폴더(macro.ps1 이 있는 곳)를 골라 주세요.", warn: true);
-            return;
+            Foot("매크로가 도는 중에는 가져올 수 없어요. 멈춘 뒤에 다시 눌러 주세요.", warn: true);
+            return Korean.Plain(ImportFoot.Text);
         }
-        try
+        string settingsFile = Path.Combine(dir, LegacySettings.FileName), blackFile = Path.Combine(dir, "blacklist.json");
+        bool hasSettings = File.Exists(settingsFile), hasBlack = File.Exists(blackFile);
+        if (!hasSettings && !hasBlack)
         {
-            var result = _people.Import(dir, DateTime.Now);
-            if (result.Found == 0) Foot("가져올 사람이 없어요 (비어 있거나 읽지 못한 파일이에요). 옛 폴더는 그대로 뒀어요.", warn: true);
-            else Foot($"{result.Added}명을 가져왔어요" + (result.Skipped > 0 ? $" · {result.Skipped}명은 이미 있어서 건너뛰었어요" : "") + ". 옛 폴더는 그대로 뒀어요.", warn: false);
+            Foot($"고른 폴더에 {LegacySettings.FileName} · blacklist.json 이 없어요. PowerShell 판 매크로 폴더(gui.ps1 이 있는 곳)를 골라 주세요.", warn: true);
+            return Korean.Plain(ImportFoot.Text);
         }
-        catch (ArgumentException)
+
+        var said = new List<string>();
+        bool warn = false;
+        if (hasSettings)
         {
-            Foot("지금 쓰는 블랙리스트 폴더예요. PowerShell 판 매크로 폴더를 골라 주세요.", warn: true);
+            try
+            {
+                var data = _files.Data;
+                var result = LegacySettings.Read(File.ReadAllText(settingsFile), _settings.Dungeon,
+                    (dungeon, difficulty) => data?.Dungeons.FirstOrDefault(d => d.Id == dungeon)?.Difficulties.Any(f => f.Id == difficulty) == true);
+                Save(_settings with { Dungeon = result.Dungeon });
+                FillDungeonControls();
+                said.Add("설정을 가져왔어요" + (PickedLabel() is { Length: > 0 } label ? $" ({label})" : ""));
+                said.AddRange(result.Notes);
+            }
+            catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+            {
+                said.Add("설정 파일을 읽지 못했어요 · " + e.Message);
+                warn = true;
+            }
         }
-        catch (Exception e)
+        if (hasBlack)
         {
-            // 무슨 까닭이든 창은 그대로 두고 까닭을 보여 준다
-            if (e is not (IOException or UnauthorizedAccessException)) CrashLog.Write(e);
-            Foot("가져오지 못했어요 · " + e.Message, warn: true);
+            try
+            {
+                var result = _people.Import(dir, DateTime.Now);
+                said.Add(result.Found == 0 ? "블랙리스트는 비어 있어요"
+                    : $"블랙리스트 {result.Added}명을 가져왔어요" + (result.Skipped > 0 ? $" ({result.Skipped}명은 이미 있어요)" : ""));
+            }
+            catch (ArgumentException)
+            {
+                said.Add("지금 쓰는 블랙리스트 폴더라 블랙리스트는 건너뛰었어요");
+                warn = true;
+            }
+            catch (Exception e)
+            {
+                if (e is not (IOException or UnauthorizedAccessException)) CrashLog.Write(e);
+                said.Add("블랙리스트를 가져오지 못했어요 · " + e.Message);
+                warn = true;
+            }
+            RenderBlackCount();
         }
-        RenderBlackCount();
+        Foot(string.Join(" · ", said) + ". 옛 폴더는 그대로 뒀어요.", warn);
+        return Korean.Plain(ImportFoot.Text);
     }
 
     // ───── 그리기: 상태(MacroHost · UpdateFlow)만 보고 화면을 맞춘다 ─────
@@ -941,6 +996,9 @@ public partial class MainWindow : Window
         SettingsPanel.IsEnabled = !s.Running;
         SettingsPanel.Opacity = s.Running ? 0.5 : 1.0;
         LdDirBtn.IsEnabled = !s.Running;
+        ImportBtn.IsEnabled = !s.Running;
+        ImportSub.Text = s.Running ? "매크로가 멈춘 뒤에 가져올 수 있어요" : "옛 매크로 폴더를 고르면 던전 · 스위치와 차단한 사람을 가져와요";
+        ImportSub.ToolTip = ImportSub.Text;
         bool ready = _files.Data is not null && !_checking;
         ProbeBtn.IsEnabled = !s.Running && ready;
         StartBtn.Content = s.Running ? "멈추기" : "시작하기";

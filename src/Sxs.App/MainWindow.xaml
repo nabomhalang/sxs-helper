@@ -552,14 +552,14 @@
                         <ColumnDefinition Width="Auto"/>
                       </Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Text="PowerShell 판 블랙리스트" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="PowerShell 판 블랙리스트"/>
-                        <TextBlock Text="옛 매크로 폴더를 고르면 차단한 사람을 합쳐요" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="옛 매크로 폴더를 고르면 차단한 사람을 합쳐요"/>
+                        <TextBlock Text="PowerShell 판 설정 · 블랙리스트" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="PowerShell 판 설정 · 블랙리스트"/>
+                        <TextBlock x:Name="ImportSub" Text="옛 매크로 폴더를 고르면 던전 · 스위치와 차단한 사람을 가져와요" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="옛 매크로 폴더를 고르면 던전 · 스위치와 차단한 사람을 가져와요"/>
                       </StackPanel>
                       <Button x:Name="ImportBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="폴더 고르기" VerticalAlignment="Center"/>
                     </Grid>
                   </Border>
                 </Border>
-                <TextBlock x:Name="ImportFoot" Style="{StaticResource Foot}" Margin="4,9,4,0" Text="옛 폴더는 읽기만 하고 그대로 둬요. 이미 있는 사람은 건너뛰어요."/>
+                <TextBlock x:Name="ImportFoot" Style="{StaticResource Foot}" Margin="4,9,4,0" Text="옛 폴더는 읽기만 하고 그대로 둬요. 이미 있는 사람은 건너뛰어요. 일일 숙제 칸은 숙제가 들어오면 가져와요."/>
               </StackPanel>
 
               <StackPanel Grid.Column="2">
