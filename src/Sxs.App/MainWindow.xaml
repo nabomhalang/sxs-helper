@@ -55,6 +55,18 @@
                     <TextBlock Text="던전" Margin="10,0,0,0" VerticalAlignment="Center"/>
                   </StackPanel>
                 </RadioButton>
+                <RadioButton x:Name="NavHomework" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="일일 숙제">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 달력에 체크 -->
+                      <Path Data="M4,5 H16 V16.5 H4 Z M4,8.5 H16 M7.5,3.5 V6 M12.5,3.5 V6 M7.5,12.6 L9.2,14.2 L12.6,10.9" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Stroke="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="일일 숙제" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
                 <RadioButton x:Name="NavMap" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="화면 지도">
                   <StackPanel Orientation="Horizontal">
                   <Viewbox Width="18" Height="18">
@@ -499,6 +511,61 @@
               </Grid>
             </Grid>
 
+            <!-- ===== 일일 숙제: 왼쪽 = 과금 단계 · 숙제 줄(− n +) / 오른쪽 = 오늘 드는 루나 · 루나 안 드는 숙제. 숙제 줄은 data\homework.toml 을 읽어 코드에서 만든다 ===== -->
+            <Grid x:Name="PageHomework" Grid.Row="2" Visibility="Collapsed">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="460*" MinWidth="336" MaxWidth="480"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="320*" MinWidth="200"/>
+              </Grid.ColumnDefinitions>
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource SegBox}" HorizontalAlignment="Stretch">
+                  <UniformGrid x:Name="TierGrid" Rows="1"/>
+                </Border>
+                <TextBlock x:Name="TierSub" Grid.Row="1" Style="{StaticResource Label}" Margin="12,8,12,0" TextTrimming="CharacterEllipsis"/>
+                <ScrollViewer x:Name="HwScroll" Grid.Row="2" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                  <StackPanel x:Name="HwPanel"/>
+                </ScrollViewer>
+              </Grid>
+
+              <!-- 오른쪽 칸: 보통은 창 높이에 맞추고 목록만 굴러간다. 창이 낮으면(목록이 두어 줄도 안 남으면) 칸 전체가 굴러간다 -->
+              <ScrollViewer x:Name="HwSide" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+              <Grid Height="{Binding ViewportHeight, ElementName=HwSide}" MinHeight="440">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Group}" CornerRadius="16" Padding="20,18,0,6">
+                  <StackPanel>
+                    <TextBlock Text="오늘 드는 루나" Style="{StaticResource Label}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                      <TextBlock x:Name="HwTotal" Text="0" Foreground="{StaticResource Ink}" FontSize="32" FontWeight="Bold" Typography.NumeralAlignment="Tabular" TextOptions.TextFormattingMode="Ideal"/>
+                      <TextBlock Text="루나" Foreground="{StaticResource Muted}" FontSize="14" VerticalAlignment="Bottom" Margin="6,0,0,6"/>
+                    </StackPanel>
+                    <TextBlock x:Name="HwMonth" Style="{StaticResource Label}" Margin="0,1,20,10" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel x:Name="HwBreak"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="1" Text="루나 안 드는 숙제" Style="{StaticResource GroupHead}" Margin="4,20,0,7"/>
+                <!-- 설명은 목록 바로 아래에 붙는다. 목록이 길면 목록만 굴러가고 설명은 그대로 보인다 -->
+                <DockPanel Grid.Row="2" VerticalAlignment="Top">
+                  <TextBlock x:Name="HwNote" DockPanel.Dock="Bottom" Style="{StaticResource Foot}" Margin="4,9,4,0"/>
+                  <Border Style="{StaticResource Group}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                      <StackPanel x:Name="HwFree"/>
+                    </ScrollViewer>
+                  </Border>
+                </DockPanel>
+              </Grid>
+              </ScrollViewer>
+            </Grid>
+
             <!-- ===== 화면 지도: 왼쪽 = 지금 화면 · 모르는 화면 모으기 / 오른쪽 = 아는 화면 (구역마다 이름 조각 · 지금 화면인 조각에 색) ===== -->
             <Grid x:Name="PageMap" Grid.Row="2" Visibility="Collapsed">
               <Grid.ColumnDefinitions>
@@ -639,7 +706,7 @@
                       </Grid.ColumnDefinitions>
                       <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                         <TextBlock Text="PowerShell 판 설정 · 블랙리스트" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="PowerShell 판 설정 · 블랙리스트"/>
-                        <TextBlock x:Name="ImportSub" Text="옛 매크로 폴더를 고르면 던전 · 스위치와 차단한 사람을 가져와요" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="옛 매크로 폴더를 고르면 던전 · 스위치와 차단한 사람을 가져와요"/>
+                        <TextBlock x:Name="ImportSub" Text="옛 매크로 폴더를 고르면 던전 · 일일 숙제 · 스위치와 차단한 사람을 가져와요" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="옛 매크로 폴더를 고르면 던전 · 스위치와 차단한 사람을 가져와요"/>
                       </StackPanel>
                       <Button x:Name="ImportBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="폴더 고르기" VerticalAlignment="Center"/>
                     </Grid>

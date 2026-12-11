@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using Sxs.Core;
 using Sxs.Core.Emulators;
+using Sxs.Core.Homework;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
@@ -26,6 +27,10 @@ internal sealed class GameFiles
 
     public Atlas? Atlas { get; init; }
     public string AtlasProblem { get; init; } = "";
+
+    /// <summary>일일 숙제 표 (data/homework.toml · 던전 자료와 따로 읽는다 — 못 읽으면 숙제 화면만 까닭을 보인다).</summary>
+    public HomeworkTable? Homework { get; init; }
+    public string HomeworkProblem { get; init; } = "";
 
     public static string DefaultDir
     {
@@ -74,7 +79,17 @@ internal sealed class GameFiles
                 atlasProblem = e.Message;
             }
         }
-        return new GameFiles { Dir = dir, Data = data, Problem = problem, Atlas = atlas, AtlasProblem = atlasProblem };
+        HomeworkTable? homework = null;
+        string homeworkProblem = "";
+        try
+        {
+            homework = HomeworkTable.Load(dir);
+        }
+        catch (Exception e)
+        {
+            homeworkProblem = e.Message;
+        }
+        return new GameFiles { Dir = dir, Data = data, Problem = problem, Atlas = atlas, AtlasProblem = atlasProblem, Homework = homework, HomeworkProblem = homeworkProblem };
     }
 }
 

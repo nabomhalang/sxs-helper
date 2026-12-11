@@ -21,7 +21,7 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|black|map|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|black|homework|map|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id]   창을 그림으로 뽑음 (화면에는 안 뜸)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
@@ -134,6 +134,8 @@ internal static class Headless
         if (page == "settings") window.ShowSettingsPage();
         if (page == "black") window.ShowBlackPage();
         if (page == "map") window.ShowMapPage(host.Running ? null : mapScreen);
+        // --tier mid: 일일 숙제 화면에서 그 단계를 누른 모습 (설정은 그림용 임시 파일)
+        if (page == "homework") window.ShowHomeworkPage(Value(args, "--tier"));
         window.ShowEmulatorState(macro == "off" ? false : true, "");
 
         if (state != "start" && state != "updated")
@@ -419,6 +421,35 @@ internal static class Headless
             Step("reopen", () => window.Press("black"), "page=black");
             Step("menu-dungeon-again", () => window.Press("dungeon"), "page=dungeon", "back=False");
 
+            // 일일 숙제: 단계 → 기본 횟수 · 합계 / 손으로 고치면 「직접」 · 되돌리면 그 단계 / 등급 / 길드 끔 / 끝에서 더 안 늘어남 / 저장 (도는 중에도 바꿀 수 있음 — 게임은 안 누름)
+            void Hw(string what, string press, params string[] want)
+            {
+                if (press.Length > 0) window.Press("hw:" + press);
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                string now = window.DescribeHomework();
+                var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+                if (missing.Count > 0) failed++;
+                Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+            }
+            if (files.Homework is not null)
+            {
+                Step("reopen", () => window.Press("black"), "page=black");
+                Step("menu-homework", () => window.Press("homework"), "page=homework", "back=False", "title=일일 숙제");
+                Hw("hw-start", "", "tier=free", "counts=2/2/2/2/2/2/3/0", "total=825", "opt=guild_tool:gold", "guild=True", "dim=0", "freeDim=0", "head=[무과금 · 하루 825 루나]");
+                Hw("hw-mid", "tier:mid", "tier=mid", "counts=4/2/4/4/2/3/3/1", "total=1,895", "opt=guild_tool:top", "sides=[4/2/4/4 · 1,080 루나|250 루나|45 루나|520 루나]", "head=[중과금 · 하루 1,895 루나]");
+                Hw("hw-plus", "plus:arena_ticket", "tier=custom", "total=1,925", "head=[직접 고름 · 하루 1,925 루나]");
+                Hw("hw-minus", "minus:arena_ticket", "tier=mid", "total=1,895");
+                Hw("hw-option", "opt:guild_tool:gold", "tier=custom", "total=1,595", "opt=guild_tool:gold");
+                Hw("hw-guild-off", "guild", "guild=False", "dim=2", "freeDim=1", "total=1,375", "|길드 없음]");
+                Hw("hw-guild-locked-plus", "plus:guild_donate", "counts=4/2/4/4/2/3/3/1", "total=1,375");
+                Hw("hw-max", "plus:dungeon_extra", "counts=4/2/4/4/2/3/3/1");
+                var hw = store.Load().Homework;
+                bool hwSaved = !hw.Guild && hw.Options?.GetValueOrDefault("guild_tool") == "gold" && hw.Counts?.GetValueOrDefault("realm_monster") == 4;
+                if (!hwSaved) failed++;
+                Say($"{(hwSaved ? "" : "FAIL ")}saved homework tier={hw.Tier} guild={hw.Guild} tool={hw.Options?.GetValueOrDefault("guild_tool")}");
+                Step("menu-dungeon-from-homework", () => window.Press("dungeon"), "page=dungeon", "title=던전");
+            }
+
             // 화면 지도: 도는 중엔 매크로가 본 화면 · 모으기 스위치는 잠김 · 블랙리스트를 연 채로 메뉴를 옮겨도 닫힘
             void Check(string what, string now, params string[] want)
             {
@@ -442,7 +473,7 @@ internal static class Headless
             var target = files.Data?.Dungeons.Skip(1).FirstOrDefault() ?? files.Data?.Dungeons.FirstOrDefault();
             var level = target?.Difficulties.FirstOrDefault();
             File.WriteAllText(Path.Combine(old, LegacySettings.FileName),
-                $$"""{"emulator":"mumu","dungeon":"{{target?.Id}}","difficulty":"{{level?.Id}}","partner":false,"breaks":false,"thumbs":true,"claim":false,"hours":0,"cycles":-1,"custom":"50","page":"dungeon","collect":false,"tier":"free"}""");
+                $$$"""{"emulator":"mumu","dungeon":"{{{target?.Id}}}","difficulty":"{{{level?.Id}}}","partner":false,"breaks":false,"thumbs":true,"claim":false,"hours":0,"cycles":-1,"custom":"50","page":"dungeon","collect":false,"guild":true,"tier":"heavy","homework":{"realm_iron":6,"realm_gold":6,"realm_monster":6,"realm_sand":6,"dungeon_extra":2,"arena_ticket":5,"guild_donate":5,"guild_tool":1},"homeworkOpt":{"guild_tool":"top"}}""");
             var oldPeople = new PeopleStore(old);
             oldPeople.AddName("단팥죽", DateTime.Now);
             oldPeople.AddName("식혜", DateTime.Now);
@@ -480,11 +511,12 @@ internal static class Headless
             string label = target is null ? "" : $"{target.Name} · {level?.Name}";
             Check("import-collect", window.DescribeMap(), "collect=False");     // 옛 판 collect:false 가 방금 켠 스위치를 끔
             Check("import", window.DescribeImport(), $"dungeon={label}", "hours=0", "cycles=x50", "breaks=False", "thumbs=True", "partner=False", "claim=False",
-                $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label})", "새 판은 아직 LD플레이어만", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
+                $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label}{(files.Homework is null ? "" : " · 일일 숙제 대과금")})", "새 판은 아직 LD플레이어만", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
             var saved = store.Load().Dungeon;
             bool kept = saved.DungeonId == target?.Id && saved.MaxCycles == 50 && saved.MaxHours == 0 && !saved.Breaks && !saved.Partner;
             if (!kept) failed++;
             Say($"{(kept ? "" : "FAIL ")}saved dungeon={saved.DungeonId} difficulty={saved.DifficultyId} cycles={saved.MaxCycles} hours={saved.MaxHours}");
+            if (files.Homework is not null) Hw("import-homework", "", "tier=heavy", "counts=6/6/6/6/2/5/5/1", "total=3,665", "guild=True", "opt=guild_tool:top", "dim=0");
             Check("import-empty-folder", window.ImportFrom(Path.Combine(temp, "nothing")), "blacklist.json 이 없어요");
 
             // 장부 자체가 그렇게 바뀌었나

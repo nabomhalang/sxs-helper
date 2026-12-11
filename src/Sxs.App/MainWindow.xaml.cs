@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Sxs.Core;
 using Sxs.Core.Emulators;
+using Sxs.Core.Homework;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
@@ -86,6 +87,7 @@ public partial class MainWindow : Window
         SheetSecondary.Click += (_, _) => SheetBack();
         PreviewKeyDown += OnKey;
         NavDungeon.Checked += (_, _) => ShowPage();
+        NavHomework.Checked += (_, _) => ShowPage();
         NavMap.Checked += (_, _) => ShowPage();
         NavSettings.Checked += (_, _) => ShowPage();
 
@@ -138,6 +140,14 @@ public partial class MainWindow : Window
         {
             CrashLog.Write(e);
         }
+        try
+        {
+            InitHomework();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
         // 매크로 스레드에서 불린다 → 창 스레드로 넘기되, 줄이 쏟아져도 한 번만 그린다
         _host.Changed += () =>
         {
@@ -182,7 +192,7 @@ public partial class MainWindow : Window
     internal string DescribeBlack()
     {
         string page = PageBlack.Visibility == Visibility.Visible ? "black" : PageSettings.Visibility == Visibility.Visible ? "settings"
-            : PageMap.Visibility == Visibility.Visible ? "map" : "dungeon";
+            : PageMap.Visibility == Visibility.Visible ? "map" : PageHomework.Visibility == Visibility.Visible ? "homework" : "dungeon";
         static int Rows(Panel panel) => panel.Children.OfType<Border>().Count(b => b.Child is Grid);
         string msg = BlackMsg.Visibility == Visibility.Visible ? Korean.Plain(BlackMsg.Text) : "";
         return $"page={page} back={BackBtn.Visibility == Visibility.Visible} title={PageTitle.Text} blocked={BlockedCount.Text} rows={Rows(BlockedPanel)} seen={Rows(SeenPanel)} " +
@@ -197,10 +207,15 @@ public partial class MainWindow : Window
             .Select(g => g!.Children.OfType<Button>().FirstOrDefault())
             .FirstOrDefault();
 
-    /// <summary>이름으로 단추를 누른다: black · back · add · import 는 Click, dungeon · settings 는 왼쪽 메뉴를 고른 것처럼.</summary>
+    /// <summary>이름으로 단추를 누른다: black · back · add · import 는 Click, dungeon · settings 는 왼쪽 메뉴를 고른 것처럼 · hw:… 는 일일 숙제 화면.</summary>
     internal void Press(string what)
     {
         var click = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
+        if (what.StartsWith("hw:", StringComparison.Ordinal))
+        {
+            PressHomework(what[3..]);
+            return;
+        }
         switch (what)
         {
             case "black": BlackBtn.RaiseEvent(click); break;
@@ -212,6 +227,7 @@ public partial class MainWindow : Window
                 break;
             case "settings": NavSettings.IsChecked = true; break;
             case "map": NavMap.IsChecked = true; break;
+            case "homework": NavHomework.IsChecked = true; break;
             case "collect":
                 // 스위치: 잠겨 있으면 사람도 못 누른다
                 if (!CollectToggle.IsEnabled) return;
@@ -317,11 +333,12 @@ public partial class MainWindow : Window
 
     private void ShowPage()
     {
-        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true;
-        if (settings || map) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
-        bool dungeon = !settings && !map;
+        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true;
+        if (settings || map || homework) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
+        bool dungeon = !settings && !map && !homework;
         PageDungeon.Visibility = dungeon && !_blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageBlack.Visibility = dungeon && _blackOpen ? Visibility.Visible : Visibility.Collapsed;
+        PageHomework.Visibility = homework ? Visibility.Visible : Visibility.Collapsed;
         PageMap.Visibility = map ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         BackBtn.Visibility = _blackOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -341,6 +358,11 @@ public partial class MainWindow : Window
         {
             PageTitle.Text = "설정";
             sub = "업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기";
+        }
+        else if (NavHomework.IsChecked == true)
+        {
+            PageTitle.Text = "일일 숙제";
+            sub = HomeworkHeader();
         }
         else if (NavMap.IsChecked == true)
         {
@@ -1090,10 +1112,17 @@ public partial class MainWindow : Window
             {
                 var data = _files.Data;
                 var result = LegacySettings.Read(File.ReadAllText(settingsFile), _settings.Dungeon,
-                    (dungeon, difficulty) => data?.Dungeons.FirstOrDefault(d => d.Id == dungeon)?.Difficulties.Any(f => f.Id == difficulty) == true);
-                Save(_settings with { Dungeon = result.Dungeon });
+                    (dungeon, difficulty) => data?.Dungeons.FirstOrDefault(d => d.Id == dungeon)?.Difficulties.Any(f => f.Id == difficulty) == true,
+                    _settings.Homework);
+                // 숙제 칸: 새 판 표에 맞춰서 (표에 없는 숙제는 버림 · 표를 못 읽었으면 그대로 둔다)
+                var homework = result.Homework is { } h && _files.Homework is { } table ? HomeworkPlan.Normalize(table, h) : _settings.Homework;
+                Save(_settings with { Dungeon = result.Dungeon, Homework = homework });
                 FillDungeonControls();
-                said.Add("설정을 가져왔어요" + (PickedLabel() is { Length: > 0 } label ? $" ({label})" : ""));
+                RenderHomework();
+                var what = new List<string>();
+                if (PickedLabel() is { Length: > 0 } label) what.Add(label);
+                if (result.Homework is not null && _files.Homework is { } t) what.Add("일일 숙제 " + (t.Tier(HomeworkViews.Build(t, homework).TierId)?.Name ?? HomeworkViews.CustomName));
+                said.Add("설정을 가져왔어요" + (what.Count > 0 ? $" ({string.Join(" · ", what)})" : ""));
                 said.AddRange(result.Notes);
             }
             catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
@@ -1169,7 +1198,7 @@ public partial class MainWindow : Window
         SettingsPanel.Opacity = s.Running ? 0.5 : 1.0;
         LdDirBtn.IsEnabled = !s.Running;
         ImportBtn.IsEnabled = !s.Running;
-        ImportSub.Text = s.Running ? "매크로가 멈춘 뒤에 가져올 수 있어요" : "옛 매크로 폴더를 고르면 던전 · 스위치와 차단한 사람을 가져와요";
+        ImportSub.Text = s.Running ? "매크로가 멈춘 뒤에 가져올 수 있어요" : "옛 매크로 폴더를 고르면 던전 · 일일 숙제 · 스위치와 차단한 사람을 가져와요";
         ImportSub.ToolTip = ImportSub.Text;
         bool ready = _files.Data is not null && !_checking;
         ProbeBtn.IsEnabled = !s.Running && ready;

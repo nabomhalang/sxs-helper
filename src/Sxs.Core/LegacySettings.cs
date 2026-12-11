@@ -1,16 +1,18 @@
 using System.Globalization;
 using System.Text.Json;
+using Sxs.Core.Homework;
 
 namespace Sxs.Core;
 
-/// <summary>옛 판 설정을 읽은 결과: 새 판 던전 설정 + 그대로 둔 것 · 못 가져온 것의 까닭 (한 줄씩).</summary>
-public sealed record LegacyImport(DungeonSettings Dungeon, IReadOnlyList<string> Notes);
+/// <summary>옛 판 설정을 읽은 결과: 새 판 던전 설정 + 일일 숙제(옛 파일에 숙제 칸이 없으면 null) + 그대로 둔 것 · 못 가져온 것의 까닭 (한 줄씩).</summary>
+public sealed record LegacyImport(DungeonSettings Dungeon, IReadOnlyList<string> Notes, HomeworkSettings? Homework = null);
 
 /// <summary>
 /// PowerShell 판 창(gui.ps1)이 적은 <c>gui-settings.json</c> 을 새 판 던전 설정으로 옮긴다.
 /// 옛 판 꼴: <c>{"emulator":"ld","dungeon":"haesingung","difficulty":"hard","partner":true,"breaks":true,"thumbs":true,"claim":false,"hours":2,"cycles":-1,"custom":"50", …}</c>
-/// (cycles -1 = 「직접」 → custom · collect = 화면 지도의 「모르는 화면 모으기」). 일일 숙제 칸은 여기서 안 읽는다.
-/// 모르는 값 · 새 판 자료에 없는 던전은 지금 값 그대로 두고 까닭을 남긴다.
+/// (cycles -1 = 「직접」 → custom · collect = 화면 지도의 「모르는 화면 모으기」 ·
+/// 일일 숙제 = <c>"tier":"mid","homework":{"realm_iron":4,…},"homeworkOpt":{"guild_tool":"top"},"guild":true</c>).
+/// 모르는 값 · 새 판 자료에 없는 던전은 지금 값 그대로 두고 까닭을 남긴다. 숙제 칸은 그대로 옮기고 표에 맞추는 일(없는 숙제 버리기)은 부르는 쪽이.
 /// </summary>
 public static class LegacySettings
 {
@@ -18,7 +20,8 @@ public static class LegacySettings
 
     /// <param name="known">(던전 id, 난이도 id) 가 새 판 화면 자료에 있나.</param>
     /// <exception cref="JsonException">JSON 이 아니거나 맨 바깥이 { } 가 아닐 때.</exception>
-    public static LegacyImport Read(string json, DungeonSettings current, Func<string, string, bool> known)
+    /// <param name="homework">지금 숙제 설정 (옛 파일에 없는 숙제 칸은 이 값 그대로).</param>
+    public static LegacyImport Read(string json, DungeonSettings current, Func<string, string, bool> known, HomeworkSettings? homework = null)
     {
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true });
         var root = doc.RootElement;
@@ -72,7 +75,33 @@ public static class LegacySettings
             else notes.Add($"옛 판 바퀴 제한({cycles})을 몰라서 그대로 둬요");
         }
 
-        return new LegacyImport(d, notes);
+        return new LegacyImport(d, notes, ReadHomework(root, homework ?? new HomeworkSettings()));
+    }
+
+    /// <summary>옛 판 일일 숙제 칸 (tier · homework · homeworkOpt · guild). 하나도 없으면 null.</summary>
+    private static HomeworkSettings? ReadHomework(JsonElement root, HomeworkSettings current)
+    {
+        var h = current;
+        bool any = false;
+        if (Text(root, "tier") is { Length: > 0 } tier) { h = h with { Tier = tier }; any = true; }
+        if (Flag(root, "guild") is { } guild) { h = h with { Guild = guild }; any = true; }
+        if (Get(root, "homework") is { ValueKind: JsonValueKind.Object } counts)
+        {
+            var map = new Dictionary<string, int>(h.Counts ?? new Dictionary<string, int>(), StringComparer.Ordinal);
+            foreach (var p in counts.EnumerateObject())
+                if (Number(counts, p.Name) is { } n) map[p.Name] = n;
+            h = h with { Counts = map };
+            any = true;
+        }
+        if (Get(root, "homeworkOpt") is { ValueKind: JsonValueKind.Object } options)
+        {
+            var map = new Dictionary<string, string>(h.Options ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+            foreach (var p in options.EnumerateObject())
+                if (Text(options, p.Name) is { Length: > 0 } id) map[p.Name] = id;
+            h = h with { Options = map };
+            any = true;
+        }
+        return any ? h : null;
     }
 
     private static JsonElement? Get(JsonElement root, string name) =>

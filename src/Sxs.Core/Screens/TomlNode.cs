@@ -79,6 +79,14 @@ internal sealed class TomlNode
         return array.Select(v => checked((int)(long)v!)).ToArray();
     }
 
+    /// <summary>숫자 목록 (길이는 아무래도 · 하나 이상). 없으면 오류.</summary>
+    public int[] NumberList(string key)
+    {
+        var raw = Raw(key) ?? throw new GameDataException($"{Where} 에 {key} 가 없어요.");
+        if (raw is not TomlArray array || array.Count == 0 || array.Any(v => v is not long)) throw Bad(key, "숫자 목록 [..]");
+        return array.Select(v => checked((int)(long)v!)).ToArray();
+    }
+
     public int[] NeedNumbers(string key, int count) => Numbers(key, count) ?? throw new GameDataException($"{Where} 에 {key} 가 없어요.");
 
     public Box? BoxOr(string key) => Numbers(key, 4) is { } n ? new Box(n[0], n[1], n[2], n[3]) : null;

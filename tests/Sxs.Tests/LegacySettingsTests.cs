@@ -15,7 +15,7 @@ public sealed class LegacySettingsTests
     [Fact]
     public void 옛_판이_적은_설정을_새_판_던전_설정으로_옮긴다()
     {
-        // gui.ps1 Save-Settings 꼴 그대로 (값은 지어낸 것 · 일일 숙제 칸은 안 읽음)
+        // gui.ps1 Save-Settings 꼴 그대로 (값은 지어낸 것 · 일일 숙제 칸은 HomeworkSettingsTests 에서)
         var r = Read("""{"emulator":"ld","dungeon":"gisinsan","difficulty":"normal","partner":false,"breaks":false,"thumbs":true,"claim":true,"hours":0,"cycles":300,"custom":"50","page":"dungeon","collect":true,"guild":false,"tier":"free","homework":{"guild_donate":1},"homeworkOpt":{"guild_tool":"top"}}""");
 
         Assert.Equal(new DungeonSettings

@@ -175,6 +175,32 @@
   </Style>
 
   <!-- 고르는 칸 (캡슐 안에 나란히) -->
+  <!-- 횟수 − · + (일일 숙제): 둥근 자리만 · 기호는 코드에서 Path 로 (더 못 누르는 쪽은 기호만 흐리게) -->
+  <Style x:Key="Step" TargetType="Button">
+    <Setter Property="Width" Value="30"/>
+    <Setter Property="Height" Value="28"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="b" Background="Transparent" CornerRadius="14">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsMouseOver" Value="True"/>
+                <Condition Property="IsEnabled" Value="True"/>
+              </MultiTrigger.Conditions>
+              <Setter TargetName="b" Property="Background" Value="{StaticResource FillHover}"/>
+            </MultiTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="SegBox" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource Fill}"/>
     <Setter Property="CornerRadius" Value="15"/>

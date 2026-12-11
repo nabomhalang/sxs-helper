@@ -1,0 +1,137 @@
+using Sxs.Core.Screens;
+
+namespace Sxs.Core.Homework;
+
+/// <summary>과금 단계 하나 (무과금 · 소과금 · 중과금 · 대과금).</summary>
+public sealed record HomeworkTier(string Id, string Name, string Sub);
+
+/// <summary>등급을 고르는 숙제의 등급 하나 (예: 길드 도구 150 · 450).</summary>
+public sealed record HomeworkOption(string Id, string Name, string Tip, IReadOnlyList<int> Prices);
+
+/// <summary>루나가 드는 숙제 하나.</summary>
+/// <param name="Prices">그날 n번째에 드는 루나 (등급이 있는 숙제는 빈 목록 — 등급마다 따로).</param>
+/// <param name="Preset">단계 id → 기본 횟수 (없는 단계는 0).</param>
+/// <param name="OptionPreset">단계 id → 기본 등급 id.</param>
+/// <param name="Guild">길드가 있어야 하는 숙제.</param>
+/// <param name="Unsure">게임 화면으로 아직 다 확인 못 한 값이면 그 까닭 (없으면 빈칸).</param>
+public sealed record HomeworkItem(
+    string Id, string Group, string Name, string Sub, IReadOnlyList<int> Prices,
+    IReadOnlyDictionary<string, int> Preset, IReadOnlyList<HomeworkOption> Options, IReadOnlyDictionary<string, string> OptionPreset,
+    bool Guild, string Unsure)
+{
+    /// <summary>등급 id 로 찾기 (없거나 모르는 id 면 첫 등급 · 등급이 없는 숙제면 null).</summary>
+    public HomeworkOption? Option(string? id) =>
+        Options.Count == 0 ? null : Options.FirstOrDefault(o => o.Id == id) ?? Options[0];
+
+    /// <summary>그 등급(등급이 없으면 숙제)의 값 사다리.</summary>
+    public IReadOnlyList<int> PricesFor(string? optionId) => Option(optionId)?.Prices ?? Prices;
+
+    public int PresetFor(string tierId) => Preset.GetValueOrDefault(tierId);
+}
+
+/// <summary>루나가 안 드는 숙제 (참고용 목록).</summary>
+public sealed record FreeHomework(string Name, string Sub, bool Guild);
+
+/// <summary>
+/// 일일 숙제 표 (data/homework.toml). PowerShell 판 homework\homework.psd1 자리 — 값은 같다.
+/// 숙제가 늘면 이 파일에 줄을 더하면 된다 (창 코드는 그대로).
+/// </summary>
+public sealed class HomeworkTable
+{
+    public const string FileName = "homework.toml";
+
+    /// <summary>창의 단계 고르기 맨 끝 「직접」 (손으로 고친 횟수).</summary>
+    public const string CustomTier = "custom";
+
+    /// <summary>매일 이 시각에 횟수 · 값이 처음으로 돌아간다.</summary>
+    public int ResetHour { get; }
+
+    public IReadOnlyList<HomeworkTier> Tiers { get; }
+    public IReadOnlyList<HomeworkItem> Paid { get; }
+    public IReadOnlyList<FreeHomework> Free { get; }
+
+    private HomeworkTable(int resetHour, IReadOnlyList<HomeworkTier> tiers, IReadOnlyList<HomeworkItem> paid, IReadOnlyList<FreeHomework> free)
+    {
+        ResetHour = resetHour;
+        Tiers = tiers;
+        Paid = paid;
+        Free = free;
+    }
+
+    public HomeworkTier? Tier(string id) => Tiers.FirstOrDefault(t => t.Id == id);
+
+    public HomeworkItem? Item(string id) => Paid.FirstOrDefault(i => i.Id == id);
+
+    /// <param name="dir">data 폴더.</param>
+    /// <exception cref="GameDataException">파일이 없거나 칸이 틀렸을 때 (어느 칸인지 적어서).</exception>
+    public static HomeworkTable Load(string dir)
+    {
+        var root = TomlNode.Read(Path.Combine(dir, FileName), FileName);
+        int resetHour = root.NumberOr("reset_hour", 8);
+        if (resetHour is < 0 or > 23) throw new GameDataException($"{FileName} 의 reset_hour 는 0 ~ 23 이어야 해요.");
+
+        var tiers = root.Tables("tiers", (t, i) => $"단계 {i + 1}")
+            .Select(t => new HomeworkTier(t.Text("id"), t.Text("name"), t.TextOr("sub", "")))
+            .ToList();
+        if (tiers.Count == 0) throw new GameDataException($"{FileName} 에 단계([[tiers]])가 없어요.");
+        Unique(tiers.Select(t => t.Id).Append(CustomTier), "단계 id");
+        var tierIds = tiers.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+
+        var paid = new List<HomeworkItem>();
+        foreach (var p in root.Tables("paid", (t, i) => t.TryGetValue("id", out var id) ? $"숙제 '{id}'" : $"숙제 {i + 1}"))
+        {
+            var options = p.Tables("options", (t, i) => t.TryGetValue("id", out var id) ? $"등급 '{id}'" : $"등급 {i + 1}")
+                .Select(o => new HomeworkOption(o.Text("id"), o.Text("name"), o.TextOr("tip", ""), Prices(o)))
+                .ToList();
+            Unique(options.Select(o => o.Id), p.Where + " 의 등급 id");
+            IReadOnlyList<int> prices = options.Count > 0 ? [] : Prices(p);
+
+            var preset = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (p.Table("preset", "preset") is { } pt)
+                foreach (var key in pt.Keys)
+                {
+                    if (!tierIds.Contains(key)) throw new GameDataException($"{pt.Where} 의 {key} 는 없는 단계예요.");
+                    int n = pt.Number(key);
+                    int max = options.Count > 0 ? options.Min(o => o.Prices.Count) : prices.Count;
+                    if (n < 0 || n > max) throw new GameDataException($"{pt.Where} 의 {key} 는 0 ~ {max} 이어야 해요.");
+                    preset[key] = n;
+                }
+
+            var optionPreset = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (p.Table("option_preset", "option_preset") is { } ot)
+                foreach (var key in ot.Keys)
+                {
+                    if (!tierIds.Contains(key)) throw new GameDataException($"{ot.Where} 의 {key} 는 없는 단계예요.");
+                    string id = ot.Text(key);
+                    if (options.All(o => o.Id != id)) throw new GameDataException($"{ot.Where} 의 {key} = '{id}' 는 없는 등급이에요.");
+                    optionPreset[key] = id;
+                }
+
+            paid.Add(new HomeworkItem(
+                p.Text("id"), p.Text("group"), p.Text("name"), p.TextOr("sub", ""), prices,
+                preset, options, optionPreset, p.Flag("guild"), p.TextOr("unsure", "")));
+        }
+        if (paid.Count == 0) throw new GameDataException($"{FileName} 에 루나 숙제([[paid]])가 없어요.");
+        Unique(paid.Select(p => p.Id), "숙제 id");
+
+        var free = root.Tables("free", (t, i) => $"루나 안 드는 숙제 {i + 1}")
+            .Select(f => new FreeHomework(f.Text("name"), f.TextOr("sub", ""), f.Flag("guild")))
+            .ToList();
+
+        return new HomeworkTable(resetHour, tiers, paid, free);
+    }
+
+    private static int[] Prices(TomlNode node)
+    {
+        var prices = node.NumberList("prices");
+        if (prices.Any(p => p < 0)) throw new GameDataException($"{node.Where} 의 prices 에 0 보다 작은 값이 있어요.");
+        return prices;
+    }
+
+    private static void Unique(IEnumerable<string> ids, string what)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in ids)
+            if (!seen.Add(id)) throw new GameDataException($"{FileName} 에 {what} '{id}' 가 두 번 있어요.");
+    }
+}

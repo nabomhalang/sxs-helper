@@ -105,7 +105,7 @@ jobs:
           }
           finally { Rename-Item publish/data-off data }
 
-      - name: 창을 그림으로 뽑기 (던전 · 블랙리스트 · 화면 지도 · 설정)
+      - name: 창을 그림으로 뽑기 (던전 · 블랙리스트 · 일일 숙제 · 화면 지도 · 설정)
         shell: pwsh
         env:
           SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-render
@@ -116,6 +116,7 @@ jobs:
             'running'  = @('--page', 'dungeon', '--macro', 'running')
             'black'    = @('--page', 'black', '--macro', 'running')
             'map'      = @('--page', 'map', '--macro', 'running', '--map-screen', 'notice')
+            'homework' = @('--page', 'homework', '--tier', 'mid')
             'settings' = @('--page', 'settings', '--state', 'uptodate')
             'offer'    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer')
           }
@@ -155,7 +156,7 @@ jobs:
           if (Test-Path (Join-Path $env:SXS_DATA_DIR 'people')) { throw '보기만 했는데 장부 폴더가 생겼어요' }
           if (Test-Path (Join-Path $env:SXS_DATA_DIR 'captures')) { throw '보기만 했는데 모르는 화면 폴더가 생겼어요' }
 
-      - name: 화면에 안 뜨는 창의 블랙리스트 · 화면 지도 단추와 옛 판에서 가져오기를 차례로 눌러 보기 (지어낸 장부 · 지어낸 옛 폴더)
+      - name: 화면에 안 뜨는 창의 블랙리스트 · 일일 숙제 · 화면 지도 단추와 옛 판에서 가져오기를 차례로 눌러 보기 (지어낸 장부 · 지어낸 옛 폴더)
         shell: pwsh
         env:
           SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-click
