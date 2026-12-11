@@ -214,14 +214,15 @@
               </Border>
 
               <Grid Grid.Row="2">
+                <!-- 창이 좁아지면(작은 화면) 설정 칸이 먼저 336 까지 줄고, 나머지를 기록 칸이 쓴다 -->
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="404"/>
+                  <ColumnDefinition Width="404*" MinWidth="336" MaxWidth="404"/>
                   <ColumnDefinition Width="20"/>
-                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="368*" MinWidth="200"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- 설정 (창이 낮아서 다 안 보이면 이 칸만 굴러간다) -->
-                <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                   <StackPanel x:Name="SettingsPanel">
                     <!-- 던전 · 난이도: data\dungeons 를 읽어서 칸을 만든다 -->
                     <Border Style="{StaticResource Group}">
@@ -381,7 +382,7 @@
                         <TextBlock x:Name="LogCount" Text="" Style="{StaticResource Label}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                       </Grid>
                       <TextBlock x:Name="LogEmpty" Grid.Row="1" Text="시작하면 매크로가 한 일이 여기에 차례로 적혀요" Style="{StaticResource Label}" TextWrapping="Wrap" VerticalAlignment="Top"/>
-                      <ScrollViewer x:Name="LogScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                      <ScrollViewer x:Name="LogScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                         <StackPanel x:Name="LogPanel"/>
                       </ScrollViewer>
                     </Grid>

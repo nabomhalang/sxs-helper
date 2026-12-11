@@ -107,7 +107,7 @@ internal sealed class NoUpdater : IUpdater
 }
 
 /// <summary>화면을 그림으로 뽑을 때 쓰는 가짜 (--render). 인터넷에 안 나간다.</summary>
-internal sealed class DemoUpdater(string state) : IUpdater
+internal sealed class DemoUpdater(string state, string? notes = null) : IUpdater
 {
     public bool CanUpdate => state != "dev";
     public string CurrentVersion => "0.0.1";
@@ -117,7 +117,7 @@ internal sealed class DemoUpdater(string state) : IUpdater
         "uptodate" => Task.FromResult<UpdateOffer?>(null),
         "checkfailed" => Task.FromException<UpdateOffer?>(new HttpRequestException("No such host is known. (api.github.com:443)")),
         _ => Task.FromResult<UpdateOffer?>(new UpdateOffer("0.0.2",
-            "- 새 버전이 나오면 알림 창이 떠요\n- 「지금 업데이트」 를 누르면 받아서 바꿔 끼우고 다시 켜져요\n- 설정은 업데이트해도 그대로 남아요",
+            notes ?? "- 새 버전이 나오면 알림 창이 떠요\n- 「지금 업데이트」 를 누르면 받아서 바꿔 끼우고 다시 켜져요\n- 설정은 업데이트해도 그대로 남아요",
             3_355_443)),
     };
 

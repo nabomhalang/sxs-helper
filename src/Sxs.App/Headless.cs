@@ -18,7 +18,7 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|settings] [--macro 모습] [--state 상태] [--scale 2]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md]   창을 그림으로 뽑음 (화면에는 안 뜸)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
@@ -105,13 +105,24 @@ internal static class Headless
         var temp = Path.Combine(Path.GetTempPath(), "sxs-render-" + Guid.NewGuid().ToString("N"));
         var store = new SettingsStore(Path.Combine(temp, "settings.json"));
         var settings = new AppSettings { LastRunVersion = state == "updated" ? "0.0.0" : "0.0.1", CheckUpdatesOnStart = state != "dev" };
+        // --cycles 150: 바퀴 제한을 「직접」 으로 (직접 입력 줄이 보이는 모습)
+        if (int.TryParse(Value(args, "--cycles"), out var cycles)) settings = settings with { Dungeon = settings.Dungeon with { MaxCycles = cycles } };
+        // --notes 파일: 알림 창에 보일 바뀐 점 (릴리스 글이 알림 창에 어떻게 들어가는지 볼 때)
+        string? notes = Value(args, "--notes") is { } notesFile ? File.ReadAllText(notesFile) : null;
 
         Program.CreateApp();
         var files = macro == "nodata" ? GameFiles.Load(Path.Combine(temp, "no-data")) : GameFiles.Load();
         using var hold = new ManualResetEventSlim();
         var host = DemoHost(macro, files, hold);
-        var flow = new UpdateFlow(new DemoUpdater(state)) { IsBusy = () => state == "waiting" };
+        var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
         var window = new MainWindow(store, settings, flow, host, files, animate: false);
+        // --size 1080x575: 화면이 작아서 창이 줄어든 모습 (창을 띄울 때는 화면 크기에 맞춰 스스로 줄인다)
+        if (Value(args, "--size") is { } wanted && wanted.Split('x') is [var w, var h]
+            && double.TryParse(w, out var width) && double.TryParse(h, out var height))
+        {
+            window.Width = Math.Clamp(width, 400, 4000);
+            window.Height = Math.Clamp(height, 300, 4000);
+        }
         if (page == "settings") window.ShowSettingsPage();
         window.ShowEmulatorState(macro == "off" ? false : true, "");
 

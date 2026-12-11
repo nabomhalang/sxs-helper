@@ -136,7 +136,7 @@ SxsHelper.exe --drive --seconds 5            # 화면에 안 뜨는 창의 「�
 
 결과는 `--out 파일` 을 붙이면 그 파일에 적혀요.
 
-- `--page` 는 `dungeon` · `settings`.
+- `--page` 는 `dungeon` · `settings`. `--size 1080x575` 로 창 크기를, `--cycles 150` 으로 바퀴 제한 「직접」 줄을, `--notes 글.md` 로 알림 창의 바뀐 점을 바꿔 볼 수 있어요.
 - `--state` (업데이트 쪽)에는 `start` · `uptodate` · `checkfailed` · `offer` · `downloading` · `waiting` · `applying` · `failed` · `updated` 를 쓸 수 있어요.
 - `--macro` (던전 쪽)에는 `idle` · `running` · `break` · `stopping` · `stopped` · `off`(에뮬레이터 꺼짐) · `busy`(다른 매크로가 도는 중) · `nodata`(화면 자료 없음). 그림에 나오는 기록은 지어낸 것이에요.
 - `--drive` 는 단추 → 매크로 → 창에 다시 그리기까지 진짜 창과 같은 길로 가요. 진짜 설정 파일은 건드리지 않아요.

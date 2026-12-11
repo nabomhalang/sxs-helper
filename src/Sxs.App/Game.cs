@@ -157,8 +157,9 @@ internal static class MacroLog
             var file = new FileInfo(FilePath);
             if (file.Exists && file.Length > MaxBytes) File.Move(FilePath, Path.Combine(AppPaths.DataRoot, "macro.old.log"), overwrite: true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
+            // 창을 켜기 전에 불린다 — 여기서 무슨 일이 나도 창은 켜져야 한다 (기록 파일은 그대로 둔다)
         }
     }
 

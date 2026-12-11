@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _wasRunning;
     private bool _checking;         // 「지금 화면 확인」 중
     private Notice? _notice;
+    private string _title = "";
     private bool _emuChecking;
     private DateTime _emuChecked = DateTime.MinValue;
 
@@ -83,6 +84,7 @@ public partial class MainWindow : Window
             else Dispatcher.BeginInvoke(RenderUpdate);
         };
         SourceInitialized += (_, _) => FitToScreen();
+        if (ScreenText.Parent is FrameworkElement titleBox) titleBox.SizeChanged += (_, e) => { if (e.WidthChanged) FitTitle(); };
         Loaded += async (_, _) =>
         {
             if (bringToFront)
@@ -175,21 +177,29 @@ public partial class MainWindow : Window
     /// <summary>큰 제목(지금 화면 …): 한 줄에 들어가면 크게, 길면 줄여서 두 줄까지. 그래도 넘치면 … (마우스를 올리면 전체)</summary>
     private void SetTitle(string text)
     {
+        _title = text;
+        FitTitle();
+    }
+
+    /// <summary>제목 칸의 지금 폭에 맞춘다 (창이 좁으면 칸도 좁다). 칸 폭이 바뀔 때도 불린다.</summary>
+    private void FitTitle()
+    {
+        double room = ScreenText.Parent is FrameworkElement box && box.ActualWidth > 0 ? box.ActualWidth : 370;
         double width = 0;
-        foreach (char c in text) width += c >= 0x1100 ? 1.0 : c == ' ' ? 0.3 : 0.58;
-        bool oneLine = width * 23.5 <= 370;
+        foreach (char c in _title) width += c >= 0x1100 ? 1.0 : c == ' ' ? 0.3 : 0.58;
+        bool oneLine = width * 23.5 <= room;
         ScreenText.FontSize = oneLine ? 26 : 21;
         ScreenText.LineHeight = oneLine ? 32 : 27;
         ScreenText.MaxHeight = oneLine ? 32 : 54;
-        ScreenText.Text = text;
-        ScreenText.ToolTip = text;
+        if (!string.Equals(Korean.Plain(ScreenText.Text), _title, StringComparison.Ordinal)) ScreenText.Text = _title;
+        ScreenText.ToolTip = _title;
     }
 
     /// <summary>화면이 작으면 창을 그만큼 줄인다 (설정 칸은 굴러가고 기록 칸은 줄어든다).</summary>
     private void FitToScreen()
     {
         var area = SystemParameters.WorkArea;
-        if (Height > area.Height - 8) Height = Math.Max(560, area.Height - 8);
+        if (Height > area.Height - 8) Height = Math.Max(460, area.Height - 8);
         if (Width > area.Width - 8) Width = Math.Max(860, area.Width - 8);
         Left = area.Left + (area.Width - Width) / 2;
         Top = area.Top + (area.Height - Height) / 2;
@@ -309,6 +319,8 @@ public partial class MainWindow : Window
             r.Checked += (_, _) =>
             {
                 CustomRow.Visibility = CX.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+                // 창이 낮으면 직접 입력 줄이 아래로 가려진다 → 보이는 데까지 굴린다
+                if (CX.IsChecked == true) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => CustomRow.BringIntoView()));
                 SaveDungeon();
             };
         foreach (var toggle in new[] { BreakToggle, ThumbToggle, PartnerToggle, ClaimToggle }) toggle.Click += (_, _) => SaveDungeon();
