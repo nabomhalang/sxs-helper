@@ -2,7 +2,7 @@ using Sxs.Core.Screens;
 
 namespace Sxs.Core.Homework;
 
-/// <summary>과금 단계 하나 (무과금 · 소과금 · 중과금 · 대과금).</summary>
+/// <summary>과금 단계 하나 (무과금 · 소과금 · 중과금 · 핵과금).</summary>
 public sealed record HomeworkTier(string Id, string Name, string Sub);
 
 /// <summary>등급을 고르는 숙제의 등급 하나 (예: 길드 도구 150 · 450).</summary>
