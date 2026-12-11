@@ -13,7 +13,7 @@ namespace Sxs.App;
 /// <summary>
 /// 일일 숙제 화면 = 오늘 할 일 목록: 숙제마다 둥근 체크(오늘 했나 · 08시에 풀림) · 과금 단계 · 숙제마다 횟수 → 드는 루나
 /// (PowerShell 판 gui.ps1 의 Initialize-Homework · New-HwRow · Update-Homework 자리 + 체크).
-/// 실제 게임에서 끝까지 본 숙제(verified)는 줄 아래 「자동으로 사기」 를 켤 수 있고, 오른쪽 「대신 사기」 카드의 「오늘 숙제 하기」 → 한 번 더 확인 → 매크로 손잡이(<see cref="MacroHost"/>)가 산다.
+/// 오른쪽 「대신 하기」 카드에서 실제 게임에서 끝까지 본 숙제(verified)를 골라(전체 선택 포함) 「시작하기」 → 한 번 더 확인 → 매크로 손잡이(<see cref="MacroHost"/>)가 산다.
 /// 끝까지 산 숙제는 저절로 체크된다. 계산 · 글은 <see cref="HomeworkViews"/> · <see cref="HomeworkAutoViews"/> · <see cref="HomeworkTodo"/> 가 만들고 여기는 칸에 적기만 한다.
 /// </summary>
 public partial class MainWindow
@@ -42,9 +42,13 @@ public partial class MainWindow
     private DispatcherTimer? _dayTick;                  // 창을 켜 둔 채 08시가 지나면 체크를 비운다
     private IReadOnlyList<BuyRequest>? _hwRunItems;     // 돌고 있는 대신 사기의 살 목록 (끝나면 끝까지 산 숙제를 체크)
     private DateOnly _hwRunDay;                         // 그 대신 사기를 시작한 게임 날짜 (08시를 넘겨 끝나면 새 날에 체크하지 않는다)
-    private readonly Dictionary<string, (Border Row, CheckBox Toggle)> _hwAuto = new(StringComparer.Ordinal);
+    /// <summary>「대신 하기」 고르는 줄 하나: 네모 체크 · 이름 · 오른쪽 글(최대 루나 · 못 하는 까닭).</summary>
+    private sealed record HwPick(CheckBox Box, TextBlock Name, TextBlock Detail);
+    private readonly Dictionary<string, HwPick> _hwPicks = new(StringComparer.Ordinal);
+    private HwPick? _hwPickAll;
+    private PickList? _hwPickList;
     private CheckBox? _guildToggle;
-    private IReadOnlyList<BuyRequest>? _hwConfirm;      // 「오늘 숙제 하기」 를 눌러 확인을 기다리는 살 목록 (누른 때 그대로 산다)
+    private IReadOnlyList<BuyRequest>? _hwConfirm;      // 「시작하기」 를 눌러 확인을 기다리는 살 목록 (누른 때 그대로 산다)
     private AutoLast? _hwLast;                          // 지난번 숙제 사기가 끝난 모습
     private bool _hwLastFresh;                          // 지난번 결과를 카드 제목에 보이나 (숙제를 고치면 끔)
     private AutoCardView? _hwCard;
@@ -63,13 +67,14 @@ public partial class MainWindow
         _today = HomeworkTodo.Load(_todayPath, Clock(), table.ResetHour);
         HwReset.Text = $"{table.ResetHour:00}시에 새로";
         HwNote.Text = $"다 한 숙제는 왼쪽 동그라미를 눌러 체크해요 · 매일 {table.ResetHour:00}시에 체크가 풀려요 · 값은 12-10 조사 기준이에요\n" +
-                      "「자동으로 사기」 는 사는 흐름을 게임에서 끝까지 확인한 숙제만 켤 수 있어요 · 끝까지 산 숙제는 저절로 체크돼요";
+                      "「대신 하기」 는 사는 흐름을 게임에서 끝까지 확인한 숙제만 고를 수 있어요 · 끝까지 산 숙제는 저절로 체크돼요";
         _dayTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _dayTick.Tick += (_, _) => CheckHomeworkDay();
         _dayTick.Start();
         Closed += (_, _) => _dayTick.Stop();
         HwAutoGo.Click += (_, _) => PressAuto();
         HwAutoCancel.Click += (_, _) => CancelAuto();
+        InitPicks(table);
 
         // 단계: 넷 + 「직접」
         foreach (var tier in table.Tiers.Append(new HomeworkTier(HomeworkTable.CustomTier, "직접", "")))
@@ -100,7 +105,6 @@ public partial class MainWindow
             {
                 if (row.Id == group.GuildSwitchBefore) AddHwRow(panel, GuildRow(table));
                 AddHwRow(panel, HomeworkRow(table, table.Item(row.Id)!));
-                if (row.CanAuto) AddHwRow(panel, AutoRow(table, table.Item(row.Id)!));
             }
         }
 
@@ -296,25 +300,88 @@ public partial class MainWindow
         return new Border { Style = (Style)FindResource("Row"), MinHeight = 50, Child = grid };
     }
 
-    /// <summary>「자동으로 사기」 스위치 줄 (그 숙제 줄 바로 아래 · 실제 게임에서 끝까지 본 숙제만).</summary>
-    private Border AutoRow(HomeworkTable table, HomeworkItem item)
+    // ───── 대신 하기: 고르기 (전체 선택 + 대신 하는 흐름이 있는 숙제마다 한 줄) ─────
+
+    /// <summary>
+    /// 카드의 고르는 줄을 만든다. 줄 전체가 누르는 자리 (네모 체크 · 이름 · 오른쪽 글). 고르면 설정에 남고(ChangeHomework — 확인 중이던 것은 닫힘),
+    /// 확인 전 숙제는 흐리게 · 못 누름. 흐름이 없는 숙제는 줄이 없고 아래 한 줄로 알린다.
+    /// </summary>
+    private void InitPicks(HomeworkTable table)
     {
-        var grid = SwitchGrid();
-        var label = RowLabel("자동으로 사기", "「오늘 숙제 하기」 를 누르면 정한 횟수까지 대신 사요", unsure: "");
-        Grid.SetColumn(label.Box, 1);
-        grid.Children.Add(label.Box);
-        var toggle = new CheckBox { Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center };
-        System.Windows.Automation.AutomationProperties.SetName(toggle, $"{item.Name} 자동으로 사기");
-        toggle.Click += (_, _) =>
+        HwPick Make(string name, string automation)
         {
-            if (_filling) return;
-            ChangeHomework(HomeworkPlan.SetAutoBuy(table, _settings.Homework, item.Id, toggle.IsChecked == true));
+            var title = new TextBlock { Text = name, Foreground = (Brush)FindResource("Ink"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            var detail = new TextBlock { Foreground = (Brush)FindResource("Muted"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            Typography.SetNumeralAlignment(detail, FontNumeralAlignment.Tabular);
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(title);
+            Grid.SetColumn(detail, 1);
+            grid.Children.Add(detail);
+            var box = new CheckBox { Style = (Style)FindResource("Pick"), Content = grid };
+            System.Windows.Automation.AutomationProperties.SetName(box, automation);
+            return new HwPick(box, title, detail);
+        }
+
+        _hwPickAll = Make("전체 선택", "대신 할 숙제 전체 선택");
+        _hwPickAll.Name.FontWeight = FontWeights.SemiBold;
+        _hwPickAll.Box.Click += (_, _) =>
+        {
+            if (_filling || _hwPickList is not { } list) return;
+            // 다 골랐으면 다 풀고, 아니면(일부 · 없음) 고를 수 있는 것을 다 고른다 — 확인한 숙제만 (HomeworkPlan.PickAll)
+            ChangeHomework(HomeworkPlan.PickAll(table, _settings.Homework, on: list.All != PickAllState.All));
         };
-        Grid.SetColumn(toggle, 2);
-        grid.Children.Add(toggle);
-        var row = new Border { Style = (Style)FindResource("Row"), MinHeight = 46, Child = grid };
-        _hwAuto[item.Id] = (row, toggle);
-        return row;
+        HwPickAllHost.Content = _hwPickAll.Box;
+
+        foreach (var row in HomeworkAutoViews.Picks(table, _settings.Homework).Rows)
+        {
+            var pick = Make(row.Name, $"{row.Name} 대신 하기");
+            string id = row.Id;
+            pick.Box.Click += (_, _) =>
+            {
+                if (_filling) return;
+                ChangeHomework(HomeworkPlan.SetAutoBuy(table, _settings.Homework, id, pick.Box.IsChecked == true));
+            };
+            HwPickRows.Children.Add(pick.Box);
+            _hwPicks[id] = pick;
+        }
+        HwPickFoot.Text = _hwPicks.Count < table.Paid.Count + table.Free.Count ? "나머지 숙제는 아직 대신 못 해요 · 왼쪽 목록에서 손으로 체크해요" : "";
+        HwPickFoot.Visibility = HwPickFoot.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_hwPicks.Count == 0) HwPicks.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>고르는 줄을 지금 모습으로: 고름 · 못 누름(확인 전 · 사는 중) · 오른쪽 글(오늘 하면 최대 루나 · 아니면 까닭 흐리게).</summary>
+    private void RenderPicks(HomeworkTable table, bool buying)
+    {
+        var list = HomeworkAutoViews.Picks(table, _settings.Homework, _today);
+        _hwPickList = list;
+        bool keep = _filling;
+        _filling = true;
+        try
+        {
+            foreach (var row in list.Rows)
+            {
+                if (!_hwPicks.TryGetValue(row.Id, out var pick)) continue;
+                pick.Box.IsChecked = row.Picked;
+                pick.Box.IsEnabled = row.CanPick && !buying;
+                pick.Box.ToolTip = $"{row.Name} · {row.Tip}";     // 좁으면 이름이 … 로 잘려서 전체 이름도 같이
+                pick.Detail.Text = row.Detail;
+                pick.Detail.Foreground = (Brush)FindResource(row.Ready ? "Ink" : "Muted");
+                pick.Name.Foreground = (Brush)FindResource(row.CanPick && !row.Ready ? "Muted" : "Ink");
+            }
+            if (_hwPickAll is { } all)
+            {
+                all.Box.IsChecked = list.All switch { PickAllState.All => true, PickAllState.Some => null, _ => false };
+                all.Box.IsEnabled = list.Pickable > 0 && !buying;
+                all.Box.ToolTip = list.Pickable == 0 ? "고를 수 있는 숙제가 아직 없어요" : list.All == PickAllState.All ? "다 풀기" : "고를 수 있는 숙제를 다 고르기";
+                all.Detail.Text = $"{list.Picked}/{list.Pickable}";
+            }
+        }
+        finally
+        {
+            _filling = keep;
+        }
     }
 
     /// <summary>스위치 줄 칸: [체크 자리만큼 비움] 글 * | 스위치 — 글이 위 숙제 이름과 같은 자리에서 시작한다.</summary>
@@ -374,9 +441,9 @@ public partial class MainWindow
         RenderHomework();
     }
 
-    // ───── 대신 사기 카드 ─────
+    // ───── 대신 하기 카드 ─────
 
-    /// <summary>큰 단추: 「오늘 숙제 하기」 → 확인 · 「사기 시작」 → 켬 · 「멈추기」 → 멈춰 달라고.</summary>
+    /// <summary>큰 단추: 「시작하기」 → 확인 · 「사기 시작」 → 켬 · 「멈추기」 → 멈춰 달라고.</summary>
     private void PressAuto()
     {
         if (_files.Homework is not { } table || _hwCard is not { PrimaryEnabled: true } card) return;
@@ -491,6 +558,7 @@ public partial class MainWindow
 
         // 사는 동안엔 숙제를 못 고친다 (돌고 있는 목록은 누른 때 그대로라서 — 고쳐도 소용없다는 게 보이게)
         bool buying = s.Running && s.Kind == MacroKind.Homework;
+        RenderPicks(table, buying);
         TierGrid.IsEnabled = !buying;
         HwPanel.IsEnabled = !buying;
         TierGrid.Opacity = buying ? 0.5 : 1.0;
@@ -575,21 +643,6 @@ public partial class MainWindow
             row.Children.Add(value);
             HwBreak.Children.Add(row);
         }
-        keep = _filling;
-        _filling = true;
-        try
-        {
-            foreach (var r in view.Groups.SelectMany(g => g.Rows))
-            {
-                if (!_hwAuto.TryGetValue(r.Id, out var auto)) continue;
-                auto.Toggle.IsChecked = r.Auto;
-                auto.Row.Opacity = r.On ? 1.0 : 0.42;
-            }
-        }
-        finally
-        {
-            _filling = keep;
-        }
         RenderAuto(_host.Snapshot());
         if (NavHomework.IsChecked == true) UpdateHeader();
     }
@@ -621,7 +674,10 @@ public partial class MainWindow
         string counts = string.Join("/", _hwRows.Values.Select(r => r.Count.Text));
         string sides = string.Join("|", _hwSides.Values.Select(s => s.Text));
         string opt = string.Join(",", _hwRows.Where(r => r.Value.Options.Count > 0).Select(r => r.Key + ":" + r.Value.Options.FirstOrDefault(o => o.Value.IsChecked == true).Key));
-        string auto = string.Join(",", _hwAuto.Select(a => $"{a.Key}:{a.Value.Toggle.IsChecked}"));
+        // auto = 고를 수 있는 줄의 고름 (0.6 · 0.7 의 스위치와 같은 꼴) · picks = 줄마다 고름:누를수있나:오른쪽 글
+        string auto = string.Join(",", _hwPicks.Where(p => _hwPickList?.Rows.FirstOrDefault(r => r.Id == p.Key)?.CanPick == true).Select(p => $"{p.Key}:{p.Value.Box.IsChecked}"));
+        string picks = string.Join("|", _hwPicks.Select(p => $"{p.Key}:{(p.Value.Box.IsChecked == true ? "on" : "off")}:{(p.Value.Box.IsEnabled ? "can" : "no")}:{p.Value.Detail.Text}"));
+        string all = _hwPickAll is { } pa ? $"{(pa.Box.IsChecked switch { true => "all", null => "some", _ => "none" })}:{(pa.Box.IsEnabled ? "can" : "no")}:{pa.Detail.Text}" : "";
         string total = _files.Homework is { } t ? HomeworkViews.Build(t, _settings.Homework).Total : "";
         var tickRows = _hwRows.Select(r => (Id: r.Key, r.Value.Tick, r.Value.Label)).Concat(_hwFree.Select(f => (f.Id, f.Tick, f.Label))).ToList();
         string ticks = string.Join(",", tickRows.Where(r => r.Tick.IsChecked == true).Select(r => r.Id));
@@ -630,11 +686,11 @@ public partial class MainWindow
         return $"tier={tier} counts={counts} total={total} sides=[{sides}] opt={opt} guild={_guildToggle?.IsChecked} " +
                $"dim={_hwRows.Values.Count(r => r.Row.Opacity < 1)} freeDim={_hwFree.Count(f => f.Row.Opacity < 1)} head=[{Korean.Plain(SubTitle.Text)}] sub=[{TierSub.Text}] " +
                $"todo={HwDoneNum.Text}{HwDoneOf.Text.Replace(" ", "", StringComparison.Ordinal)} ticks=[{ticks}] noTick=[{noTick}] marks=[{marks}] left=[{Korean.Plain(HwLeft.Text).Replace('\u00A0', ' ')}] free=[{_hwFreeSide?.Text}] " +
-               $"auto={auto} locked={!HwPanel.IsEnabled} card={_hwCard?.State} pill={HwAutoPill.Text} cardTitle=[{Korean.Plain(HwAutoTitle.Text)}] cardSub=[{Korean.Plain(HwAutoSub.Text)}] " +
+               $"auto={auto} picks=[{picks}] all={all} locked={!HwPanel.IsEnabled} card={_hwCard?.State} pill={HwAutoPill.Text} cardTitle=[{Korean.Plain(HwAutoTitle.Text)}] cardSub=[{Korean.Plain(HwAutoSub.Text)}] " +
                $"go={HwAutoGo.Content}:{HwAutoGo.IsEnabled} cancel={HwAutoCancel.Visibility == Visibility.Visible} results={HwAutoLines.Children.Count}";
     }
 
-    /// <summary>숙제 화면 단추: tier:mid · plus:arena_ticket · minus:… · opt:guild_tool:top · guild · auto:arena_ticket · tick:bed_cart · go · cancel.</summary>
+    /// <summary>숙제 화면 단추: tier:mid · plus:arena_ticket · minus:… · opt:guild_tool:top · guild · pick:arena_ticket (= auto:…) · pickall · tick:bed_cart · go · cancel.</summary>
     private void PressHomework(string what)
     {
         var click = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
@@ -658,11 +714,16 @@ public partial class MainWindow
                 _guildToggle.IsChecked = _guildToggle.IsChecked != true;
                 _guildToggle.RaiseEvent(click);
                 break;
-            case "auto":
-                // 스위치 줄이 없거나 잠겨 있으면 사람도 못 누른다
-                if (!_hwAuto.TryGetValue(parts[1], out var auto) || !auto.Toggle.IsEnabled || !HwPanel.IsEnabled) return;
-                auto.Toggle.IsChecked = auto.Toggle.IsChecked != true;
-                auto.Toggle.RaiseEvent(click);
+            case "pick" or "auto":
+                // 줄이 없거나 못 누르는 줄(확인 전 · 사는 중)이면 사람도 못 누른다
+                if (!_hwPicks.TryGetValue(parts[1], out var pick) || !pick.Box.IsEnabled) return;
+                pick.Box.IsChecked = pick.Box.IsChecked != true;
+                pick.Box.RaiseEvent(click);
+                break;
+            case "pickall":
+                if (_hwPickAll is not { } pickAll || !pickAll.Box.IsEnabled) return;
+                pickAll.Box.IsChecked = pickAll.Box.IsChecked != true;
+                pickAll.Box.RaiseEvent(click);
                 break;
             case "tick":
                 // 못 누르는 체크(할 숙제가 아님 · 사는 중 잠김)는 사람도 못 누른다

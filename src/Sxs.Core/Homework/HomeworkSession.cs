@@ -10,7 +10,7 @@ public enum HomeworkResult
     Ran,
     /// <summary>누르지 않고 지금 화면 · 갈 길만 봤다.</summary>
     Looked,
-    /// <summary>살 숙제가 없다 (켠 숙제가 없거나 횟수가 0).</summary>
+    /// <summary>살 숙제가 없다 (고른 숙제가 없거나 횟수가 0).</summary>
     Nothing,
     /// <summary>화면 지도 · 구매 창 칸 · 숙제 표가 없거나 서로 안 맞는다.</summary>
     BadData,
@@ -88,7 +88,7 @@ public static class HomeworkSession
         var say = r.Say;
         if (r.Items.Count == 0)
         {
-            say("살 숙제가 없어요 (「자동으로 사기」 를 켠 숙제가 없거나 횟수가 0이에요)");
+            say("살 숙제가 없어요 (고른 숙제가 없거나 횟수가 0이에요)");
             return new HomeworkRun(HomeworkResult.Nothing, null, []);
         }
         if (r.Atlas is not { } atlas)

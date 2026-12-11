@@ -129,7 +129,7 @@ public sealed class HomeworkTodoTests
     }
 
     [Fact]
-    public void 체크한_숙제는_오늘_숙제_하기에서_빠진다()
+    public void 체크한_숙제는_대신_하기에서_빠진다()
     {
         var on = HomeworkPlan.SetAutoBuy(T, HomeworkPlan.ChooseTier(T, Free, "heavy"), "arena_ticket", true);
         var t = HomeworkTodo.FromOutcome(Empty, new BuyOutcome([new ItemOutcome("arena_ticket", ItemState.Done, 2, 35, "")], 35, ""), [new BuyRequest("arena_ticket", 5)], Now);
@@ -138,8 +138,8 @@ public sealed class HomeworkTodoTests
 
         var snap = new MacroSnapshot(false, false, null, null, "", [], 0, 0) { Kind = MacroKind.Homework };
         var card = HomeworkAutoViews.Build(T, on, snap, true, null, null, false, t);
-        Assert.Equal(("none", "켠 숙제를 오늘 다 했어요", false), (card.State, card.Title, card.PrimaryEnabled));
-        Assert.Equal("체크를 풀거나 횟수를 올리면 다시 살 수 있어요", card.Sub);
+        Assert.Equal(("none", "고른 숙제를 오늘 다 했어요", false), (card.State, card.Title, card.PrimaryEnabled));
+        Assert.Equal("체크를 풀거나 횟수를 올리면 다시 할 수 있어요", card.Sub);
 
         // 횟수를 올리면 다시 산다 (게임 창의 n 을 보고 남은 것만)
         var more = HomeworkPlan.Step(T, on, "arena_ticket", +1);

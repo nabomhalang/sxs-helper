@@ -5,8 +5,8 @@ namespace Sxs.Core.Homework;
 /// <summary>숙제 한 줄: 이름 / 설명 · 「확인 전」 · 등급 · 드는 루나 · − n +.</summary>
 /// <param name="Cost">「안 해요」 · 「무료」 · 「N 루나」 (길드가 없어 빠진 줄은 빈칸).</param>
 /// <param name="PlusTip">+ 에 올리면 보이는 말 (다음 번 값 · 하루 최대).</param>
-/// <param name="CanAuto">「자동으로 사기」 줄이 있나 (실제 게임에서 끝까지 본 흐름만).</param>
-/// <param name="Auto">「자동으로 사기」 를 켰나.</param>
+/// <param name="CanAuto">「대신 하기」 에서 고를 수 있나 (실제 게임에서 끝까지 본 흐름만).</param>
+/// <param name="Auto">「대신 하기」 에서 골랐나.</param>
 /// <param name="Todo">오늘 할 숙제인가 (체크할 수 있음 · 횟수 0 · 길드 없음이면 false).</param>
 /// <param name="Done">오늘 고른 횟수까지 했다고 체크됨.</param>
 /// <param name="DoneText">설명 자리에 대신 보일 말 (「했어요 · 16:20」 · 체크가 없으면 빈칸).</param>

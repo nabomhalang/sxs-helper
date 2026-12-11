@@ -170,7 +170,7 @@ internal static class Macros
     }
 
     /// <summary>
-    /// 일일 숙제 대신 사기 한 번 (「오늘 숙제 하기」 · 창 없는 --homework-look). 뒤 스레드에서 불린다.
+    /// 일일 숙제 대신 사기 한 번 (「대신 하기」 의 「시작하기」 · 창 없는 --homework-look). 뒤 스레드에서 불린다.
     /// 창에서는 늘 <see cref="BuyMode.Buy"/> · 확인 전 흐름은 안 함(AllowUnverified = false) · 다른 화면 한 번이면 멈춤.
     /// 장부는 실제로 살 때만 연다 (자료 폴더의 homework.jsonl).
     /// </summary>

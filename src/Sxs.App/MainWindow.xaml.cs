@@ -1129,7 +1129,7 @@ public partial class MainWindow : Window
                     (dungeon, difficulty) => data?.Dungeons.FirstOrDefault(d => d.Id == dungeon)?.Difficulties.Any(f => f.Id == difficulty) == true,
                     _settings.Homework);
                 // 숙제 칸: 새 판 표에 맞춰서 (표에 없는 숙제는 버림 · 표를 못 읽었으면 그대로 둔다)
-                // 옛 판에는 「자동으로 사기」 가 없다 → 켜 둔 것은 그대로 둔다
+                // 옛 판에는 「대신 하기」 고르기가 없다 → 고른 것은 그대로 둔다
                 var homework = result.Homework is { } h && _files.Homework is { } table ? HomeworkPlan.Normalize(table, h with { AutoBuy = _settings.Homework.AutoBuy }) : _settings.Homework;
                 Save(_settings with { Dungeon = result.Dungeon, Homework = homework });
                 _hwConfirm = null;      // 확인 중이던 살 목록은 닫는다 (횟수가 바뀌었을 수 있다)

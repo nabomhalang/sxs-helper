@@ -20,7 +20,10 @@ public sealed record HomeworkSettings
     /// <summary>길드에 들어가 있다 (끄면 길드 숙제를 뺀다).</summary>
     public bool Guild { get; init; } = true;
 
-    /// <summary>「자동으로 사기」 를 켠 숙제 id (처음엔 비어 있음 = 다 꺼짐). 실제 게임에서 확인한 흐름(verified)만 남는다.</summary>
+    /// <summary>
+    /// 「대신 하기」 에서 고른 숙제 id (처음엔 비어 있음 = 다 안 고름 · 0.6 · 0.7 의 「자동으로 사기」 와 같은 칸). 실제 게임에서 확인한 흐름(verified)만 남는다.
+    /// id 만 둔다 (「전체」 표시 없음) — 나중에 확인되는 숙제는 고르지 않은 채로 나타난다.
+    /// </summary>
     public IReadOnlyList<string>? AutoBuy { get; init; }
 }
 
@@ -55,10 +58,10 @@ public static class HomeworkPlan
         return new HomeworkSettings { Counts = counts, Options = options, Guild = s.Guild, Tier = Match(table, counts, options), AutoBuy = auto };
     }
 
-    /// <summary>창에서 「자동으로 사기」 를 켤 수 있는 숙제: 대신 사는 흐름이 있고 실제 게임에서 끝까지 본 것(verified)만.</summary>
+    /// <summary>창의 「대신 하기」 에서 고를 수 있는 숙제: 대신 사는 흐름이 있고 실제 게임에서 끝까지 본 것(verified)만.</summary>
     public static bool CanAutoBuy(HomeworkItem item) => item.Buy is { Verified: true };
 
-    /// <summary>「자동으로 사기」 켜기 · 끄기 (켤 수 없는 숙제면 그대로).</summary>
+    /// <summary>「대신 하기」 한 숙제 고르기 · 풀기 (고를 수 없는 숙제면 그대로).</summary>
     public static HomeworkSettings SetAutoBuy(HomeworkTable table, HomeworkSettings s, string itemId, bool on)
     {
         s = Normalize(table, s);
@@ -69,7 +72,17 @@ public static class HomeworkPlan
     }
 
     /// <summary>
-    /// 「오늘 숙제 하기」 가 살 것: 자동으로 사기를 켰고 · 하는 숙제이고(길드) · 횟수가 1 이상인 숙제를 표 순서대로 (그날 그 횟수까지).
+    /// 「전체 선택」: 켬 = 고를 수 있는 숙제(확인한 흐름) 전부 · 끔 = 다 풂. 오늘 못 하는 숙제(했어요 · 횟수 0 · 길드 없음)도 고른 채로 두지만
+    /// 사는 목록(<see cref="AutoRequests"/>)에는 안 든다. 확인 전 숙제는 <see cref="Normalize"/> 가 다시 거른다.
+    /// </summary>
+    public static HomeworkSettings PickAll(HomeworkTable table, HomeworkSettings s, bool on)
+    {
+        s = Normalize(table, s);
+        return Normalize(table, s with { AutoBuy = on ? table.Paid.Where(CanAutoBuy).Select(i => i.Id).ToList() : [] });
+    }
+
+    /// <summary>
+    /// 「시작하기」 가 살 것: 고른 숙제 중 하는 숙제이고(길드) · 횟수가 1 이상인 것을 표 순서대로 (그날 그 횟수까지).
     /// <paramref name="today"/> 를 주면 오늘 그 횟수까지 했다고 체크한 숙제는 뺀다.
     /// </summary>
     public static IReadOnlyList<BuyRequest> AutoRequests(HomeworkTable table, HomeworkSettings s, HomeworkToday? today = null)

@@ -17,7 +17,7 @@
 #       plus           수량 「+」 (kind = buy)
 #       button         사는 단추 (합계 · 「무료 기부」 · 「기부 N」)
 #       confirm · confirm_read · confirm_ok   확인 창 (지도의 팝업) · 읽을 칸 · 「확인」 자리 (kind = donate)
-#       verified       실제 게임에서 끝까지 본 흐름인가. false 면 창에서 켤 수 없다 (만드는 사람 도구에서만)
+#       verified       실제 게임에서 끝까지 본 흐름인가. false 면 창의 「대신 하기」 에서 고를 수 없다 (만드는 사람 도구에서만)
 #   [[free]]     루나가 안 드는 숙제 (단계와 무관 · 창에서 손으로 체크만) · id 는 오늘 한 것 기록의 열쇠라 바꾸지 않는다
 
 reset_hour = 8

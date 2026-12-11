@@ -299,21 +299,21 @@ public sealed class HomeworkAutoViewTests
     }
 
     [Fact]
-    public void 켠_숙제가_없으면_단추가_꺼져_있다()
+    public void 고른_숙제가_없으면_단추가_꺼져_있다()
     {
         var c = Card(new HomeworkSettings());
-        Assert.Equal(("none", "켠 숙제가 없어요", false), (c.State, c.Title, c.PrimaryEnabled));
-        Assert.Equal("숙제 줄 아래 「자동으로 사기」 를 켜면 여기서 한 번에 사요", c.Sub);
+        Assert.Equal(("none", "할 숙제를 골라 주세요", false), (c.State, c.Title, c.PrimaryEnabled));
+        Assert.Equal("아래에서 대신 할 숙제를 체크해요", c.Sub);
         var zero = Card(HomeworkPlan.Step(T, HomeworkPlan.SetAutoBuy(T, HomeworkPlan.ChooseTier(T, new HomeworkSettings(), "free"), "arena_ticket", true), "arena_ticket", -2));
-        Assert.Equal(("none", "살 숙제가 없어요", false), (zero.State, zero.Title, zero.PrimaryEnabled));
+        Assert.Equal(("none", "오늘 할 고른 숙제가 없어요", false), (zero.State, zero.Title, zero.PrimaryEnabled));
     }
 
     [Fact]
-    public void 켜면_무엇을_몇_번째까지_최대_얼마인지_보인다()
+    public void 고르면_몇_개_최대_얼마인지_보인다()
     {
         var c = Card(On);
-        Assert.Equal(("ready", "오늘 할 것 1개 · 최대 115 루나", "오늘 숙제 하기", true), (c.State, c.Title, c.Primary, c.PrimaryEnabled));
-        Assert.Equal("결투장 입장권 구매 5번째까지 · 이미 산 만큼은 빼고 사요", c.Sub);
+        Assert.Equal(("ready", "고른 숙제 1개 · 최대 115 루나", "시작하기", true), (c.State, c.Title, c.Primary, c.PrimaryEnabled));
+        Assert.Equal("정한 횟수까지 · 이미 산 만큼은 빼고 사요", c.Sub);
         Assert.Empty(c.Results);
     }
 
@@ -322,7 +322,8 @@ public sealed class HomeworkAutoViewTests
     {
         var c = Card(On, confirming: [new BuyRequest("arena_ticket", 5)]);
         Assert.Equal(("confirm", "정말 살까요?", "사기 시작", true, true), (c.State, c.Title, c.Primary, c.PrimaryEnabled, c.ShowCancel));
-        Assert.Equal("결투장 입장권 구매 5번째까지 · 최대 115 루나 · 사는 동안 게임 화면을 건드리지 말아 주세요", c.Sub);
+        // 루나가 맨 앞 (길어서 잘려도 얼마인지는 보이게)
+        Assert.Equal("최대 115 루나 · 결투장 입장권 구매 5번째까지 · 사는 동안 게임 화면을 건드리지 말아 주세요", c.Sub);
     }
 
     [Fact]
@@ -351,7 +352,7 @@ public sealed class HomeworkAutoViewTests
         Assert.Equal(("done", "다 샀어요 · 35 루나 썼어요", true), (c.State, c.Title, c.PrimaryEnabled));
         Assert.Equal("지난번 · 08:30", c.ResultHead);
         Assert.Equal([new AutoResultLine("결투장 입장권 구매", "2번 샀어요 · 35 루나", false)], c.Results);
-        // 숙제를 고치면 제목은 다시 「오늘 할 것」 · 아래 줄은 그대로
+        // 숙제를 고치면 제목은 다시 「고른 숙제」 · 아래 줄은 그대로
         var after = Card(On, last: last, fresh: false);
         Assert.Equal("ready", after.State);
         Assert.Single(after.Results);

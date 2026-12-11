@@ -511,7 +511,7 @@
               </Grid>
             </Grid>
 
-            <!-- ===== 일일 숙제: 왼쪽 = 과금 단계 · 숙제 줄(− n + · 「자동으로 사기」) / 오른쪽 = 오늘 드는 루나 · 대신 사기 · 루나 안 드는 숙제. 숙제 줄은 data\homework.toml 을 읽어 코드에서 만든다 ===== -->
+            <!-- ===== 일일 숙제: 왼쪽 = 과금 단계 · 숙제 줄(체크 · − n +) / 오른쪽 = 오늘 숙제 진행 · 대신 사기 · 루나 안 드는 숙제. 숙제 줄은 data\homework.toml 을 읽어 코드에서 만든다 ===== -->
             <Grid x:Name="PageHomework" Grid.Row="2" Visibility="Collapsed">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="460*" MinWidth="336" MaxWidth="480"/>
@@ -533,7 +533,7 @@
                 </ScrollViewer>
               </Grid>
 
-              <!-- 오른쪽 칸: 오늘 숙제(진행 · 남은 루나 · 묶음별) · 대신 사기 · 설명. 창이 낮으면 칸 전체가 굴러간다 -->
+              <!-- 오른쪽 칸: 오늘 숙제(진행 · 남은 루나 · 묶음별) · 대신 하기 · 설명. 창이 낮으면 칸 전체가 굴러간다 -->
               <ScrollViewer x:Name="HwSide" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel>
                   <Border Style="{StaticResource Group}" CornerRadius="16" Padding="20,18,0,6">
@@ -560,7 +560,7 @@
                       <StackPanel x:Name="HwBreak"/>
                     </StackPanel>
                   </Border>
-                  <!-- 대신 사기: 「자동으로 사기」 를 켠 숙제를 한 번에 산다. 누르면 한 번 더 묻고(창 안에서), 사는 중엔 멈추기 -->
+                  <!-- 대신 하기: 아래에서 고른 숙제를 한 번에 산다. 누르면 한 번 더 묻고(창 안에서), 사는 중엔 멈추기 -->
                   <Border x:Name="HwAuto" Style="{StaticResource Group}" CornerRadius="16" Padding="20,16,20,16" Margin="0,14,0,0">
                     <StackPanel>
                       <DockPanel>
@@ -568,7 +568,7 @@
                           <Ellipse x:Name="HwAutoDot" Width="7" Height="7" Fill="{StaticResource Gray}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                           <TextBlock x:Name="HwAutoPill" Foreground="{StaticResource Ink}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <TextBlock Text="대신 사기" Style="{StaticResource Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="대신 하기" Style="{StaticResource Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                       </DockPanel>
                       <TextBlock x:Name="HwAutoTitle" Foreground="{StaticResource Ink}" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="22" MaxHeight="44" TextTrimming="CharacterEllipsis"/>
                       <TextBlock x:Name="HwAutoSub" Style="{StaticResource Label}" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="18" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
@@ -577,9 +577,17 @@
                           <ColumnDefinition Width="*"/>
                           <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="HwAutoGo" Style="{StaticResource BtnPri}" Content="오늘 숙제 하기"/>
+                        <Button x:Name="HwAutoGo" Style="{StaticResource BtnPri}" Content="시작하기"/>
                         <Button x:Name="HwAutoCancel" Grid.Column="1" Style="{StaticResource Btn}" Content="취소" Margin="8,0,0,0" Visibility="Collapsed"/>
                       </Grid>
+                      <!-- 고르기: 전체 선택 + 대신 하는 흐름이 있는 숙제마다 한 줄. 단추 아래에 둔다 — 창이 낮아도 단추가 먼저 보이게 -->
+                      <StackPanel x:Name="HwPicks" Margin="0,12,0,0">
+                        <Border Height="1" Background="{StaticResource Hair}" Margin="0,0,0,4"/>
+                        <ContentControl x:Name="HwPickAllHost" Focusable="False"/>
+                        <Border Height="1" Background="{StaticResource Hair}" Margin="28,2,0,2"/>
+                        <StackPanel x:Name="HwPickRows"/>
+                        <TextBlock x:Name="HwPickFoot" Style="{StaticResource Foot}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                      </StackPanel>
                       <StackPanel x:Name="HwAutoResults" Margin="0,14,0,0" Visibility="Collapsed">
                         <Border Height="1" Background="{StaticResource Hair}" Margin="0,0,0,10"/>
                         <TextBlock x:Name="HwAutoHead" Style="{StaticResource Label}" Margin="0,0,0,2"/>

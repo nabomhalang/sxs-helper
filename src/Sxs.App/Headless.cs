@@ -98,7 +98,7 @@ internal static class Headless
     /// 창을 화면에 띄우지 않고 그림으로 뽑는다.
     ///   --state (업데이트): start · dev · uptodate · checkfailed · offer · downloading · waiting · applying · failed · updated
     ///   --macro (던전 화면): idle · running · break · stopping · stopped · off · busy · nodata
-    ///   --hw (일일 숙제 대신 사기 카드 · 결투장 「자동으로 사기」 켬): ready · confirm · running · stopping · done · stopped · warn · none (none = 다 꺼짐) — 사기는 가짜
+    ///   --hw (일일 숙제 「대신 하기」 카드 · 결투장을 고름): ready · confirm · running · stopping · done · stopped · warn · none (none = 다 꺼짐) — 사기는 가짜
     ///   --ticks (일일 숙제 오늘 한 것): 숙제 id 를 쉼표로 · 「:auto」 를 붙이면 대신 산 것 · 「:3」 이면 3번째까지 한 것 (시각은 16:20 부터 지어냄)
     /// </summary>
     private static int Render(string[] args)
@@ -130,7 +130,7 @@ internal static class Headless
 
         Program.CreateApp();
         var files = macro == "nodata" ? GameFiles.Load(Path.Combine(temp, "no-data")) : GameFiles.Load();
-        // --hw: 결투장 「자동으로 사기」 를 켠 모습 (none 이면 다 꺼짐)
+        // --hw: 「대신 하기」 에서 결투장을 고른 모습 (none 이면 하나도 안 고름)
         if (hw.Length > 0 && hw != "none" && files.Homework is { } hwTable)
             settings = settings with { Homework = HomeworkPlan.SetAutoBuy(hwTable, settings.Homework, "arena_ticket", true) };
         using var hold = new ManualResetEventSlim();
@@ -156,7 +156,7 @@ internal static class Headless
         if (hw is "confirm" or "running" or "stopping" or "done" or "stopped" or "warn")
         {
             if (page != "homework") window.ShowHomeworkPage(null);     // 단추는 숙제 화면에 있다 → 누른 뒤 고른 화면으로 돌아감
-            window.Press("hw:go");              // 오늘 숙제 하기 → 확인
+            window.Press("hw:go");              // 시작하기 → 확인
             if (hw != "confirm")
             {
                 window.Press("hw:go");          // 사기 시작 (가짜 사기)
@@ -501,7 +501,8 @@ internal static class Headless
                 Step("menu-homework", () => window.Press("homework"), "page=homework", "back=False", "title=일일 숙제");
                 Hw("hw-start", "", "tier=free", "counts=2/2/2/2/2/2/3/0", "total=825", "opt=guild_tool:gold", "guild=True", "dim=0", "freeDim=0", "head=[오늘 0/17 했어요 · 무과금 · 하루 825 루나]",
                     "todo=0/17", "ticks=[]", "noTick=[guild_tool]", "left=[하루 825 루나 · 남은 것 825 루나]", "free=[0/10 했어요]",
-                    "auto=arena_ticket:False", "card=blocked", "go=오늘 숙제 하기:False", "cardSub=[던전 매크로가 멈춘 뒤에 할 수 있어요]");
+                    "auto=arena_ticket:False", "card=blocked", "go=시작하기:False", "cardSub=[던전 매크로가 멈춘 뒤에 할 수 있어요]",
+                    "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:off:can:25 루나|guild_donate:off:no:확인 전]", "all=none:can:0/1", "cardTitle=[할 숙제를 골라 주세요]");
                 Hw("hw-mid", "tier:mid", "tier=mid", "counts=4/2/4/4/2/3/3/1", "total=1,895", "opt=guild_tool:top", "sides=[4/2/4/4 · 1,080 루나|250 루나|45 루나|520 루나]", "head=[오늘 0/18 했어요 · 중과금 · 하루 1,895 루나]", "noTick=[]");
                 Hw("hw-plus", "plus:arena_ticket", "tier=custom", "total=1,925", "head=[오늘 0/18 했어요 · 직접 고름 · 하루 1,925 루나]");
                 Hw("hw-minus", "minus:arena_ticket", "tier=mid", "total=1,895");
@@ -509,18 +510,22 @@ internal static class Headless
                 Hw("hw-guild-off", "guild", "guild=False", "dim=2", "freeDim=1", "total=1,375", "|길드 없음]");
                 Hw("hw-guild-locked-plus", "plus:guild_donate", "counts=4/2/4/4/2/3/3/1", "total=1,375");
                 Hw("hw-max", "plus:dungeon_extra", "counts=4/2/4/4/2/3/3/1");
-                // 자동으로 사기: 확인한 숙제(결투장)에만 스위치 · 던전이 도는 중엔 「오늘 숙제 하기」 를 못 누름
-                Hw("hw-auto-on", "auto:arena_ticket", "auto=arena_ticket:True", "card=blocked", "go=오늘 숙제 하기:False", "cardTitle=[오늘 할 것 1개 · 최대 45 루나]");
+                // 대신 하기 고르기: 확인한 숙제(결투장)만 고름 · 확인 전 줄은 못 누름 · 전체 선택도 확인한 것만 · 던전이 도는 중엔 「시작하기」 를 못 누름
+                Hw("hw-pick-unverified", "pick:realm_iron", "auto=arena_ticket:False", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:off:can:45 루나|guild_donate:off:no:확인 전]", "all=none:can:0/1");
+                Hw("hw-pickall", "pickall", "auto=arena_ticket:True", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:on:can:45 루나|guild_donate:off:no:확인 전]", "all=all:can:1/1",
+                    "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
+                Hw("hw-pickall-off", "pickall", "auto=arena_ticket:False", "all=none:can:0/1", "cardTitle=[할 숙제를 골라 주세요]");
+                Hw("hw-auto-on", "pick:arena_ticket", "auto=arena_ticket:True", "all=all:can:1/1", "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
                 Hw("hw-go-blocked", "go", "card=blocked", "cancel=False");
 
-                // 할 일 목록: 체크 · 풀기 · 횟수를 올리면 풀림(내리면 다시) · 길드 없음 줄은 못 누름 · 체크한 숙제는 대신 사기에서 빠짐 · 08시가 지나면 다 풀림
+                // 할 일 목록: 체크 · 풀기 · 횟수를 올리면 풀림(내리면 다시) · 길드 없음 줄은 못 누름 · 체크한 숙제는 대신 하기에서 빠짐(고른 채로) · 08시가 지나면 다 풀림
                 Hw("todo-tick", "tick:arena_ticket", "ticks=[arena_ticket]", "todo=1/15", "marks=[arena_ticket=했어요 · 16:20]", "head=[오늘 1/15 했어요 · 직접 고름",
                     "left=[하루 1,375 루나 · 남은 것 1,330 루나]");
                 Hw("todo-tick-free", "tick:bed_cart", "ticks=[arena_ticket,bed_cart]", "todo=2/15", "free=[1/9 했어요]");
                 Hw("todo-guild-locked", "tick:guild_donate", "ticks=[arena_ticket,bed_cart]", "noTick=[guild_donate,guild_tool,guild_raid]");
-                Hw("todo-auto-skips", "", "card=blocked", "cardTitle=[켠 숙제를 오늘 다 했어요]");
+                Hw("todo-auto-skips", "", "card=blocked", "cardTitle=[고른 숙제를 오늘 다 했어요]", "|arena_ticket:on:can:했어요|", "all=all:can:1/1");
                 Hw("todo-raise-unticks", "plus:arena_ticket", "ticks=[bed_cart]", "todo=1/15", "marks=[arena_ticket=3번째까지 했어요 · 16:20|bed_cart=했어요 · 16:20]",
-                    "cardTitle=[오늘 할 것 1개 · 최대 75 루나]");
+                    "cardTitle=[고른 숙제 1개 · 최대 75 루나]", "|arena_ticket:on:can:75 루나|");
                 Hw("todo-lower-reticks", "minus:arena_ticket", "ticks=[arena_ticket,bed_cart]", "todo=2/15");
                 Hw("todo-untick", "tick:bed_cart", "ticks=[arena_ticket]", "todo=1/15", "marks=[arena_ticket=했어요 · 16:20]");
                 string todayFile = Path.Combine(temp, HomeworkTodo.FileName);
@@ -533,7 +538,7 @@ internal static class Headless
                 Hw("todo-before-reset", "", "ticks=[arena_ticket]");
                 now = new DateTime(2026, 12, 13, 9, 10, 0);       // 다음 날 08시가 지났다 (창은 켜 둔 채)
                 window.CheckHomeworkDay();
-                Hw("todo-after-reset", "", "ticks=[]", "todo=0/15", "marks=[]", "card=blocked", "cardTitle=[오늘 할 것 1개 · 최대 45 루나]");
+                Hw("todo-after-reset", "", "ticks=[]", "todo=0/15", "marks=[]", "card=blocked", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
                 var hw = store.Load().Homework;
                 bool hwSaved = !hw.Guild && hw.Options?.GetValueOrDefault("guild_tool") == "gold" && hw.Counts?.GetValueOrDefault("realm_monster") == 4
                                && hw.AutoBuy is ["arena_ticket"];
@@ -611,16 +616,22 @@ internal static class Headless
             if (files.Homework is not null) Hw("import-homework", "", "tier=heavy", "counts=6/6/6/6/2/5/5/1", "total=3,665", "guild=True", "opt=guild_tool:top", "dim=0");
             Check("import-empty-folder", window.ImportFrom(Path.Combine(temp, "nothing")), "blacklist.json 이 없어요");
 
-            // 대신 사기 (던전이 멈춘 뒤 · 옛 판 가져오기는 켜 둔 「자동으로 사기」 를 그대로 둠 · 사기는 가짜)
+            // 대신 하기 (던전이 멈춘 뒤 · 옛 판 가져오기는 고른 것을 그대로 둠 · 사기는 가짜)
             if (files.Homework is not null)
             {
                 window.Press("homework");
                 Pump(TimeSpan.FromMilliseconds(100), () => false);
-                Hw("auto-ready", "", "auto=arena_ticket:True", "card=ready", "cardTitle=[오늘 할 것 1개 · 최대 115 루나]", "go=오늘 숙제 하기:True", "cancel=False", "results=0", "locked=False");
-                Hw("auto-confirm", "go", "card=confirm", "cardTitle=[정말 살까요?]", "go=사기 시작:True", "cancel=True", "pill=확인");
+                Hw("auto-ready", "", "auto=arena_ticket:True", "card=ready", "cardTitle=[고른 숙제 1개 · 최대 115 루나]", "go=시작하기:True", "cancel=False", "results=0", "locked=False");
+                // 전체 선택 → 풂 → 다시 고름 → 확인 글에는 확인한 숙제(결투장)만 · 루나가 맨 앞
+                Hw("auto-pickall-off", "pickall", "auto=arena_ticket:False", "card=none", "go=시작하기:False", "all=none:can:0/1");
+                Hw("auto-pickall-on", "pickall", "auto=arena_ticket:True", "card=ready", "all=all:can:1/1");
+                Hw("auto-confirm", "go", "card=confirm", "cardTitle=[정말 살까요?]", "go=사기 시작:True", "cancel=True", "pill=확인",
+                    "cardSub=[최대 115 루나 · 결투장 입장권 구매 5번째까지 · 사는 동안 게임 화면을 건드리지 말아 주세요]");
+                Hw("auto-pick-closes", "pick:arena_ticket", "card=none", "cancel=False");       // 고르기를 바꾸면 확인은 닫힘
+                Hw("auto-pick-back", "pick:arena_ticket", "card=ready", "auto=arena_ticket:True");
                 Hw("auto-cancel", "cancel", "card=ready", "cancel=False");
                 Hw("auto-confirm-again", "go", "card=confirm");
-                Hw("auto-edit-closes", "minus:arena_ticket", "card=ready", "cardTitle=[오늘 할 것 1개 · 최대 75 루나]");     // 고치면 확인은 닫힘
+                Hw("auto-edit-closes", "minus:arena_ticket", "card=ready", "cardTitle=[고른 숙제 1개 · 최대 75 루나]");     // 고치면 확인은 닫힘
                 Hw("auto-confirm-esc", "go", "card=confirm");
                 window.PressKey(Key.Escape, inNameBox: false, source);
                 Hw("auto-esc", "", "card=ready", "cancel=False");
@@ -629,7 +640,8 @@ internal static class Headless
                 Pump(TimeSpan.FromSeconds(3), () => host.Snapshot().TotalLines >= 2);
                 Pump(TimeSpan.FromMilliseconds(150), () => false);
                 Hw("auto-running", "", "card=running", "pill=사는 중", "go=멈추기:True", "locked=True", "cardSub=[결투장 입장권 구매 · 구매 창을 열었어요 (1/8 · 다음 15 루나)]");
-                Hw("auto-locked-switch", "auto:arena_ticket", "auto=arena_ticket:True");      // 사는 동안엔 못 끔
+                Hw("auto-locked-switch", "pick:arena_ticket", "auto=arena_ticket:True", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:on:no:75 루나|guild_donate:off:no:확인 전]", "all=all:no:1/1");      // 사는 동안엔 못 바꿈
+                Hw("auto-locked-all", "pickall", "auto=arena_ticket:True", "all=all:no:1/1");
                 Check("update-waits", $"busy={flow.IsBusy()}", "busy=True");
                 window.Press("dungeon");
                 Pump(TimeSpan.FromMilliseconds(100), () => false);
@@ -639,14 +651,14 @@ internal static class Headless
                 Pump(TimeSpan.FromSeconds(5), () => !host.Running);
                 Pump(TimeSpan.FromMilliseconds(200), () => false);
                 // 끝까지 산 숙제는 저절로 체크 (대신 산 것) → 더 살 것이 없어 단추는 꺼짐
-                Hw("auto-done", "", "card=done", "pill=끝났어요", "cardTitle=[다 샀어요 · 35 루나 썼어요]", "results=1", "locked=False", "go=오늘 숙제 하기:False",
-                    "ticks=[arena_ticket]", "marks=[arena_ticket=대신 샀어요 · 09:10]");
+                Hw("auto-done", "", "card=done", "pill=끝났어요", "cardTitle=[다 샀어요 · 35 루나 썼어요]", "results=1", "locked=False", "go=시작하기:False",
+                    "ticks=[arena_ticket]", "marks=[arena_ticket=대신 샀어요 · 09:10]", "|arena_ticket:on:can:했어요|");
                 window.Press("dungeon");
                 Pump(TimeSpan.FromMilliseconds(100), () => false);
                 Check("dungeon-after-buying", window.Describe(), "button=시작하기", "enabled=True", "pill=멈춰 있어요", "sub=", "cycles=");
                 if (window.Describe().Contains("샀어요", StringComparison.Ordinal)) { failed++; Say("FAIL dungeon-after-buying: 던전 띠에 숙제 결과가 남음"); }
                 window.Press("homework");
-                Hw("auto-after-edit", "plus:arena_ticket", "card=ready", "results=1", "ticks=[]", "marks=[arena_ticket=4번째까지 대신 샀어요 · 09:10]");     // 고치면 제목은 다시 「오늘 할 것」 · 아래 줄은 그대로 · 올린 만큼은 다시 삼
+                Hw("auto-after-edit", "plus:arena_ticket", "card=ready", "results=1", "ticks=[]", "marks=[arena_ticket=4번째까지 대신 샀어요 · 09:10]");     // 고치면 제목은 다시 「고른 숙제」 · 아래 줄은 그대로 · 올린 만큼은 다시 삼
 
                 // 08시 전에 시작해 08시를 넘겨 끝난 대신 사기: 산 것은 그 전날 숙제 → 새 날에는 체크하지 않고 체크는 다 풀림
                 now = new DateTime(2026, 12, 14, 7, 58, 0);         // 아직 12-13 게임 날짜
@@ -663,7 +675,7 @@ internal static class Headless
                 bool crossSaved = HomeworkTodo.Load(Path.Combine(temp, HomeworkTodo.FileName), now, 8) is { Ticks.Count: 0 } crossDay && crossDay.Day == new DateOnly(2026, 12, 14);
                 if (!crossSaved) failed++;
                 Say($"{(crossSaved ? "" : "FAIL ")}cross-reset no tick on the new day");
-                Hw("auto-off", "auto:arena_ticket", "auto=arena_ticket:False", "card=none", "go=오늘 숙제 하기:False");
+                Hw("auto-off", "pick:arena_ticket", "auto=arena_ticket:False", "card=none", "go=시작하기:False", "cardTitle=[할 숙제를 골라 주세요]");
             }
 
             // 장부 자체가 그렇게 바뀌었나
