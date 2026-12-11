@@ -110,14 +110,24 @@
             <!-- 제목 줄: 여기를 잡고 창을 옮긴다 -->
             <Grid x:Name="TitleBar" Background="Transparent">
               <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
-              <StackPanel VerticalAlignment="Top" Margin="0,1,12,0">
+              <!-- 돌아가기: 블랙리스트처럼 한 단계 들어간 화면에서만 -->
+              <Button x:Name="BackBtn" Style="{StaticResource ChromeBtn}" ToolTip="돌아가기" AutomationProperties.Name="돌아가기"
+                      VerticalAlignment="Top" Margin="0,2,12,0" Visibility="Collapsed">
+                <Viewbox Width="14" Height="14">
+                  <Canvas Width="20" Height="20">
+                    <Path Data="M12.5,4.5 L7,10 L12.5,15.5" Stroke="{StaticResource Ink}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  </Canvas>
+                </Viewbox>
+              </Button>
+              <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="0,1,12,0">
                 <TextBlock x:Name="PageTitle" Text="던전" Foreground="{StaticResource Ink}" FontSize="24" FontWeight="Bold" TextOptions.TextFormattingMode="Ideal"/>
                 <TextBlock x:Name="SubTitle" Text="일일 던전" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
               </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+              <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
                 <Button x:Name="MinBtn" Style="{StaticResource ChromeBtn}" ToolTip="최소화" AutomationProperties.Name="최소화">
                   <Viewbox Width="14" Height="14">
                     <Canvas Width="20" Height="20">
@@ -223,6 +233,7 @@
 
                 <!-- 설정 (창이 낮아서 다 안 보이면 이 칸만 굴러간다) -->
                 <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                 <StackPanel>
                   <StackPanel x:Name="SettingsPanel">
                     <!-- 던전 · 난이도: data\dungeons 를 읽어서 칸을 만든다 -->
                     <Border Style="{StaticResource Group}">
@@ -363,6 +374,29 @@
                       </StackPanel>
                     </Border>
                   </StackPanel>
+
+                  <!-- 블랙리스트는 도는 중에도 고칠 수 있다 (매크로가 수락 화면마다 장부를 새로 읽음) — 그래서 잠기는 SettingsPanel 밖에 둔다 -->
+                  <Button x:Name="BlackBtn" Style="{StaticResource RowButton}" Margin="0,16,0,0" ToolTip="블랙리스트 보기 · 고치기" AutomationProperties.Name="블랙리스트">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="블랙리스트" Style="{StaticResource RowTitle}"/>
+                        <TextBlock x:Name="BlackSub" Text="매칭된 사람 중 있으면 수락 대신 거절해요" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="매칭된 사람 중 있으면 수락 대신 거절해요"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="BlackCountText" Text="0명" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                        <Viewbox Width="14" Height="14" Margin="4,0,0,0">
+                          <Canvas Width="20" Height="20">
+                            <Path Data="M7.5,4.5 L13,10 L7.5,15.5" Stroke="{StaticResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                          </Canvas>
+                        </Viewbox>
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                 </StackPanel>
                 </ScrollViewer>
 
                 <!-- 기록 -->
@@ -392,8 +426,70 @@
               </Grid>
             </Grid>
 
-            <!-- ===== 설정: 왼쪽 = 업데이트 / 오른쪽 = 에뮬레이터 · 저장 위치 ===== -->
-            <Grid x:Name="PageSettings" Grid.Row="2" Visibility="Collapsed">
+            <!-- ===== 블랙리스트 (던전에서 한 단계 들어간 화면 · 제목 줄에 돌아가기) : 왼쪽 = 이름으로 추가 · 차단한 사람 / 오른쪽 = 최근 만난 사람 ===== -->
+            <Grid x:Name="PageBlack" Grid.Row="2" Visibility="Collapsed">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="388*" MinWidth="300" MaxWidth="388"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="380*" MinWidth="240"/>
+              </Grid.ColumnDefinitions>
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="20"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                  <TextBlock Text="이름으로 추가" Style="{StaticResource GroupHead}"/>
+                  <Border Style="{StaticResource Group}" Padding="16,12">
+                    <StackPanel>
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="BlackName" Style="{StaticResource Input}" Height="36" MaxLength="20" AutomationProperties.Name="차단할 이름"/>
+                        <Button x:Name="BlackAdd" Grid.Column="1" Style="{StaticResource BtnPri}" Content="추가" MinWidth="64" Padding="16,0" Margin="8,0,0,0"/>
+                      </Grid>
+                      <TextBlock x:Name="BlackMsg" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="게임에 보이는 이름 그대로 적어 주세요 · 글자 읽기가 한 글자쯤 틀려도 잡아요" Style="{StaticResource Foot}" Margin="4,9,4,0"/>
+                </StackPanel>
+                <Grid Grid.Row="2">
+                  <TextBlock Text="차단한 사람" Style="{StaticResource GroupHead}"/>
+                  <TextBlock x:Name="BlockedCount" Text="0명" Style="{StaticResource GroupSide}"/>
+                </Grid>
+                <Border Grid.Row="3" Style="{StaticResource Group}" VerticalAlignment="Top">
+                  <ScrollViewer x:Name="BlockedScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel x:Name="BlockedPanel"/>
+                  </ScrollViewer>
+                </Border>
+              </Grid>
+              <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid>
+                  <TextBlock Text="최근 만난 사람" Style="{StaticResource GroupHead}"/>
+                  <TextBlock Text="수락 화면에서 본 사람 · 40명까지" Style="{StaticResource GroupSide}" Margin="96,0,4,7"/>
+                </Grid>
+                <DockPanel Grid.Row="1" VerticalAlignment="Top">
+                  <TextBlock DockPanel.Dock="Bottom" Text="이름 그림째로 맞춰서, 글자를 잘못 읽은 사람도 정확히 잡아요" Style="{StaticResource Foot}" Margin="4,9,4,0"/>
+                  <Border Style="{StaticResource Group}">
+                    <ScrollViewer x:Name="SeenScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                      <StackPanel x:Name="SeenPanel"/>
+                    </ScrollViewer>
+                  </Border>
+                </DockPanel>
+              </Grid>
+            </Grid>
+
+            <!-- ===== 설정: 왼쪽 = 업데이트 · 옛 판에서 가져오기 / 오른쪽 = 에뮬레이터 · 저장 위치 (창이 낮으면 굴러감) ===== -->
+            <ScrollViewer x:Name="PageSettings" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="20"/>
@@ -446,6 +542,24 @@
                   </StackPanel>
                 </Border>
                 <TextBlock Style="{StaticResource Foot}" Margin="4,9,4,0" Text="매크로가 도는 중에는 업데이트를 받아만 두고, 매크로가 끝난 뒤에 바꿔 끼워요."/>
+
+                <TextBlock Text="옛 판에서 가져오기" Style="{StaticResource GroupHead}" Margin="4,20,0,7"/>
+                <Border Style="{StaticResource Group}">
+                  <Border Style="{StaticResource Row}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="PowerShell 판 블랙리스트" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="PowerShell 판 블랙리스트"/>
+                        <TextBlock Text="옛 매크로 폴더를 고르면 차단한 사람을 합쳐요" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="옛 매크로 폴더를 고르면 차단한 사람을 합쳐요"/>
+                      </StackPanel>
+                      <Button x:Name="ImportBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="폴더 고르기" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </Border>
+                <TextBlock x:Name="ImportFoot" Style="{StaticResource Foot}" Margin="4,9,4,0" Text="옛 폴더는 읽기만 하고 그대로 둬요. 이미 있는 사람은 건너뛰어요."/>
               </StackPanel>
 
               <StackPanel Grid.Column="2">
@@ -483,9 +597,10 @@
                     </Grid>
                   </Border>
                 </Border>
-                <TextBlock Style="{StaticResource Foot}" Margin="4,9,4,0" Text="설정과 매크로 기록(macro.log)은 프로그램 폴더 밖에 따로 두어서, 업데이트해도 그대로 남아요."/>
+                <TextBlock Style="{StaticResource Foot}" Margin="4,9,4,0" Text="설정 · 매크로 기록(macro.log) · 블랙리스트는 프로그램 폴더 밖에 따로 두어서, 업데이트해도 그대로 남아요."/>
               </StackPanel>
             </Grid>
+            </ScrollViewer>
           </Grid>
         </Grid>
 

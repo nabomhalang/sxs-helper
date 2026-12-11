@@ -12,6 +12,9 @@ public sealed record BlackPerson(string Id, string Name, string Sig, string From
 /// <summary>수락 화면에서 본 사람 한 명의 기록. time = 본 때 · read = 읽은 글자(못 읽었으면 빈칸) · sig = 이름 그림 파일(seen 폴더 안).</summary>
 public sealed record SeenPerson(string Time, string Read, string Sig);
 
+/// <summary>다른 폴더에서 블랙리스트를 가져온 결과. Found = 그쪽 장부에 있던 사람 · Added = 새로 넣은 사람 · Skipped = 이미 있거나 이름도 그림도 없어서 건너뛴 사람.</summary>
+public sealed record ImportResult(int Found, int Added, int Skipped);
+
 /// <summary>수락 화면에서 방금 본 (나를 뺀) 한 사람. Text = 대표로 보여 줄 글자 · Texts = 여러 가지로 읽은 글자 전부 · Sig = 이름 그림.</summary>
 public sealed record MetPerson(int Slot, string Text, IReadOnlyList<string> Texts, NameSig? Sig);
 
@@ -22,6 +25,10 @@ public sealed record MetPerson(int Slot, string Text, IReadOnlyList<string> Text
 /// seen.json       { "people": [ { "time", "read", "sig" } ] }                  새것이 위 · 40명까지 · 그림은 seen 폴더
 /// </code>
 /// 이 파일들에는 같이 매칭된 다른 사람의 닉네임 · 이름 그림이 들어간다. 이 컴퓨터에만 두고 어디로도 보내지 않는다.
+/// <para>
+/// 창(UI 스레드)과 매크로(뒤 스레드)가 한 장부를 같이 쓴다 → 인스턴스 하나를 같이 쓰고, 공개 메서드는 전부 잠근다.
+/// (윈도우는 다른 스레드가 읽는 중인 파일을 바꿔 끼우지 못해서, 안 잠그면 「추가」 가 가끔 실패한다.)
+/// </para>
 /// </summary>
 public sealed class PeopleStore
 {
@@ -34,12 +41,21 @@ public sealed class PeopleStore
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,      // 한글 이름을 \uXXXX 로 바꾸지 않는다 (파일을 사람이 볼 수 있게)
     };
 
-    public PeopleStore(string dir)
+    private readonly object _gate = new();
+    private int _version;
+
+    /// <param name="readOnly">true 면 읽기만 한다: 깨진 파일도 옮기지 않고, 적으려 하면 예외 (남의 폴더에서 가져올 때).</param>
+    public PeopleStore(string dir, bool readOnly = false)
     {
         Dir = dir;
+        ReadOnly = readOnly;
     }
 
     public string Dir { get; }
+    public bool ReadOnly { get; }
+
+    /// <summary>이 인스턴스로 장부를 고칠 때마다 1 씩 는다 (창이 다시 그릴지 볼 때 — 매크로가 최근 만난 사람을 남겨도 는다).</summary>
+    public int Version => Volatile.Read(ref _version);
     public string BlackFile => Path.Combine(Dir, "blacklist.json");
     public string BlackDir => Path.Combine(Dir, "blacklist");
     public string SeenFile => Path.Combine(Dir, "seen.json");
@@ -51,10 +67,15 @@ public sealed class PeopleStore
     // ---------- 블랙리스트 ----------
 
     /// <summary>거절할 사람들. 이름도 그림도 없는 줄은 뺀다.</summary>
-    public IReadOnlyList<BlackPerson> Black() =>
-        [.. People(BlackFile)
-            .Select(p => new BlackPerson(Text(p, "id"), Text(p, "name"), Text(p, "sig"), Text(p, "from"), Text(p, "added")))
-            .Where(p => p.Name.Length > 0 || p.Sig.Length > 0)];
+    public IReadOnlyList<BlackPerson> Black()
+    {
+        lock (_gate)
+        {
+            return [.. People(BlackFile)
+                .Select(p => new BlackPerson(Text(p, "id"), Text(p, "name"), Text(p, "sig"), Text(p, "from"), Text(p, "added")))
+                .Where(p => p.Name.Length > 0 || p.Sig.Length > 0)];
+        }
+    }
 
     private void SaveBlack(IEnumerable<BlackPerson> people) =>
         Write(BlackFile, people.Select(p => new Dictionary<string, string>
@@ -69,16 +90,25 @@ public sealed class PeopleStore
     {
         name = name.Trim();
         if (name.Length == 0) return false;
-        var people = Black().ToList();
-        if (people.Any(p => p.Sig.Length == 0 && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))) return false;
-        people.Add(new BlackPerson(NewId(), name, "", "", Stamp(now)));
-        SaveBlack(people);
-        return true;
+        lock (_gate)
+        {
+            var people = Black().ToList();
+            if (people.Any(p => p.Sig.Length == 0 && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))) return false;
+            people.Add(new BlackPerson(NewId(), name, "", "", Stamp(now)));
+            SaveBlack(people);
+            return true;
+        }
     }
 
     /// <summary>최근 만난 사람에서 골라 넣는다. 이름 그림을 같이 옮겨 와서 그림으로 맞춘다 (글자를 못 읽었으면 이름은 빈칸).</summary>
     public BlackPerson AddFromSeen(SeenPerson seen, DateTime now)
     {
+        lock (_gate) return AddFromSeenLocked(seen, now);
+    }
+
+    private BlackPerson AddFromSeenLocked(SeenPerson seen, DateTime now)
+    {
+        NotReadOnly();
         var people = Black().ToList();
         string id = NewId();
         string sig = "";
@@ -97,24 +127,88 @@ public sealed class PeopleStore
     /// <summary>블랙리스트에서 뺀다 (그 사람의 이름 그림도 지운다).</summary>
     public void Remove(string id)
     {
-        var people = Black();
-        foreach (var p in people.Where(p => SameId(p.Id, id)))
-            if (p.Sig.Length > 0 && SafeName(p.Sig)) TryDelete(Path.Combine(BlackDir, p.Sig));
-        SaveBlack(people.Where(p => !SameId(p.Id, id)));
+        lock (_gate)
+        {
+            var people = Black();
+            foreach (var p in people.Where(p => SameId(p.Id, id)))
+                if (p.Sig.Length > 0 && SafeName(p.Sig)) TryDelete(Path.Combine(BlackDir, p.Sig));
+            SaveBlack(people.Where(p => !SameId(p.Id, id)));
+        }
     }
+
+    /// <summary>
+    /// 다른 폴더(PowerShell 판 매크로 폴더)의 블랙리스트를 합친다. 그 폴더는 읽기만 한다 (깨진 파일도 그대로 둔다).
+    /// 같은 사람은 건너뛴다: 그림이 둘 다 있으면 그림이 같을 때, 그림이 둘 다 없으면 이름이 같을 때(대소문자 무시).
+    /// 그림 파일이 없어진 줄은 이름만 가져오고, 이름도 없으면 건너뛴다. 넣은 때는 그쪽에 적힌 대로.
+    /// </summary>
+    public ImportResult Import(string otherDir, DateTime now)
+    {
+        if (string.Equals(Path.GetFullPath(otherDir).TrimEnd('\\', '/'), Path.GetFullPath(Dir).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("지금 쓰는 장부 폴더예요.", nameof(otherDir));
+        var other = new PeopleStore(otherDir, readOnly: true);
+        var theirs = other.Black();
+        lock (_gate)
+        {
+            var people = Black().ToList();
+            var known = people.Select(p => (Person: p, Sig: BlackSig(p))).ToList();
+            int added = 0, skipped = 0;
+            foreach (var o in theirs)
+            {
+                var sig = other.BlackSig(o);
+                string name = o.Name.Trim();
+                bool same = sig is not null
+                    ? known.Any(k => k.Sig is not null && NameReader.Same(k.Sig, sig) >= NameReader.SameMin)
+                    : name.Length == 0 || known.Any(k => k.Sig is null && string.Equals(k.Person.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (same)
+                {
+                    skipped++;
+                    continue;
+                }
+                string id = NewId();
+                string file = "";
+                if (sig is not null)
+                {
+                    Directory.CreateDirectory(BlackDir);
+                    file = id + ".png";
+                    File.Copy(Path.Combine(other.BlackDir, o.Sig), Path.Combine(BlackDir, file), overwrite: true);
+                }
+                var person = new BlackPerson(id, name, file, "", o.Added.Length > 0 ? o.Added : Stamp(now));
+                people.Add(person);
+                known.Add((person, sig));
+                added++;
+            }
+            if (added > 0) SaveBlack(people);
+            return new ImportResult(theirs.Count, added, skipped);
+        }
+    }
+
+    /// <summary>최근 만난 사람 한 줄이 이미 블랙리스트에 있나 (옛 창과 같음: 그 그림에서 골라 넣었거나 · 이름이 같음).</summary>
+    public static bool IsBlocked(SeenPerson seen, IReadOnlyList<BlackPerson> black) =>
+        (seen.Sig.Length > 0 && black.Any(b => string.Equals(b.From, seen.Sig, StringComparison.OrdinalIgnoreCase)))
+        || (seen.Read.Length > 0 && black.Any(b => string.Equals(b.Name, seen.Read, StringComparison.OrdinalIgnoreCase)));
 
     private static bool SameId(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>그 사람의 이름 그림. 없거나 못 읽으면 null (그때는 이름 글자로만 맞춘다).</summary>
-    public NameSig? BlackSig(BlackPerson person) => person.Sig.Length > 0 && SafeName(person.Sig) ? LoadSig(Path.Combine(BlackDir, person.Sig)) : null;
+    public NameSig? BlackSig(BlackPerson person)
+    {
+        if (person.Sig.Length == 0 || !SafeName(person.Sig)) return null;
+        lock (_gate) return LoadSig(Path.Combine(BlackDir, person.Sig));
+    }
 
     // ---------- 최근 만난 사람 ----------
 
-    public IReadOnlyList<SeenPerson> Seen() =>
-        [.. People(SeenFile).Select(p => new SeenPerson(Text(p, "time"), Text(p, "read"), Text(p, "sig")))];
+    public IReadOnlyList<SeenPerson> Seen()
+    {
+        lock (_gate) return [.. People(SeenFile).Select(p => new SeenPerson(Text(p, "time"), Text(p, "read"), Text(p, "sig")))];
+    }
 
     /// <summary>그 기록의 이름 그림. 없거나 못 읽으면 null.</summary>
-    public NameSig? SeenSig(SeenPerson person) => person.Sig.Length > 0 && SafeName(person.Sig) ? LoadSig(Path.Combine(SeenDir, person.Sig)) : null;
+    public NameSig? SeenSig(SeenPerson person)
+    {
+        if (person.Sig.Length == 0 || !SafeName(person.Sig)) return null;
+        lock (_gate) return LoadSig(Path.Combine(SeenDir, person.Sig));
+    }
 
     /// <summary>
     /// 수락 화면 한 번에 본 사람들을 맨 위에 남긴다. 이름 그림은 seen 폴더에 「날짜-시각-몇 번째.png」 로.
@@ -122,6 +216,12 @@ public sealed class PeopleStore
     /// </summary>
     public void AddSeen(IEnumerable<MetPerson> people, DateTime now)
     {
+        lock (_gate) AddSeenLocked(people, now);
+    }
+
+    private void AddSeenLocked(IEnumerable<MetPerson> people, DateTime now)
+    {
+        NotReadOnly();
         Directory.CreateDirectory(SeenDir);
         var fresh = new List<SeenPerson>();
         int k = 0;
@@ -193,6 +293,7 @@ public sealed class PeopleStore
         }
         catch (JsonException)
         {
+            if (ReadOnly) return [];        // 남의 폴더: 읽기만 한다
             string bad = file + ".bad";
             try
             {
@@ -220,9 +321,16 @@ public sealed class PeopleStore
     /// <summary>임시 파일에 다 쓴 뒤 바꿔 끼운다. BOM 없는 UTF-8 (PowerShell 판과 같음).</summary>
     private void Write(string file, IEnumerable<Dictionary<string, string>> people)
     {
+        NotReadOnly();
         Directory.CreateDirectory(Dir);
         string temp = file + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(new Dictionary<string, object> { ["people"] = people.ToList() }, Json), new System.Text.UTF8Encoding(false));
         File.Move(temp, file, overwrite: true);
+        Interlocked.Increment(ref _version);
+    }
+
+    private void NotReadOnly()
+    {
+        if (ReadOnly) throw new InvalidOperationException("읽기만 하는 장부예요.");
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -6,6 +7,7 @@ using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
 using Sxs.Core;
 using Sxs.Core.Emulators;
+using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
 using Sxs.Windows;
@@ -18,7 +20,7 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|black|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md]   창을 그림으로 뽑음 (화면에는 안 뜸)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
@@ -115,7 +117,9 @@ internal static class Headless
         using var hold = new ManualResetEventSlim();
         var host = DemoHost(macro, files, hold);
         var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
-        var window = new MainWindow(store, settings, flow, host, files, animate: false);
+        // 블랙리스트 · 최근 만난 사람은 지어낸 이름으로 (진짜 장부는 안 읽는다)
+        var people = DemoPeople(Path.Combine(temp, "people"));
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false);
         // --size 1080x575: 화면이 작아서 창이 줄어든 모습 (창을 띄울 때는 화면 크기에 맞춰 스스로 줄인다)
         if (Value(args, "--size") is { } wanted && wanted.Split('x') is [var w, var h]
             && double.TryParse(w, out var width) && double.TryParse(h, out var height))
@@ -124,6 +128,7 @@ internal static class Headless
             window.Height = Math.Clamp(height, 300, 4000);
         }
         if (page == "settings") window.ShowSettingsPage();
+        if (page == "black") window.ShowBlackPage();
         window.ShowEmulatorState(macro == "off" ? false : true, "");
 
         if (state != "start" && state != "updated")
@@ -255,7 +260,10 @@ internal static class Headless
         };
         var until = DateTime.Now.AddSeconds(seconds);
         var host = new MacroHost { OnLine = Say };
-        host.Start(hooks => Macros.Request(files, settings, hooks, press: false, alsoStop: () => DateTime.Now >= until));
+        // 진짜 장부를 읽기만 한다 (보기만 하는 판은 최근 만난 사람을 남기지 않는다)
+        var people = new PeopleStore(AppPaths.PeopleDir);
+        Say($"people {people.Black().Count} blacklisted · {people.Dir}");
+        host.Start(hooks => Macros.Request(files, settings, people, hooks, press: false, alsoStop: () => DateTime.Now >= until));
         if (!host.Idle.Wait(TimeSpan.FromSeconds(seconds + 120)))
         {
             host.Stop();
@@ -295,7 +303,10 @@ internal static class Headless
         Say("game-data " + (files.Data is { } data ? $"ok {data.Dungeons.Count} dungeons" : "missing " + files.Problem));
         var host = new MacroHost { OnLine = Say };
         var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
-        var window = new MainWindow(store, settings, flow, host, files, animate: false) { LookOnly = true };
+        // 장부는 진짜 자리(SXS_DATA_DIR 로 돌릴 수 있음)를 쓴다 — 보기만 하는 판이 아무것도 안 남기는지 밖에서 확인할 수 있게
+        var people = new PeopleStore(AppPaths.PeopleDir);
+        Say($"people {people.Black().Count} blacklisted · {people.Dir}");
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false) { LookOnly = true };
         try
         {
             Say("before " + window.Describe());
@@ -332,6 +343,59 @@ internal static class Headless
         {
             try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
         }
+    }
+
+    /// <summary>
+    /// 그림용 장부: 지어낸 이름(먹을 것 이름)으로 최근 만난 사람 세 판 · 블랙리스트 셋.
+    /// 이름 그림도 그 이름을 그려서 만든다 — 진짜 닉네임 · 진짜 이름 그림은 그림에 안 들어간다.
+    /// </summary>
+    private static PeopleStore DemoPeople(string dir)
+    {
+        var store = new PeopleStore(dir);
+        var at = new DateTime(2026, 12, 11, 9, 40, 0, DateTimeKind.Local);
+        string[][] rounds = [["유자차", "붕어빵", ""], ["호박죽", "군고구마", "꿀떡"], ["단팥빵", "식혜", "약과"]];     // "" = 글자를 못 읽은 사람
+        for (int r = 0; r < rounds.Length; r++)
+            store.AddSeen(rounds[r].Select((name, k) => new MetPerson(k, name, name.Length > 0 ? [name] : [], FakeSig(name.Length > 0 ? name : "떡볶이"))), at.AddMinutes(r * 4));
+        var seen = store.Seen();
+        store.AddFromSeen(seen.First(p => p.Read == "꿀떡"), at);
+        store.AddFromSeen(seen.First(p => p.Read.Length == 0), at);
+        store.AddName("호떡", at);
+        return store;
+    }
+
+    /// <summary>글자를 그려서 이름 그림처럼 (흰 바탕 · 검은 점 · 둘레 2점) 만든다.</summary>
+    private static NameSig FakeSig(string text)
+    {
+        const int W = 220, H = 40;
+        var font = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("Segoe UI");
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, W, H));
+            var face = new Typeface(font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+            dc.DrawText(new FormattedText(text, CultureInfo.GetCultureInfo("ko-KR"), FlowDirection.LeftToRight, face, 17, Brushes.Black, 1.0), new Point(6, 8));
+        }
+        var bitmap = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var px = new byte[W * H * 4];
+        bitmap.CopyPixels(px, W * 4, 0);
+        int left = W, top = H, right = -1, bottom = -1;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+                if (px[(y * W + x) * 4 + 1] < 128)
+                {
+                    left = Math.Min(left, x); right = Math.Max(right, x);
+                    top = Math.Min(top, y); bottom = Math.Max(bottom, y);
+                }
+        if (right < 0) return new NameSig(1, 1, [false]);
+        left = Math.Max(0, left - 2); top = Math.Max(0, top - 2);
+        right = Math.Min(W - 1, right + 2); bottom = Math.Min(H - 1, bottom + 2);
+        int w = right - left + 1, h = bottom - top + 1;
+        var ink = new bool[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                ink[y * w + x] = px[((top + y) * W + left + x) * 4 + 1] < 128;
+        return new NameSig(w, h, ink);
     }
 
     /// <summary>창 스레드의 줄 선 일을 돌린다 — 시간이 다 되거나 done 이 참이 될 때까지.</summary>

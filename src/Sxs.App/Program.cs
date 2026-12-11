@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using Sxs.App.Updates;
 using Sxs.Core;
+using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
 using Velopack;
@@ -31,7 +32,8 @@ internal static class Program
         MacroLog.Trim();
         var host = new MacroHost { OnLine = MacroLog.Append };
         var flow = new UpdateFlow(CreateUpdater()) { IsBusy = () => host.Running };
-        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), animate: true, bringToFront: restarted);
+        var people = new PeopleStore(AppPaths.PeopleDir);
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted);
         return app.Run(window);
     }
 

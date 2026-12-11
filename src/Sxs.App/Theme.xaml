@@ -23,6 +23,9 @@
   <SolidColorBrush x:Key="StopBg" Color="#33FF453A"/>
   <SolidColorBrush x:Key="Orange" Color="#FF9F0A"/>
   <SolidColorBrush x:Key="Gray" Color="#8E8E96"/>
+  <!-- 이름 그림 칩 (어두운 판 · 옅은 테두리) -->
+  <SolidColorBrush x:Key="Shot" Color="#0D0D0F"/>
+  <SolidColorBrush x:Key="ShotRing" Color="#14FFFFFF"/>
 
   <!-- 글자 -->
   <Style x:Key="BigTitle" TargetType="TextBlock">
@@ -74,6 +77,16 @@
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Margin" Value="4,0,0,7"/>
+  </Style>
+  <!-- 묶음 제목 줄 오른쪽 (몇 명 · 설명) -->
+  <Style x:Key="GroupSide" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="HorizontalAlignment" Value="Right"/>
+    <Setter Property="Margin" Value="12,0,4,7"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
   </Style>
   <Style x:Key="Foot" TargetType="TextBlock">
     <Setter Property="Foreground" Value="{StaticResource Muted}"/>
@@ -306,6 +319,27 @@
               </ContentPresenter.Resources>
             </ContentPresenter>
           </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- 묶음 한 줄이 통째로 버튼인 것 (블랙리스트 들어가기) -->
+  <Style x:Key="RowButton" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="b" Background="{StaticResource Grp}" BorderBrush="{StaticResource Ring}" BorderThickness="1" CornerRadius="14" Padding="16,8" MinHeight="52">
+            <ContentPresenter VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#29292E"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#2F2F34"/></Trigger>
+          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>

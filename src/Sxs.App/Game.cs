@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using Sxs.Core;
 using Sxs.Core.Emulators;
+using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
 using Sxs.Windows;
@@ -86,13 +87,15 @@ internal static class Macros
 
     /// <summary>뒤 스레드에서 불린다 (글자 읽기를 켜는 데 시간이 걸릴 수 있다).</summary>
     /// <param name="press">false 면 보기만 한다 — 찍고 읽기만 하고 누르지 않는다.</param>
-    public static LiveRequest Request(GameFiles files, AppSettings settings, MacroHooks hooks, bool press, Func<bool>? alsoStop = null)
+    /// <param name="people">블랙리스트 · 최근 만난 사람 장부. 창과 같은 인스턴스를 넘긴다 (같이 쓰는 동안 잠금이 걸린다).</param>
+    public static LiveRequest Request(GameFiles files, AppSettings settings, PeopleStore people, MacroHooks hooks, bool press, Func<bool>? alsoStop = null)
     {
         var data = files.Data ?? throw new GameDataException("화면 자료를 읽지 못했어요 — " + files.Problem);
         var options = settings.Dungeon.ToRunOptions();
         var emulator = Emulator(settings);
-        // 글자 읽기는 「결과에서 보상 받기」 를 켰을 때만 쓴다 (확인 창을 글자로 읽는다). 못 켜면 꺼진 것으로 돈다
-        var ocr = options.ClaimReward ? WindowsOcr.Create() : null;
+        var clock = new SystemClock();
+        // 글자 읽기: 늘 켠다 (수락 화면의 이름 · 보상 수령 확인 창). 못 켜면 블랙리스트는 이름 그림으로만 맞추고, 보상 받기는 끈 것으로 돈다
+        var ocr = WindowsOcr.Create();
         return new LiveRequest
         {
             Data = data,
@@ -101,15 +104,15 @@ internal static class Macros
             Options = options,
             Emulator = EmulatorFactory.Create(emulator, new SystemHost()),
             TakeLock = () => EmulatorLock.TryTake(emulator),
-            Clock = new SystemClock(),
+            Clock = clock,
             Random = new SystemRandom(),
             Log = hooks.Log,
             StopRequested = alsoStop is null ? hooks.StopRequested : () => hooks.StopRequested() || alsoStop(),
             Atlas = files.Atlas,
             AtlasProblem = files.AtlasProblem,
-            ClaimConfirm = ocr is { Ready: true } ? new WindowsClaimConfirmFinder(ocr) : null,
-            ClaimConfirmProblem = ocr?.Problem ?? "",
-            People = null,          // 블랙리스트 · 최근 만난 사람은 다음 버전에서
+            ClaimConfirm = options.ClaimReward && ocr.Ready ? new WindowsClaimConfirmFinder(ocr) : null,
+            ClaimConfirmProblem = options.ClaimReward ? ocr.Problem : "",
+            People = new PeopleBook(people, clock, new WindowsNameTextReader(ocr)),
             Press = press,
         };
     }

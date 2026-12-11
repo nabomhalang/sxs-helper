@@ -105,7 +105,7 @@ jobs:
           }
           finally { Rename-Item publish/data-off data }
 
-      - name: 창을 그림으로 뽑기 (던전 · 설정)
+      - name: 창을 그림으로 뽑기 (던전 · 블랙리스트 · 설정)
         shell: pwsh
         env:
           SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-render
@@ -114,6 +114,7 @@ jobs:
           $shots = @{
             'dungeon'  = @('--page', 'dungeon', '--macro', 'idle')
             'running'  = @('--page', 'dungeon', '--macro', 'running')
+            'black'    = @('--page', 'black', '--macro', 'running')
             'settings' = @('--page', 'settings', '--state', 'uptodate')
             'offer'    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer')
           }
@@ -145,10 +146,12 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'drive.txt'
           $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--drive', '--seconds', '3', '--out', $out -Wait -PassThru
           Get-Content $out
-          foreach ($need in '^game-data ok', '^click start', '^after running=False button=시작하기 enabled=True .* shown=[1-9]', '^result NotReady .* runs=1') {
+          foreach ($need in '^game-data ok', '^people 0 blacklisted', '^click start', '^after running=False button=시작하기 enabled=True .* shown=[1-9]', '^result NotReady .* runs=1') {
             if (-not (Select-String -Path $out -Pattern $need -Quiet)) { throw "기대한 줄이 없어요: $need (끝난 값 $($p.ExitCode))" }
           }
           if ($p.ExitCode -ne 1) { throw "에뮬레이터가 없으면 1 로 끝나야 해요: $($p.ExitCode)" }
+          # 보기만 하는 판은 장부에 아무것도 안 남긴다
+          if (Test-Path (Join-Path $env:SXS_DATA_DIR 'people')) { throw '보기만 했는데 장부 폴더가 생겼어요' }
 
       - uses: actions/upload-artifact@v7
         with:

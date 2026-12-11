@@ -25,4 +25,7 @@ public static class AppPaths
     }
 
     public static string SettingsFile => Path.Combine(DataRoot, "settings.json");
+
+    /// <summary>블랙리스트 · 최근 만난 사람 장부 (다른 사람 닉네임 · 이름 그림이 든다 — 이 PC 에만).</summary>
+    public static string PeopleDir => Path.Combine(DataRoot, "people");
 }

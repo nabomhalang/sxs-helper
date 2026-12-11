@@ -278,6 +278,120 @@ public sealed class PeopleStoreTests : IDisposable
         Assert.Equal(40, _store.Seen().Count);
         Assert.True(File.Exists(Path.Combine(_store.SeenDir, "20261210-213005-1.png")));
     }
+
+    // ---------- 0.2.0: 창과 매크로가 같이 쓰기 · 옛 폴더에서 가져오기 ----------
+
+    /// <summary>옛 판 폴더: 봄하늘(그림 A) · 그림만 있는 사람(B) · 가을비(이름만) · 겨울잠(그림 C 였는데 그림 파일이 없어짐).</summary>
+    private string OldFolder()
+    {
+        string old = Path.Combine(_dir, "old-v5");
+        var store = new PeopleStore(old);
+        store.AddSeen([new MetPerson(0, "봄하늘", ["봄하늘"], Sig(A)), new MetPerson(1, "", [], Sig(B)), new MetPerson(2, "겨울잠", ["겨울잠"], Sig(C))], Now);
+        var seen = store.Seen();
+        store.AddFromSeen(seen[0], Now);
+        store.AddFromSeen(seen[1], Now);
+        store.AddName("가을비", Now);
+        var winter = store.AddFromSeen(seen[2], Now);
+        File.Delete(Path.Combine(store.BlackDir, winter.Sig));
+        return old;
+    }
+
+    [Fact]
+    public void 옛_폴더의_블랙리스트를_합치고_이미_있는_사람은_건너뛴다()
+    {
+        string old = OldFolder();
+        _store.AddSeen([new MetPerson(0, "봄하늘", ["봄하늘"], Sig(A))], Now);
+        _store.AddFromSeen(_store.Seen()[0], Now);       // 그림 A 는 이미 있다
+        _store.AddName("가을비", Now);                    // 이름도 이미 있다
+        string before = File.ReadAllText(Path.Combine(old, "blacklist.json"));
+
+        var result = _store.Import(old, Now.AddDays(1));
+
+        Assert.Equal(new ImportResult(4, 2, 2), result);
+        var black = _store.Black();
+        Assert.Equal(4, black.Count);
+        var picture = black[2];
+        Assert.Equal(("", picture.Id + ".png", "", Now.ToString("o")), (picture.Name, picture.Sig, picture.From, picture.Added));   // 넣은 때는 그쪽에 적힌 대로
+        Assert.Equal(Sig(B).Fingerprint(), _store.BlackSig(picture)!.Fingerprint());
+        Assert.Equal(("겨울잠", ""), (black[3].Name, black[3].Sig));      // 그림이 없어졌으면 이름으로만
+        // 옛 폴더는 그대로
+        Assert.Equal(before, File.ReadAllText(Path.Combine(old, "blacklist.json")));
+
+        // 한 번 더 가져와도 늘지 않는다
+        Assert.Equal(new ImportResult(4, 0, 4), _store.Import(old, Now.AddDays(2)));
+        Assert.Equal(4, _store.Black().Count);
+    }
+
+    [Fact]
+    public void 가져올_때_옛_폴더의_깨진_파일은_건드리지_않는다()
+    {
+        string old = Path.Combine(_dir, "broken");
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, "blacklist.json"), "{ \"people\": [ ");
+
+        Assert.Equal(new ImportResult(0, 0, 0), _store.Import(old, Now));
+        Assert.True(File.Exists(Path.Combine(old, "blacklist.json")));
+        Assert.False(File.Exists(Path.Combine(old, "blacklist.json.bad")));
+        Assert.Empty(_store.Quarantined);
+
+        Assert.Equal(new ImportResult(0, 0, 0), _store.Import(Path.Combine(_dir, "nothing-here"), Now));
+        Assert.Throws<ArgumentException>(() => _store.Import(_dir, Now));
+    }
+
+    [Fact]
+    public void 읽기만_하는_장부에는_적을_수_없다()
+    {
+        var readOnly = new PeopleStore(_dir, readOnly: true);
+        Assert.Throws<InvalidOperationException>(() => readOnly.AddName("가을비", Now));
+        Assert.Throws<InvalidOperationException>(() => readOnly.AddSeen([new MetPerson(0, "봄하늘", ["봄하늘"], Sig(A))], Now));
+        Assert.False(File.Exists(_store.BlackFile));
+        Assert.False(Directory.Exists(_store.SeenDir));
+    }
+
+    [Fact]
+    public void 최근_만난_사람이_이미_블랙리스트에_있는지_옛_창과_같이_본다()
+    {
+        _store.AddSeen([new MetPerson(0, "봄하늘", ["봄하늘"], Sig(A)), new MetPerson(1, "", [], Sig(B)), new MetPerson(2, "가을비", ["가을비"], Sig(C))], Now);
+        var seen = _store.Seen();
+        _store.AddFromSeen(seen[1], Now);           // 그림으로 골라 넣음 → from 이 그 그림
+        _store.AddName("가을비", Now);              // 이름이 같음
+
+        var black = _store.Black();
+        Assert.False(PeopleStore.IsBlocked(seen[0], black));
+        Assert.True(PeopleStore.IsBlocked(seen[1], black));
+        Assert.True(PeopleStore.IsBlocked(seen[2], black));
+        Assert.False(PeopleStore.IsBlocked(new SeenPerson("", "", ""), black));
+    }
+
+    [Fact]
+    public async Task 창과_매크로가_한_장부를_같이_써도_깨지지_않는다()
+    {
+        int start = _store.Version;
+        var window = Task.Run(() =>
+        {
+            for (int i = 0; i < 150; i++)
+            {
+                _store.AddName($"이름{i}", Now);
+                if (i % 3 == 0) _store.Remove(_store.Black()[0].Id);
+            }
+        });
+        var macro = Task.Run(() =>
+        {
+            for (int i = 0; i < 150; i++)
+            {
+                _store.AddSeen([new MetPerson(0, $"본사람{i}", [$"본사람{i}"], i % 2 == 0 ? Sig(A) : null)], Now.AddSeconds(i));
+                _ = _store.Black();
+                _ = _store.Seen();
+            }
+        });
+        await Task.WhenAll(window, macro);
+
+        Assert.Equal(100, _store.Black().Count);
+        Assert.Equal(PeopleStore.SeenKeep, _store.Seen().Count);
+        Assert.Empty(_store.Quarantined);
+        Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+        Assert.Equal(start + 150 + 50 + 150, _store.Version);
+    }
 }
 
 public sealed class PeopleBookTests : IDisposable

@@ -7,10 +7,12 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Sxs.Core;
 using Sxs.Core.Emulators;
+using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
 using Sxs.Core.Updates;
@@ -26,6 +28,9 @@ public partial class MainWindow : Window
     private readonly UpdateFlow _flow;
     private readonly MacroHost _host;
     private readonly GameFiles _files;
+    private readonly PeopleStore _people;
+    private bool _blackOpen;            // 블랙리스트 화면 (던전에서 한 단계 들어간 화면)
+    private int _peopleShown = -1;      // 블랙리스트 화면에 그린 때의 장부 판 (매크로가 최근 만난 사람을 남기면 바뀐다)
     private readonly bool _animate;
     private readonly DispatcherTimer _tick;
     private AppSettings _settings;
@@ -41,13 +46,14 @@ public partial class MainWindow : Window
     private DateTime _emuChecked = DateTime.MinValue;
 
     /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
-    internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, bool animate, bool bringToFront = false)
+    internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate, bool bringToFront = false)
     {
         _store = store;
         _settings = settings;
         _flow = flow;
         _host = host;
         _files = files;
+        _people = people;
         // 윈도우에서 「창 안의 움직임」 을 꺼 둔 사람에게는 움직임 없이 바로 보여 준다
         _animate = animate && SystemParameters.ClientAreaAnimation;
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -110,6 +116,14 @@ public partial class MainWindow : Window
             CrashLog.Write(e);
             _notice = new Notice(ViewTone.Warn, "확인이 필요해요", "던전 화면을 준비하지 못했어요", e.Message);
         }
+        try
+        {
+            InitPeople();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
         // 매크로 스레드에서 불린다 → 창 스레드로 넘기되, 줄이 쏟아져도 한 번만 그린다
         _host.Changed += () =>
         {
@@ -135,6 +149,8 @@ public partial class MainWindow : Window
 
     /// <summary>창 없이 그림으로 뽑을 때: 설정 화면으로 바꾼다.</summary>
     internal void ShowSettingsPage() => NavSettings.IsChecked = true;
+
+    internal void ShowBlackPage() => OpenBlack();
 
     /// <summary>true 면 「시작하기」 가 보기만 한다 — 찍고 읽기만 하고 누르지 않는다. 창 없이 단추 길을 시험할 때만 켠다 (--drive).</summary>
     internal bool LookOnly { get; init; }
@@ -208,8 +224,11 @@ public partial class MainWindow : Window
     private void ShowPage()
     {
         bool settings = NavSettings.IsChecked == true;
-        PageDungeon.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
+        if (settings) _blackOpen = false;       // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
+        PageDungeon.Visibility = !settings && !_blackOpen ? Visibility.Visible : Visibility.Collapsed;
+        PageBlack.Visibility = !settings && _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+        BackBtn.Visibility = _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         UpdateHeader();
     }
 
@@ -219,7 +238,12 @@ public partial class MainWindow : Window
         if (NavSettings.IsChecked == true)
         {
             PageTitle.Text = "설정";
-            sub = "업데이트 · 에뮬레이터 · 저장 위치";
+            sub = "업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기";
+        }
+        else if (_blackOpen)
+        {
+            PageTitle.Text = "블랙리스트";
+            sub = "여기 있는 사람이 매칭되면 수락 대신 거절해요 · 도는 중에 바꿔도 다음 매칭부터 바로 적용돼요";
         }
         else
         {
@@ -282,6 +306,7 @@ public partial class MainWindow : Window
     {
         if (!_flow.SheetOpen) return;
         if (e.Key == Key.Escape && SheetSecondary.IsVisible) { SheetBack(); e.Handled = true; }
+        else if (e.Key == Key.Escape && _blackOpen && !_sheetShown) { CloseBlack(); e.Handled = true; }
     }
 
     // ───── 던전 화면: 칸 채우기 · 고른 것 저장 ─────
@@ -470,7 +495,8 @@ public partial class MainWindow : Window
         _notice = null;
         var (files, settings) = (_files, _settings);
         bool press = !LookOnly;
-        _host.Start(hooks => Macros.Request(files, settings, hooks, press));
+        var people = _people;
+        _host.Start(hooks => Macros.Request(files, settings, people, hooks, press));
         RenderMacro();
     }
 
@@ -555,6 +581,271 @@ public partial class MainWindow : Window
         LdText.ToolTip = problem.Length > 0 ? problem : null;
     }
 
+    // ───── 블랙리스트 화면 (던전에서 한 단계 들어간 화면) ─────
+
+    private void InitPeople()
+    {
+        BlackBtn.Click += (_, _) => OpenBlack();
+        BackBtn.Click += (_, _) => CloseBlack();
+        // 블랙리스트를 보다가 「던전」 을 다시 누르면 던전 화면으로
+        NavDungeon.Click += (_, _) => { if (_blackOpen) CloseBlack(); };
+        BlackAdd.Click += (_, _) => AddBlackName();
+        BlackName.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            AddBlackName();
+            e.Handled = true;
+        };
+        ImportBtn.Click += (_, _) => ImportBlack();
+        RenderBlackCount();
+    }
+
+    private void OpenBlack()
+    {
+        BlackMsg.Visibility = Visibility.Collapsed;
+        _blackOpen = true;
+        RenderBlack();
+        ShowPage();
+        BlockedScroll.ScrollToTop();
+        SeenScroll.ScrollToTop();
+    }
+
+    private void CloseBlack()
+    {
+        _blackOpen = false;
+        ShowPage();
+        RenderBlackCount();
+    }
+
+    private void RenderBlackCount()
+    {
+        try
+        {
+            BlackCountText.Text = $"{_people.Black().Count}명";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            BlackCountText.Text = "";
+        }
+    }
+
+    /// <summary>장부를 고친다. 못 적으면 블랙리스트 화면에 까닭을 보여 주고 false.</summary>
+    private bool PeopleAction(Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ShowBlackMsg("블랙리스트에 적지 못했어요 · " + e.Message, warn: true);
+            return false;
+        }
+    }
+
+    private void ShowBlackMsg(string text, bool warn)
+    {
+        BlackMsg.Text = text;
+        BlackMsg.Foreground = (Brush)FindResource(warn ? "Red" : "Muted");
+        BlackMsg.Visibility = Visibility.Visible;
+    }
+
+    private void AddBlackName()
+    {
+        string name = BlackName.Text.Trim();
+        if (name.Length == 0)
+        {
+            ShowBlackMsg("이름을 적어 주세요", warn: true);
+            return;
+        }
+        bool added = false;
+        if (!PeopleAction(() => added = _people.AddName(name, DateTime.Now))) return;
+        if (added)
+        {
+            ShowBlackMsg($"「{name}」 님을 넣었어요", warn: false);
+            BlackName.Text = "";
+        }
+        else ShowBlackMsg($"「{name}」 님은 이미 있어요", warn: true);
+        RenderBlack();
+        RenderBlackCount();
+    }
+
+    /// <summary>차단한 사람 · 최근 만난 사람을 다시 그린다 (보던 자리는 그대로).</summary>
+    private void RenderBlack()
+    {
+        int version = _people.Version;
+        IReadOnlyList<BlackPerson> black;
+        IReadOnlyList<SeenPerson> seen;
+        try
+        {
+            black = _people.Black();
+            seen = _people.Seen();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ShowBlackMsg("블랙리스트를 읽지 못했어요 · " + e.Message, warn: true);
+            return;
+        }
+        _peopleShown = version;
+        double blockedAt = BlockedScroll.VerticalOffset, seenAt = SeenScroll.VerticalOffset;
+
+        BlockedCount.Text = $"{black.Count}명";
+        BlockedPanel.Children.Clear();
+        if (black.Count == 0) BlockedPanel.Children.Add(EmptyLine("아직 아무도 없어요"));
+        foreach (var person in black)
+        {
+            string title = person.Name.Length > 0 ? person.Name : "(글자를 못 읽었어요)";
+            string how = person.Sig.Length > 0 ? "이름 그림으로 맞춰요" : "비슷한 이름까지 맞춰요";
+            string id = person.Id;
+            AddRow(BlockedPanel, PersonRow(_people.BlackSig(person), title, how, "빼기", enabled: true, () =>
+            {
+                if (!PeopleAction(() => _people.Remove(id))) return;
+                RenderBlack();
+                RenderBlackCount();
+            }));
+        }
+
+        SeenPanel.Children.Clear();
+        if (seen.Count == 0) SeenPanel.Children.Add(EmptyLine("아직 없어요. 매크로가 수락 화면을 지나가면 같이 잡힌 사람이 여기 쌓여요"));
+        foreach (var person in seen)
+        {
+            string title = person.Read.Length > 0 ? person.Read : "(글자를 못 읽었어요)";
+            bool blocked = PeopleStore.IsBlocked(person, black);
+            AddRow(SeenPanel, PersonRow(_people.SeenSig(person), title, When(person.Time) + " 매칭", blocked ? "차단됨" : "차단", enabled: !blocked, () =>
+            {
+                if (!PeopleAction(() => _people.AddFromSeen(person, DateTime.Now))) return;
+                RenderBlack();
+                RenderBlackCount();
+            }));
+        }
+        BlockedScroll.ScrollToVerticalOffset(blockedAt);
+        SeenScroll.ScrollToVerticalOffset(seenAt);
+    }
+
+    private static string When(string iso) =>
+        DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture) : "";
+
+    private void AddRow(Panel panel, UIElement row)
+    {
+        if (panel.Children.Count > 0) panel.Children.Add(new Border { Style = (Style)FindResource("RowLine") });
+        panel.Children.Add(row);
+    }
+
+    private TextBlock EmptyLine(string text) => new()
+    {
+        Text = Korean.KeepWords(text),
+        Foreground = (Brush)FindResource("Muted"),
+        FontSize = 12.5,
+        TextWrapping = TextWrapping.Wrap,
+        LineHeight = 18,
+        Margin = new Thickness(16, 14, 16, 14),
+    };
+
+    /// <summary>한 줄: [이름 그림] 이름 / 설명 [버튼]. 이름은 길면 … (마우스를 올리면 전체).</summary>
+    private Border PersonRow(NameSig? sig, string title, string sub, string button, bool enabled, Action click)
+    {
+        // 이름 그림 칸은 넓으면 92 · 창이 좁으면 56 까지 줄어서 이름 · 매칭된 때 칸에 자리를 내준다 (여백 12 포함)
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 68, MaxWidth = 104 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var chip = new Border
+        {
+            Background = (Brush)FindResource("Shot"),
+            BorderBrush = (Brush)FindResource("ShotRing"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7),
+            Height = 30,
+            Padding = new Thickness(8, 4, 8, 4),
+            Margin = new Thickness(0, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (sig is not null)
+        {
+            var image = new Image { Source = NameImage(sig), Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            chip.Child = image;
+        }
+        else
+        {
+            chip.Child = new TextBlock { Text = "그림 없음", Foreground = (Brush)FindResource("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+        }
+        grid.Children.Add(chip);
+
+        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        label.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("RowTitle"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title });
+        label.Children.Add(new TextBlock { Text = sub, Style = (Style)FindResource("RowSub"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = sub });
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+
+        var action = new Button
+        {
+            Style = (Style)FindResource("BtnS"),
+            Content = button,
+            MinWidth = 52,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsEnabled = enabled,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(action, $"{button} · {title}");
+        action.Click += (_, _) => click();
+        Grid.SetColumn(action, 2);
+        grid.Children.Add(action);
+
+        return new Border { Style = (Style)FindResource("Row"), Child = grid };
+    }
+
+    /// <summary>이름 그림(흰 바탕 검은 글자)을 어두운 창에 맞게 밝은 글자 · 투명 바탕으로.</summary>
+    private static BitmapSource NameImage(NameSig sig)
+    {
+        var pixels = new byte[sig.Width * sig.Height * 4];
+        for (int i = 0; i < sig.Ink.Length; i++)
+        {
+            if (!sig.Ink[i]) continue;
+            pixels[i * 4] = 239;        // 파랑
+            pixels[i * 4 + 1] = 237;    // 초록
+            pixels[i * 4 + 2] = 236;    // 빨강
+            pixels[i * 4 + 3] = 255;
+        }
+        var bitmap = BitmapSource.Create(sig.Width, sig.Height, 96, 96, PixelFormats.Bgra32, null, pixels, sig.Width * 4);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    /// <summary>설정 → PowerShell 판 블랙리스트 가져오기. 옛 폴더는 읽기만 한다.</summary>
+    private void ImportBlack()
+    {
+        var dialog = new OpenFolderDialog { Title = "PowerShell 판 매크로 폴더를 골라 주세요 (blacklist.json 이 있는 곳)" };
+        if (dialog.ShowDialog(this) != true) return;
+        string dir = dialog.FolderName;
+        void Foot(string text, bool warn)
+        {
+            ImportFoot.Text = text;
+            ImportFoot.Foreground = (Brush)FindResource(warn ? "Red" : "Muted");
+        }
+        if (!File.Exists(Path.Combine(dir, "blacklist.json")))
+        {
+            Foot("고른 폴더에 blacklist.json 이 없어요. PowerShell 판 매크로 폴더(macro.ps1 이 있는 곳)를 골라 주세요.", warn: true);
+            return;
+        }
+        try
+        {
+            var result = _people.Import(dir, DateTime.Now);
+            if (result.Found == 0) Foot("가져올 사람이 없어요 (비어 있거나 읽지 못한 파일이에요). 옛 폴더는 그대로 뒀어요.", warn: true);
+            else Foot($"{result.Added}명을 가져왔어요" + (result.Skipped > 0 ? $" · {result.Skipped}명은 이미 있어서 건너뛰었어요" : "") + ". 옛 폴더는 그대로 뒀어요.", warn: false);
+        }
+        catch (ArgumentException)
+        {
+            Foot("지금 쓰는 블랙리스트 폴더예요. PowerShell 판 매크로 폴더를 골라 주세요.", warn: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Foot("가져오지 못했어요 · " + e.Message, warn: true);
+        }
+        RenderBlackCount();
+    }
+
     // ───── 그리기: 상태(MacroHost · UpdateFlow)만 보고 화면을 맞춘다 ─────
 
     private void RenderMacro()
@@ -612,6 +903,9 @@ public partial class MainWindow : Window
             CheckEmulator();
         }
         _wasRunning = s.Running;
+
+        // 매크로가 최근 만난 사람을 남겼으면 블랙리스트 화면도 다시 그린다
+        if (_blackOpen && _people.Version != _peopleShown) RenderBlack();
     }
 
     /// <summary>기록 칸에 새 줄만 덧붙인다. 한 줄 = [시각 (너비 고정)] [내용 (길면 다음 줄)]. 덧붙임 줄(누른 자리 따위)은 흐리게.</summary>
