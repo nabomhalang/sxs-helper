@@ -54,6 +54,12 @@ public sealed record DungeonSettings
     /// <summary>결과에서 보상 받기: 보상 수령 횟수를 쓰는 일이라 사람이 켰을 때만 누른다.</summary>
     public bool ClaimReward { get; init; }
 
+    /// <summary>
+    /// 모르는 화면 모으기 (화면 지도 화면의 스위치): 할 일 표 · 지도 어디에도 없는 화면이 30초 그대로면 한 장 남긴다.
+    /// 새 판은 처음에 꺼 둔다 — 찍은 화면에 다른 사람 닉네임이 찍힐 수 있어서 (옛 판은 켜져 있었다 · 가져오면 옛 값).
+    /// </summary>
+    public bool CollectUnknown { get; init; }
+
     /// <summary>창에서 고를 수 있는 바퀴 제한 (그 밖의 수는 「직접」).</summary>
     public static readonly IReadOnlyList<int> CyclePresets = [0, 100, 200, 300];
 
@@ -70,5 +76,6 @@ public sealed record DungeonSettings
         NoThumbs = !Thumbs,
         SkipPartner = !Partner,
         ClaimReward = ClaimReward,
+        CollectAfterSec = CollectUnknown ? RunOptions.DefaultCollectAfterSec : 0,
     };
 }

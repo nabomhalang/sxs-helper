@@ -31,6 +31,11 @@ public partial class MainWindow : Window
     private readonly PeopleStore _people;
     private bool _blackOpen;            // 블랙리스트 화면 (던전에서 한 단계 들어간 화면)
     private int _peopleShown = -1;      // 블랙리스트 화면에 그린 때의 장부 판 (매크로가 최근 만난 사람을 남기면 바뀐다)
+    private MapCard _mapCard = MapViews.Idle;   // 화면 지도 「지금 화면」 카드 (멈춰 있을 때 · 도는 중엔 매크로가 본 화면)
+    private readonly Dictionary<string, (Border Chip, TextBlock Text, bool Popup)> _mapChips = new(StringComparer.Ordinal);
+    private string _mapNow = "";                // 칠해 둔 조각 (화면 id)
+    private UnknownScreens? _unknownStore;      // 모은 화면 수를 셀 때만 쓴다 (남기는 것은 매크로 쪽 인스턴스)
+    private bool _unknownDirty = true;          // 모은 화면 수를 다시 세야 하나 (화면 지도를 열 때 · 기록에 「남겼어요」 가 나올 때)
     private readonly bool _animate;
     private readonly DispatcherTimer _tick;
     private AppSettings _settings;
@@ -81,6 +86,7 @@ public partial class MainWindow : Window
         SheetSecondary.Click += (_, _) => SheetBack();
         PreviewKeyDown += OnKey;
         NavDungeon.Checked += (_, _) => ShowPage();
+        NavMap.Checked += (_, _) => ShowPage();
         NavSettings.Checked += (_, _) => ShowPage();
 
         // 내려받는 중에는 다른 스레드에서 불린다 → 창 스레드로 넘긴다
@@ -119,6 +125,14 @@ public partial class MainWindow : Window
         try
         {
             InitPeople();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
+        try
+        {
+            InitMap();
         }
         catch (Exception e)
         {
@@ -167,7 +181,8 @@ public partial class MainWindow : Window
     /// <summary>지금 보이는 화면 · 블랙리스트 화면의 칸들을 한 줄로.</summary>
     internal string DescribeBlack()
     {
-        string page = PageBlack.Visibility == Visibility.Visible ? "black" : PageSettings.Visibility == Visibility.Visible ? "settings" : "dungeon";
+        string page = PageBlack.Visibility == Visibility.Visible ? "black" : PageSettings.Visibility == Visibility.Visible ? "settings"
+            : PageMap.Visibility == Visibility.Visible ? "map" : "dungeon";
         static int Rows(Panel panel) => panel.Children.OfType<Border>().Count(b => b.Child is Grid);
         string msg = BlackMsg.Visibility == Visibility.Visible ? Korean.Plain(BlackMsg.Text) : "";
         return $"page={page} back={BackBtn.Visibility == Visibility.Visible} title={PageTitle.Text} blocked={BlockedCount.Text} rows={Rows(BlockedPanel)} seen={Rows(SeenPanel)} " +
@@ -196,11 +211,37 @@ public partial class MainWindow : Window
                 NavDungeon.RaiseEvent(click);
                 break;
             case "settings": NavSettings.IsChecked = true; break;
+            case "map": NavMap.IsChecked = true; break;
+            case "collect":
+                // 스위치: 잠겨 있으면 사람도 못 누른다
+                if (!CollectToggle.IsEnabled) return;
+                CollectToggle.IsChecked = CollectToggle.IsChecked != true;
+                CollectToggle.RaiseEvent(click);
+                break;
             default: throw new ArgumentException("모르는 단추: " + what);
         }
     }
 
     internal void TypeName(string text) => BlackName.Text = text;
+
+    /// <summary>화면 지도 화면의 칸들을 한 줄로.</summary>
+    internal string DescribeMap() =>
+        $"card=[{Korean.Plain(MapScreenText.Text)}] sub=[{Korean.Plain(MapScreenSub.Text)}] now={_mapNow} zones={MapPanel.Children.OfType<StackPanel>().Count()} chips={_mapChips.Count} " +
+        $"count={MapCount.Text} collect={CollectToggle.IsChecked} collectEnabled={CollectToggle.IsEnabled} unknown={Korean.Plain(UnknownCount.Text)} probe={MapProbeBtn.IsEnabled} head={Korean.Plain(SubTitle.Text)}";
+
+    /// <summary>창 없이 그림으로 뽑을 때: 칠한 조각까지 굴린다 (창이 화면에 안 떠서 스스로는 안 굴러간다 · 자리를 잡은 뒤에 부른다).</summary>
+    internal void ScrollMapToNow()
+    {
+        if (_mapChips.TryGetValue(_mapNow, out var now)) now.Chip.BringIntoView();
+    }
+
+    /// <summary>창 없이 그림으로 뽑을 때: 화면 지도 화면으로 바꾸고, id 가 있으면 「지금 화면 확인」 이 그 화면이라고 답한 것처럼.</summary>
+    internal void ShowMapPage(string? screenId)
+    {
+        NavMap.IsChecked = true;
+        if (screenId is { Length: > 0 }) _mapCard = MapViews.Checked(new ScreenCheckResult(ProbeResult.Ok, "", "", []) { ScreenId = screenId }, _files.Atlas);
+        RenderMacro();
+    }
 
     /// <summary>옛 판에서 가져오기 줄과 던전 화면 칸을 한 줄로.</summary>
     internal string DescribeImport() =>
@@ -276,13 +317,21 @@ public partial class MainWindow : Window
 
     private void ShowPage()
     {
-        bool settings = NavSettings.IsChecked == true;
-        if (settings) _blackOpen = false;       // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
-        PageDungeon.Visibility = !settings && !_blackOpen ? Visibility.Visible : Visibility.Collapsed;
-        PageBlack.Visibility = !settings && _blackOpen ? Visibility.Visible : Visibility.Collapsed;
+        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true;
+        if (settings || map) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
+        bool dungeon = !settings && !map;
+        PageDungeon.Visibility = dungeon && !_blackOpen ? Visibility.Visible : Visibility.Collapsed;
+        PageBlack.Visibility = dungeon && _blackOpen ? Visibility.Visible : Visibility.Collapsed;
+        PageMap.Visibility = map ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         BackBtn.Visibility = _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         UpdateHeader();
+        if (map)
+        {
+            RefreshUnknownCount();
+            // 지금 화면 조각이 아래에 있으면 거기까지 굴린다
+            if (_mapChips.TryGetValue(_mapNow, out var now)) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => now.Chip.BringIntoView()));
+        }
     }
 
     private void UpdateHeader()
@@ -292,6 +341,11 @@ public partial class MainWindow : Window
         {
             PageTitle.Text = "설정";
             sub = "업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기";
+        }
+        else if (NavMap.IsChecked == true)
+        {
+            PageTitle.Text = "화면 지도";
+            sub = "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
         }
         else if (_blackOpen)
         {
@@ -339,12 +393,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void OpenDataFolder()
+    private static void OpenDataFolder() => OpenFolder(AppPaths.DataRoot);
+
+    private static void OpenFolder(string dir)
     {
         try
         {
-            Directory.CreateDirectory(AppPaths.DataRoot);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{AppPaths.DataRoot}\"") { UseShellExecute = true });
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
     }
@@ -419,6 +475,7 @@ public partial class MainWindow : Window
             ThumbToggle.IsChecked = d.Thumbs;
             PartnerToggle.IsChecked = d.Partner;
             ClaimToggle.IsChecked = d.ClaimReward;
+            CollectToggle.IsChecked = d.CollectUnknown;
         }
         finally
         {
@@ -582,11 +639,13 @@ public partial class MainWindow : Window
             var result = await Task.Run(() => Macros.CheckScreenAsync(files, settings));
             _notice = new Notice(result.Result == ProbeResult.Ok ? ViewTone.Stop : ViewTone.Warn,
                 result.Result == ProbeResult.Ok ? "멈춰 있어요" : "확인이 필요해요", result.Title, result.Sub);
+            _mapCard = MapViews.Checked(result, _files.Atlas);
         }
         catch (Exception e)
         {
             CrashLog.Write(e);
             _notice = new Notice(ViewTone.Warn, "확인이 필요해요", "화면 확인이 안 됐어요", e.Message);
+            _mapCard = new MapCard("화면 확인이 안 됐어요", e.Message);
         }
         _checking = false;
         RenderMacro();
@@ -879,6 +938,118 @@ public partial class MainWindow : Window
     }
 
     /// <summary>설정 → 옛 판에서 가져오기: 폴더를 고르게 하고 <see cref="ImportFrom"/>.</summary>
+    // ───── 화면 지도 ─────
+
+    private void InitMap()
+    {
+        _unknownStore = new UnknownScreens(AppPaths.UnknownDir, new SystemClock());
+        CollectToggle.IsChecked = _settings.Dungeon.CollectUnknown;
+        CollectToggle.Click += (_, _) =>
+        {
+            if (_filling) return;
+            Save(_settings with { Dungeon = _settings.Dungeon with { CollectUnknown = CollectToggle.IsChecked == true } });
+        };
+        UnknownBtn.Click += (_, _) => OpenFolder(AppPaths.UnknownDir);
+        MapProbeBtn.Click += async (_, _) => await CheckScreenAsync();
+
+        if (_files.Atlas is not { } atlas)
+        {
+            MapCount.Text = "0곳";
+            MapPanel.Children.Add(EmptyLine("화면 지도를 읽지 못했어요" + (_files.AtlasProblem.Length > 0 ? " · " + _files.AtlasProblem : "")));
+            return;
+        }
+        MapCount.Text = $"{atlas.Screens.Count}곳";
+        var muted = (Brush)FindResource("Muted");
+        bool first = true;
+        foreach (var zone in MapViews.Zones(atlas))
+        {
+            if (!first) MapPanel.Children.Add(new Border { Style = (Style)FindResource("RowLine") });
+            first = false;
+            // 구역 하나: 이름 / 몇 곳 + 이름 조각들
+            var box = new StackPanel { Margin = new Thickness(16, 11, 16, 6) };
+            var head = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            head.Children.Add(new TextBlock { Text = zone.Name, Foreground = (Brush)FindResource("Ink"), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 48, 0) });
+            head.Children.Add(new TextBlock { Text = $"{zone.Screens.Count}곳", Foreground = muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right });
+            box.Children.Add(head);
+            var wrap = new WrapPanel();
+            foreach (var screen in zone.Screens)
+            {
+                var text = new TextBlock { Text = screen.Name, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                var chip = new Border
+                {
+                    CornerRadius = new CornerRadius(13),
+                    Height = 26,
+                    MaxWidth = 220,
+                    Padding = new Thickness(10, 0, 10, 0),
+                    Margin = new Thickness(0, 0, 6, 6),
+                    BorderThickness = new Thickness(1),
+                    Child = text,
+                    ToolTip = screen.IsPopup ? $"{screen.Name} · 화면 위에 뜨는 창" : screen.Name,
+                };
+                System.Windows.Automation.AutomationProperties.SetName(chip, screen.Name);
+                var entry = (chip, text, screen.IsPopup);
+                ChipLook(entry, now: false);
+                _mapChips[screen.Id] = entry;
+                wrap.Children.Add(chip);
+            }
+            box.Children.Add(wrap);
+            MapPanel.Children.Add(box);
+        }
+    }
+
+    /// <summary>조각 하나의 모양: 보통 = 회색 판 · 창(팝업) = 테두리만 · 지금 화면 = 파랑.</summary>
+    private void ChipLook((Border Chip, TextBlock Text, bool Popup) c, bool now)
+    {
+        Brush B(string key) => (Brush)FindResource(key);
+        if (now)
+        {
+            c.Chip.Background = B("AccentSoft");
+            c.Chip.BorderBrush = B("AccentRing");
+            c.Text.Foreground = B("AccentText");
+            c.Text.FontWeight = FontWeights.SemiBold;
+        }
+        else
+        {
+            c.Chip.Background = c.Popup ? Brushes.Transparent : B("Fill");
+            c.Chip.BorderBrush = c.Popup ? B("Ring") : Brushes.Transparent;
+            c.Text.Foreground = c.Popup ? B("Muted") : B("Ink");
+            c.Text.FontWeight = FontWeights.Normal;
+        }
+    }
+
+    /// <summary>지금 화면인 조각에 색 (id 가 비었거나 지도에 없으면 색을 지운다 — 옛 화면이 칠해진 채 남지 않게).</summary>
+    private void MarkChip(string id)
+    {
+        if (id == _mapNow) return;
+        if (_mapChips.TryGetValue(_mapNow, out var old)) ChipLook(old, now: false);
+        _mapNow = _mapChips.TryGetValue(id, out var next) ? id : "";
+        if (_mapNow.Length == 0) return;
+        ChipLook(next, now: true);
+        if (PageMap.IsVisible) next.Chip.BringIntoView();
+    }
+
+    private void RenderMap(MacroSnapshot s)
+    {
+        var card = s.Running ? MapViews.Running(s.Status, _files.Atlas) : _checking ? MapViews.Checking : _mapCard;
+        MapScreenText.Text = card.Title;
+        MapScreenText.ToolTip = card.Title;
+        MapScreenSub.Text = card.Sub;
+        MapScreenSub.ToolTip = card.Sub.Length > 0 ? card.Sub : null;
+        MarkChip(card.ScreenId);
+
+        // 모으기는 매크로를 시작할 때 정해진다 → 도는 중엔 잠근다
+        CollectToggle.IsEnabled = !s.Running;
+        CollectRow.Opacity = s.Running ? 0.5 : 1.0;
+        CollectSub.Text = s.Running ? "매크로가 멈춘 뒤에 바꿀 수 있어요" : "매크로가 도는 중에 처음 보는 화면이 30초 넘게 그대로면 한 장 남겨요";
+        if (_unknownDirty && PageMap.Visibility == Visibility.Visible) RefreshUnknownCount();
+    }
+
+    private void RefreshUnknownCount()
+    {
+        _unknownDirty = false;
+        UnknownCount.Text = $"모은 화면 {_unknownStore?.Count() ?? 0}장";
+    }
+
     private void ImportOld()
     {
         if (_host.Running) return;
@@ -961,6 +1132,7 @@ public partial class MainWindow : Window
     private void RenderMacro()
     {
         var s = _host.Snapshot();
+        if (_wasRunning && !s.Running) _mapCard = MapViews.Stopped;     // 매크로가 마지막으로 본 화면이 「지금 화면」 인 것처럼 남지 않게
         var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName, PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
         if (!s.Running)
         {
@@ -1001,11 +1173,13 @@ public partial class MainWindow : Window
         ImportSub.ToolTip = ImportSub.Text;
         bool ready = _files.Data is not null && !_checking;
         ProbeBtn.IsEnabled = !s.Running && ready;
+        MapProbeBtn.IsEnabled = ProbeBtn.IsEnabled;
         StartBtn.Content = s.Running ? "멈추기" : "시작하기";
         StartBtn.Style = (Style)FindResource(s.Running ? "BtnStop" : "BtnPri");
         StartBtn.IsEnabled = s.Running ? !s.StopAsked : ready;
 
         AppendLog(s);
+        RenderMap(s);
 
         if (s.Running && !_tick.IsEnabled) _tick.Start();
         if (!s.Running && _tick.IsEnabled) _tick.Stop();
@@ -1032,6 +1206,7 @@ public partial class MainWindow : Window
         for (int i = s.Lines.Count - (int)fresh; i < s.Lines.Count; i++)
         {
             string line = s.Lines[i];
+            if (line.Contains("남겼어요: u-", StringComparison.Ordinal)) _unknownDirty = true;
             var row = new Grid { Margin = new Thickness(0, 2, 0, 3) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

@@ -39,6 +39,9 @@ public sealed record LiveRequest
     public string ClaimConfirmProblem { get; init; } = "";
     public IPeopleBook? People { get; init; }
 
+    /// <summary>모르는 화면을 남기는 곳. 보기만 할 때는 안 넘긴다 (보기만 하는데 파일이 생기지 않게).</summary>
+    public IUnknownScreens? Unknown { get; init; }
+
     /// <summary>
     /// 실제로 누를지. **기본은 안 누른다**: 찍고 읽기만 하고, 누르려던 것은 기록에 「(누르지 않음)」 으로만 남긴다.
     /// 그때는 「최근 만난 사람」 에도 남기지 않는다.
@@ -91,6 +94,7 @@ public static class LiveSession
             ClaimConfirm = r.ClaimConfirm,
             ClaimConfirmProblem = r.ClaimConfirmProblem,
             People = r.Press || r.People is null ? r.People : new LookOnlyPeople(r.People),
+            Unknown = r.Press ? r.Unknown : null,
         });
 
         using var held = r.TakeLock();

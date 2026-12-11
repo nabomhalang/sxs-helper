@@ -38,6 +38,9 @@ public class LiveSessionTests
         public int LockAsked { get; private set; }
         public bool Busy { get; init; }
         public IPeopleBook? People { get; init; }
+        public IUnknownScreens? Unknown { get; init; }
+        public RunOptions Options { get; init; } = new();
+        public Func<bool>? Stop { get; init; }
 
         public Task<LiveOutcome> Run(bool press = false, string dungeon = "haesingung") => LiveSession.RunAsync(new LiveRequest
         {
@@ -52,8 +55,10 @@ public class LiveSessionTests
             Clock = Clock,
             Random = new SystemRandom(1),
             Log = Log,
-            StopRequested = () => Emulator.Captures >= 8,
+            StopRequested = Stop ?? (() => Emulator.Captures >= 8),
             People = People,
+            Unknown = Unknown,
+            Options = Options,
             Press = press,
         });
 
@@ -208,6 +213,26 @@ public class LiveSessionTests
         var rig = new Rig { Emulator = new ScriptEmulator { Now = Accept }, People = book };
         await rig.Run(press: true);
         Assert.Contains(true, book.Remembered);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task 보기만_할_때는_모르는_화면을_남기지_않는다(bool press, int saved)
+    {
+        var unknown = new RecordingUnknown();
+        var start = new DateTime(2026, 1, 1, 9, 0, 0);
+        VirtualClock? clock = null;
+        var rig = new Rig
+        {
+            Emulator = new ScriptEmulator { Now = Paint.Blank() },
+            Unknown = unknown,
+            Options = new RunOptions { CollectAfterSec = 30 },
+            Stop = () => clock!.Now - start >= TimeSpan.FromSeconds(45),
+        };
+        clock = rig.Clock;
+        await rig.Run(press);
+        Assert.Equal(saved, unknown.Saved.Count);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|black|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|black|map|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id]   창을 그림으로 뽑음 (화면에는 안 뜸)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
@@ -117,7 +117,9 @@ internal static class Headless
         Program.CreateApp();
         var files = macro == "nodata" ? GameFiles.Load(Path.Combine(temp, "no-data")) : GameFiles.Load();
         using var hold = new ManualResetEventSlim();
-        var host = DemoHost(macro, files, hold);
+        // --map-screen notice: 화면 지도에서 그 화면이 「지금 화면」 인 모습 (도는 중이면 매크로가 그 화면을 본 것처럼)
+        string mapScreen = Value(args, "--map-screen") ?? "";
+        var host = DemoHost(macro, files, hold, mapScreen);
         var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
         // 블랙리스트 · 최근 만난 사람은 지어낸 이름으로 (진짜 장부는 안 읽는다)
         var people = DemoPeople(Path.Combine(temp, "people"));
@@ -131,6 +133,7 @@ internal static class Headless
         }
         if (page == "settings") window.ShowSettingsPage();
         if (page == "black") window.ShowBlackPage();
+        if (page == "map") window.ShowMapPage(host.Running ? null : mapScreen);
         window.ShowEmulatorState(macro == "off" ? false : true, "");
 
         if (state != "start" && state != "updated")
@@ -145,6 +148,11 @@ internal static class Headless
         root.Measure(size);
         root.Arrange(new Rect(size));
         root.UpdateLayout();
+        if (page == "map")
+        {
+            window.ScrollMapToNow();
+            root.UpdateLayout();
+        }
 
         var bitmap = new RenderTargetBitmap((int)(size.Width * scale), (int)(size.Height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         bitmap.Render(root);
@@ -161,7 +169,7 @@ internal static class Headless
     }
 
     /// <summary>그림용 가짜 매크로: 정해 둔 기록 · 상태를 내놓고 그 모습에서 멈춰 있는다 (에뮬레이터는 안 건드린다).</summary>
-    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold)
+    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "")
     {
         var start = DateTime.Now.AddMinutes(-83).AddSeconds(-12);
         var reached = new ManualResetEventSlim();
@@ -204,6 +212,7 @@ internal static class Headless
                 Line("쉬는 시간 · 4분 37초 쉬어요");
                 r.Log.Status(Status("break", 27, DateTime.Now.AddMinutes(3).AddSeconds(12)));
             }
+            else if (screen.Length > 0) r.Log.Status(Status("unknown", 27) with { Screen = screen });
             else r.Log.Status(Status("matching", 27));
             if (macro == "stopped")
             {
@@ -299,10 +308,13 @@ internal static class Headless
         var temp = Path.Combine(Path.GetTempPath(), "sxs-drive-" + Guid.NewGuid().ToString("N"));
         var store = new SettingsStore(Path.Combine(temp, "settings.json"));
         var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false, LdDir = Value(args, "--ld-dir") };
+        // --collect: 「모르는 화면 모으기」 를 켠 채로 (보기만 하는 판은 그래도 아무것도 안 남겨야 한다 — 밖에서 captures 폴더로 확인)
+        if (args.Contains("--collect")) settings = settings with { Dungeon = settings.Dungeon with { CollectUnknown = true } };
 
         Program.CreateApp();
         var files = GameFiles.Load();
         Say("game-data " + (files.Data is { } data ? $"ok {data.Dungeons.Count} dungeons" : "missing " + files.Problem));
+        Say($"collect {(settings.Dungeon.CollectUnknown ? "on" : "off")} · {AppPaths.UnknownDir}");
         var host = new MacroHost { OnLine = Say };
         var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
         // 장부는 진짜 자리(SXS_DATA_DIR 로 돌릴 수 있음)를 쓴다 — 보기만 하는 판이 아무것도 안 남기는지 밖에서 확인할 수 있게
@@ -407,19 +419,30 @@ internal static class Headless
             Step("reopen", () => window.Press("black"), "page=black");
             Step("menu-dungeon-again", () => window.Press("dungeon"), "page=dungeon", "back=False");
 
-            // 옛 판에서 가져오기: 도는 중엔 잠김 → 멈춘 뒤 지어낸 옛 폴더(설정 + 이름 둘 · 하나는 이미 있음)
+            // 화면 지도: 도는 중엔 매크로가 본 화면 · 모으기 스위치는 잠김 · 블랙리스트를 연 채로 메뉴를 옮겨도 닫힘
             void Check(string what, string now, params string[] want)
             {
                 var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
                 if (missing.Count > 0) failed++;
                 Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
             }
+            int screens = files.Atlas?.Screens.Count ?? 0;
+            int zones = files.Atlas is { } atlas ? MapViews.Zones(atlas).Count : 0;
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("menu-map", () => window.Press("map"), "page=map", "back=False", "title=화면 지도");
+            Check("map-running", window.DescribeMap(), "card=[매칭 기다리는 중]", $"sub=[{MapViews.DungeonScreen}]", "now= ", $"zones={zones} chips={screens}", $"count={screens}곳",
+                "collect=False", "collectEnabled=False", "unknown=모은 화면 0장", "probe=False", "head=지금 게임 화면이 어디인지");
+            window.Press("collect");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
+            Check("map-collect-locked", window.DescribeMap(), "collect=False");
+
+            // 옛 판에서 가져오기: 도는 중엔 잠김 → 멈춘 뒤 지어낸 옛 폴더(설정 + 이름 둘 · 하나는 이미 있음)
             string old = Path.Combine(temp, "old-v5");
             Directory.CreateDirectory(old);
             var target = files.Data?.Dungeons.Skip(1).FirstOrDefault() ?? files.Data?.Dungeons.FirstOrDefault();
             var level = target?.Difficulties.FirstOrDefault();
             File.WriteAllText(Path.Combine(old, LegacySettings.FileName),
-                $$"""{"emulator":"mumu","dungeon":"{{target?.Id}}","difficulty":"{{level?.Id}}","partner":false,"breaks":false,"thumbs":true,"claim":false,"hours":0,"cycles":-1,"custom":"50","page":"dungeon","tier":"free"}""");
+                $$"""{"emulator":"mumu","dungeon":"{{target?.Id}}","difficulty":"{{level?.Id}}","partner":false,"breaks":false,"thumbs":true,"claim":false,"hours":0,"cycles":-1,"custom":"50","page":"dungeon","collect":false,"tier":"free"}""");
             var oldPeople = new PeopleStore(old);
             oldPeople.AddName("단팥죽", DateTime.Now);
             oldPeople.AddName("식혜", DateTime.Now);
@@ -430,9 +453,32 @@ internal static class Headless
             Pump(TimeSpan.FromSeconds(5), () => !host.Running);
             Pump(TimeSpan.FromMilliseconds(300), () => false);
             Check("import-unlocked", window.DescribeImport(), "import=True");
+
+            // 멈춘 뒤의 화면 지도: 「멈췄어요」 · 스위치가 풀리고 누르면 저장 · 「지금 화면 확인」 답이면 그 조각에 색
+            window.Press("map");
+            Pump(TimeSpan.FromMilliseconds(150), () => false);
+            Check("map-stopped", window.DescribeMap(), "card=[멈췄어요]", "now= ", "collectEnabled=True", "probe=True");
+            window.Press("collect");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
+            Check("map-collect-on", window.DescribeMap(), "collect=True");
+            bool collectSaved = store.Load().Dungeon.CollectUnknown;
+            if (!collectSaved) failed++;
+            Say($"{(collectSaved ? "" : "FAIL ")}saved collect={collectSaved}");
+            if (files.Atlas?.Get("notice") is { } notice)
+            {
+                window.ShowMapPage("notice");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("map-check-notice", window.DescribeMap(), $"card=[{notice.Name}]", $"sub=[{MapViews.ZoneText(notice)}]", "now=notice");
+                window.ShowMapPage("no-such-screen");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("map-check-gone", window.DescribeMap(), "now= ");
+            }
+            window.Press("dungeon");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
             window.ImportFrom(old);
             Pump(TimeSpan.FromMilliseconds(200), () => false);
             string label = target is null ? "" : $"{target.Name} · {level?.Name}";
+            Check("import-collect", window.DescribeMap(), "collect=False");     // 옛 판 collect:false 가 방금 켠 스위치를 끔
             Check("import", window.DescribeImport(), $"dungeon={label}", "hours=0", "cycles=x50", "breaks=False", "thumbs=True", "partner=False", "claim=False",
                 $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label})", "새 판은 아직 LD플레이어만", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
             var saved = store.Load().Dungeon;

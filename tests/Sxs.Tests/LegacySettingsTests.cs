@@ -28,6 +28,7 @@ public sealed class LegacySettingsTests
             ClaimReward = true,
             MaxHours = 0,
             MaxCycles = 300,
+            CollectUnknown = true,
         }, r.Dungeon);
         Assert.Empty(r.Notes);
     }
@@ -63,6 +64,16 @@ public sealed class LegacySettingsTests
             "옛 판 시간 제한(3시간)은 새 판에 없는 값이라 그대로 둬요",
             "옛 판 바퀴 제한(99999)을 몰라서 그대로 둬요",
         ], r.Notes);
+    }
+
+    [Fact]
+    public void 모르는_화면_모으기는_옛_판_값을_그대로_가져온다()
+    {
+        Assert.False(Now.CollectUnknown);       // 새 판은 처음에 꺼 둔다
+        Assert.True(Read("""{"collect":true}""").Dungeon.CollectUnknown);
+        Assert.False(Read("""{"collect":"False"}""").Dungeon.CollectUnknown);
+        Assert.Equal(30, (Now with { CollectUnknown = true }).ToRunOptions().CollectAfterSec);
+        Assert.Equal(0, Now.ToRunOptions().CollectAfterSec);
     }
 
     [Fact]

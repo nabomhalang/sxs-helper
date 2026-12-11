@@ -169,6 +169,30 @@ public sealed class DungeonRunner
         int seenNo = -1;                            // 「최근 만난 사람」 에 마지막으로 남긴 수락 창 번호
         if (_parts.AtlasProblem.Length > 0) Log("화면 지도를 못 읽어서 모르는 화면 이름은 안 적어요 · " + _parts.AtlasProblem);
 
+        // 모르는 화면 모으기: 할 일 표 · 지도 어디에도 없는 화면이 CollectAfterSec 초 동안 그대로면 한 장 남긴다
+        //   판 안(수락 ~ 결과 사이)의 모르는 화면은 전투 · 불러오기 · 「준비 취소」 기다림이라 안 남긴다 — inRun 은 아는 화면을 볼 때만 바뀐다
+        //   (전투도 줄인 그림으로는 거의 그대로라 30초를 넘김 · PowerShell 판 12-10 재생으로 봄)
+        //   남기다 오류가 나면 (디스크 · 권한) 매크로는 그대로 돌고 이번 판에는 더 안 모은다
+        var unknown = o.CollectAfterSec > 0 ? _parts.Unknown : null;
+        Picture? unkThumb = null;
+        var unkSince = DateTime.MinValue;
+        bool unkSaved = false;
+        bool inRun = false;
+        string? SaveUnknown(Picture shot)
+        {
+            if (unknown is null) return null;
+            try
+            {
+                return unknown.Save(shot);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                unknown = null;
+                Log($"모르는 화면을 남기지 못해서 이번엔 더 안 모아요 ({e.Message})");
+                return null;
+            }
+        }
+
         // 수락 화면: 같이 잡힌 사람을 보고 블랙리스트에 있는지 본다.
         //   창이 막 뜬 순간엔 이름이 안 그려져 있어서, 내 노란 이름이 보일 때까지 0.35초 간격으로 다섯 번 더 찍어 본다
         //   Gone = 읽는 사이 수락 화면이 사라졌다. 이름을 못 읽으면 막지 않고 수락한다
@@ -246,6 +270,27 @@ public sealed class DungeonRunner
                 // 던전 흐름 밖 화면이면 지도에서 이름만 찾는다 (누르지 않음)
                 var atlasScreen = seen is null ? _parts.Atlas?.Find(frame) : null;
 
+                if (seen is { } known) inRun = known.Row.Do is "accept" or "ready_up" or "lobby_vote";
+                if (seen is not null || atlasScreen is not null || confirm is not null || inRun || unknown is null) unkThumb = null;
+                else
+                {
+                    var thumb = UnknownScreens.Thumb(frame);
+                    if (unkThumb is not null && UnknownScreens.Alike(thumb, unkThumb))
+                    {
+                        if (!unkSaved && (_clock.Now - unkSince).TotalSeconds >= o.CollectAfterSec)
+                        {
+                            unkSaved = true;
+                            if (SaveUnknown(frame) is { } file) Log($"모르는 화면이 {o.CollectAfterSec}초째 그대로라 한 장 남겼어요: {file}");
+                        }
+                    }
+                    else
+                    {
+                        unkThumb = thumb;
+                        unkSince = _clock.Now;
+                        unkSaved = false;
+                    }
+                }
+
                 string curName = seen?.Row.Name ?? "";
                 bool isNew = curName != prevName;       // 바로 앞에 본 화면과 다르면 새로 나온 것
                 prevName = curName;
@@ -290,7 +335,14 @@ public sealed class DungeonRunner
                         claimHint = true;
                         Log("결과 화면에 「보상 수령」이 남아 있어요 · 「결과에서 보상 받기」가 꺼져 있어서 누르지 않아요 (직접 받고 나가 주세요)");
                     }
-                    if ((_clock.Now - lastKnown).TotalMinutes >= o.IdleLimitMin) { Log($"아는 화면이 {o.IdleLimitMin}분 동안 안 나와서 멈춰요"); break; }
+                    if ((_clock.Now - lastKnown).TotalMinutes >= o.IdleLimitMin)
+                    {
+                        // 멈추게 만든 화면을 남겨 둔다 (지도에도 없는 화면일 때 · 이미 같은 게 있으면 안 남김)
+                        if (atlasScreen is null && unknown is not null && await Capture(ct) is { } last && SaveUnknown(last) is { } file)
+                            Log($"멈추게 한 화면을 남겼어요: {file}");
+                        Log($"아는 화면이 {o.IdleLimitMin}분 동안 안 나와서 멈춰요");
+                        break;
+                    }
                     await Sleep(Uniform(250, 800), ct);
                     continue;
                 }

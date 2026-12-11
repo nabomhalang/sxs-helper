@@ -28,4 +28,7 @@ public static class AppPaths
 
     /// <summary>블랙리스트 · 최근 만난 사람 장부 (다른 사람 닉네임 · 이름 그림이 든다 — 이 PC 에만).</summary>
     public static string PeopleDir => Path.Combine(DataRoot, "people");
+
+    /// <summary>모르는 화면을 모아 두는 곳 (찍은 화면 그대로 — 다른 사람 닉네임이 찍힐 수 있다 · 이 PC 에만).</summary>
+    public static string UnknownDir => Path.Combine(DataRoot, "captures", "unknown");
 }

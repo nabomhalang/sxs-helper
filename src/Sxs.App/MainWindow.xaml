@@ -55,6 +55,18 @@
                     <TextBlock Text="던전" Margin="10,0,0,0" VerticalAlignment="Center"/>
                   </StackPanel>
                 </RadioButton>
+                <RadioButton x:Name="NavMap" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="화면 지도">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 접힌 지도 -->
+                      <Path Data="M3,5.5 L7.5,3.5 L12.5,5.5 L17,3.5 V14.5 L12.5,16.5 L7.5,14.5 L3,16.5 Z M7.5,3.5 V14.5 M12.5,5.5 V16.5" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Stroke="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="화면 지도" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
                 <RadioButton x:Name="NavSettings" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="설정">
                   <Grid>
                     <StackPanel Orientation="Horizontal">
@@ -484,6 +496,80 @@
                     </ScrollViewer>
                   </Border>
                 </DockPanel>
+              </Grid>
+            </Grid>
+
+            <!-- ===== 화면 지도: 왼쪽 = 지금 화면 · 모르는 화면 모으기 / 오른쪽 = 아는 화면 (구역마다 이름 조각 · 지금 화면인 조각에 색) ===== -->
+            <Grid x:Name="PageMap" Grid.Row="2" Visibility="Collapsed">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="336*" MinWidth="292" MaxWidth="336"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="420*" MinWidth="240"/>
+              </Grid.ColumnDefinitions>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel>
+                  <Border Style="{StaticResource Group}" CornerRadius="16" Padding="20,18">
+                    <StackPanel>
+                      <TextBlock Text="지금 화면" Style="{StaticResource Label}"/>
+                      <TextBlock x:Name="MapScreenText" Text="아직 확인 안 했어요" Style="{StaticResource BigTitle}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"
+                                 LineStackingStrategy="BlockLineHeight" LineHeight="32" MaxHeight="32"/>
+                      <TextBlock x:Name="MapScreenSub" Text="게임 화면을 한 장 찍어서 어느 화면인지 알려 드려요 · 아무것도 누르지 않아요" Foreground="{StaticResource Muted}" FontSize="13"
+                                 Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                      <Button x:Name="MapProbeBtn" Style="{StaticResource Btn}" Content="지금 화면 확인" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                    </StackPanel>
+                  </Border>
+
+                  <TextBlock Text="모르는 화면" Style="{StaticResource GroupHead}" Margin="4,20,0,7"/>
+                  <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                      <Border x:Name="CollectRow" Style="{StaticResource Row}">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="모르는 화면 모으기" Style="{StaticResource RowTitle}"/>
+                            <TextBlock x:Name="CollectSub" Text="매크로가 도는 중에 처음 보는 화면이 30초 넘게 그대로면 한 장 남겨요" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <CheckBox x:Name="CollectToggle" Grid.Column="1" Style="{StaticResource Switch}" IsChecked="False" VerticalAlignment="Center"
+                                    AutomationProperties.Name="모르는 화면 모으기"/>
+                        </Grid>
+                      </Border>
+                      <Border Style="{StaticResource RowLine}"/>
+                      <Border Style="{StaticResource Row}">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="UnknownCount" Text="모은 화면 0장" Style="{StaticResource RowTitle}"/>
+                            <TextBlock Text="이 PC 에만 둬요" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <Button x:Name="UnknownBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="폴더 열기" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="찍은 화면 그대로라 같이 있던 사람 이름이 보일 수 있어요. 처음엔 꺼져 있어요. 전투 중 화면은 남기지 않아요." Style="{StaticResource Foot}" Margin="4,9,4,0"/>
+                </StackPanel>
+              </ScrollViewer>
+
+              <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid>
+                  <TextBlock Text="아는 화면" Style="{StaticResource GroupHead}"/>
+                  <TextBlock x:Name="MapCount" Text="0곳" Style="{StaticResource GroupSide}"/>
+                </Grid>
+                <Border Grid.Row="1" Style="{StaticResource Group}" VerticalAlignment="Top">
+                  <ScrollViewer x:Name="MapScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel x:Name="MapPanel" Margin="0,4,0,6"/>
+                  </ScrollViewer>
+                </Border>
               </Grid>
             </Grid>
 

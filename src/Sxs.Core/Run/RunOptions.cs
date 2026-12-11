@@ -37,6 +37,14 @@ public sealed record RunOptions
 
     /// <summary>시험용: 고른 (던전, 난이도) 화면까지 가면 매칭은 안 누르고 멈춘다.</summary>
     public bool StopAtTarget { get; init; }
+
+    /// <summary>
+    /// 할 일 표 · 화면 지도 어디에도 없는 화면이 판 밖에서 이만큼(초) 그대로면 한 장 남긴다 (<see cref="RunParts.Unknown"/> 이 있을 때 · 0 = 안 모음).
+    /// PowerShell 판 macro.ps1 -CollectAfterSec.
+    /// </summary>
+    public int CollectAfterSec { get; init; }
+
+    public const int DefaultCollectAfterSec = 30;
 }
 
 /// <summary>보상 수령 확인 창에서 찾은 노란 「확인」 단추(Ok)와 그 안쪽 누를 칸(Tap).</summary>
@@ -96,4 +104,7 @@ public sealed record RunParts
 
     /// <summary>블랙리스트 장부. 없으면 아무도 거절하지 않는다 (이름이 보일 때까지 기다리는 것은 그대로).</summary>
     public IPeopleBook? People { get; init; }
+
+    /// <summary>모르는 화면을 남기는 곳. 없으면 안 모은다. 남기다 오류가 나도 매크로는 멈추지 않는다 (그 판에는 더 안 모음).</summary>
+    public IUnknownScreens? Unknown { get; init; }
 }

@@ -8,7 +8,8 @@ namespace Sxs.Core.Vision;
 public static class PngWriter
 {
     /// <param name="alpha">투명도 칸을 넣을지 (에뮬레이터가 찍은 화면은 투명도 칸이 있다 — 그 꼴을 흉내 낼 때).</param>
-    public static byte[] ToPng(this Picture picture, bool alpha = false)
+    /// <param name="level">눌러 담는 정도 (큰 화면을 많이 남길 때는 SmallestSize).</param>
+    public static byte[] ToPng(this Picture picture, bool alpha = false, CompressionLevel level = CompressionLevel.Fastest)
     {
         int bpp = alpha ? 4 : 3;
         var raw = new byte[picture.Height * (1 + picture.Width * bpp)];
@@ -26,7 +27,7 @@ public static class PngWriter
             }
         }
         using var packed = new MemoryStream();
-        using (var z = new ZLibStream(packed, CompressionLevel.Fastest, leaveOpen: true)) z.Write(raw);
+        using (var z = new ZLibStream(packed, level, leaveOpen: true)) z.Write(raw);
 
         using var png = new MemoryStream();
         png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);

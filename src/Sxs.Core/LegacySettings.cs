@@ -9,7 +9,7 @@ public sealed record LegacyImport(DungeonSettings Dungeon, IReadOnlyList<string>
 /// <summary>
 /// PowerShell 판 창(gui.ps1)이 적은 <c>gui-settings.json</c> 을 새 판 던전 설정으로 옮긴다.
 /// 옛 판 꼴: <c>{"emulator":"ld","dungeon":"haesingung","difficulty":"hard","partner":true,"breaks":true,"thumbs":true,"claim":false,"hours":2,"cycles":-1,"custom":"50", …}</c>
-/// (cycles -1 = 「직접」 → custom). 일일 숙제 칸은 여기서 안 읽는다.
+/// (cycles -1 = 「직접」 → custom · collect = 화면 지도의 「모르는 화면 모으기」). 일일 숙제 칸은 여기서 안 읽는다.
 /// 모르는 값 · 새 판 자료에 없는 던전은 지금 값 그대로 두고 까닭을 남긴다.
 /// </summary>
 public static class LegacySettings
@@ -48,6 +48,7 @@ public static class LegacySettings
         if (Flag(root, "breaks") is { } breaks) d = d with { Breaks = breaks };
         if (Flag(root, "thumbs") is { } thumbs) d = d with { Thumbs = thumbs };
         if (Flag(root, "claim") is { } claim) d = d with { ClaimReward = claim };
+        if (Flag(root, "collect") is { } collect) d = d with { CollectUnknown = collect };     // 화면 지도 → 모르는 화면 모으기
 
         if (Number(root, "hours") is { } hours)
         {

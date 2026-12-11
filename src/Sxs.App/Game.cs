@@ -113,6 +113,8 @@ internal static class Macros
             ClaimConfirm = options.ClaimReward && ocr.Ready ? new WindowsClaimConfirmFinder(ocr) : null,
             ClaimConfirmProblem = options.ClaimReward ? ocr.Problem : "",
             People = new PeopleBook(people, clock, new WindowsNameTextReader(ocr)),
+            // 모르는 화면 모으기 (화면 지도 스위치 · 처음엔 꺼짐). 보기만 할 때는 LiveSession 이 안 넘긴다
+            Unknown = options.CollectAfterSec > 0 ? new UnknownScreens(AppPaths.UnknownDir, clock) : null,
             Press = press,
         };
     }
