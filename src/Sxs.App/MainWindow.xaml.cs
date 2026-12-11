@@ -442,7 +442,8 @@ public partial class MainWindow : Window
             if (SheetSecondary.IsVisible) { SheetBack(); e.Handled = true; }
             return;
         }
-        if (_blackOpen) { CloseBlack(); e.Handled = true; }
+        if (_blackOpen) { CloseBlack(); e.Handled = true; return; }
+        if (_hwConfirm is not null && NavHomework.IsChecked == true) { CancelAuto(); e.Handled = true; }
     }
 
     // ───── 던전 화면: 칸 채우기 · 고른 것 저장 ─────
@@ -1052,7 +1053,8 @@ public partial class MainWindow : Window
 
     private void RenderMap(MacroSnapshot s)
     {
-        var card = s.Running ? MapViews.Running(s.Status, _files.Atlas) : _checking ? MapViews.Checking : _mapCard;
+        var card = s.Running && s.Kind == MacroKind.Homework ? new MapCard("일일 숙제를 사는 중이에요", "숙제를 사는 동안엔 지금 화면을 따로 보여 주지 않아요")
+            : s.Running ? MapViews.Running(s.Status, _files.Atlas) : _checking ? MapViews.Checking : _mapCard;
         MapScreenText.Text = card.Title;
         MapScreenText.ToolTip = card.Title;
         MapScreenSub.Text = card.Sub;
@@ -1115,8 +1117,10 @@ public partial class MainWindow : Window
                     (dungeon, difficulty) => data?.Dungeons.FirstOrDefault(d => d.Id == dungeon)?.Difficulties.Any(f => f.Id == difficulty) == true,
                     _settings.Homework);
                 // 숙제 칸: 새 판 표에 맞춰서 (표에 없는 숙제는 버림 · 표를 못 읽었으면 그대로 둔다)
-                var homework = result.Homework is { } h && _files.Homework is { } table ? HomeworkPlan.Normalize(table, h) : _settings.Homework;
+                // 옛 판에는 「자동으로 사기」 가 없다 → 켜 둔 것은 그대로 둔다
+                var homework = result.Homework is { } h && _files.Homework is { } table ? HomeworkPlan.Normalize(table, h with { AutoBuy = _settings.Homework.AutoBuy }) : _settings.Homework;
                 Save(_settings with { Dungeon = result.Dungeon, Homework = homework });
+                _hwConfirm = null;      // 확인 중이던 살 목록은 닫는다 (횟수가 바뀌었을 수 있다)
                 FillDungeonControls();
                 RenderHomework();
                 var what = new List<string>();
@@ -1161,8 +1165,17 @@ public partial class MainWindow : Window
     private void RenderMacro()
     {
         var s = _host.Snapshot();
-        if (_wasRunning && !s.Running) _mapCard = MapViews.Stopped;     // 매크로가 마지막으로 본 화면이 「지금 화면」 인 것처럼 남지 않게
-        var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName, PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
+        if (_wasRunning && !s.Running)
+        {
+            _mapCard = MapViews.Stopped;     // 매크로가 마지막으로 본 화면이 「지금 화면」 인 것처럼 남지 않게
+            if (s.Kind == MacroKind.Homework) KeepHomeworkResult(s);
+        }
+        // 숙제 사기는 던전 띠에 「돌았다 · 멈췄다」 로 남기지 않는다 (던전은 멈춰 있는 모습 · 사는 동안만 따로 알림)
+        bool buying = s.Running && s.Kind == MacroKind.Homework;
+        var dungeon = s.Kind == MacroKind.Homework
+            ? s with { Running = false, StopAsked = false, Status = null, Outcome = null, Problem = "", Lines = [], TotalLines = 0, Runs = 0 }
+            : s;
+        var view = DungeonViews.Of(dungeon, DateTime.Now, Macros.EmulatorName, PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
         if (!s.Running)
         {
             if (_files.Data is null)
@@ -1172,6 +1185,14 @@ public partial class MainWindow : Window
             else if (_notice is { } n)
                 view = view with { Tone = n.Tone, Pill = n.Pill, Title = n.Title, Sub = n.Sub };
         }
+        else if (buying)
+            view = view with
+            {
+                Tone = s.StopAsked ? ViewTone.Warn : ViewTone.Run,
+                Pill = s.StopAsked ? "멈추는 중이에요" : "숙제 사는 중",
+                Title = "일일 숙제를 사는 중이에요",
+                Sub = "다 사거나 멈춘 뒤에 던전을 시작할 수 있어요",
+            };
 
         var dot = (Brush)FindResource(view.Tone switch
         {
@@ -1209,6 +1230,7 @@ public partial class MainWindow : Window
 
         AppendLog(s);
         RenderMap(s);
+        RenderAuto(s);
 
         if (s.Running && !_tick.IsEnabled) _tick.Start();
         if (!s.Running && _tick.IsEnabled) _tick.Stop();

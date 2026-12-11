@@ -5,12 +5,14 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Sxs.Core;
 using Sxs.Core.Homework;
+using Sxs.Core.Run;
 
 namespace Sxs.App;
 
 /// <summary>
 /// 일일 숙제 화면: 과금 단계 · 숙제마다 횟수 → 오늘 드는 루나 (PowerShell 판 gui.ps1 의 Initialize-Homework · New-HwRow · Update-Homework 자리).
-/// 지금은 정해 보는 화면까지다 — 게임은 누르지 않는다. 계산 · 글은 <see cref="HomeworkViews"/> 가 만들고 여기는 칸에 적기만 한다.
+/// 실제 게임에서 끝까지 본 숙제(verified)는 줄 아래 「자동으로 사기」 를 켤 수 있고, 오른쪽 「대신 사기」 카드의 「오늘 숙제 하기」 → 한 번 더 확인 → 매크로 손잡이(<see cref="MacroHost"/>)가 산다.
+/// 계산 · 글은 <see cref="HomeworkViews"/> · <see cref="HomeworkAutoViews"/> 가 만들고 여기는 칸에 적기만 한다.
 /// </summary>
 public partial class MainWindow
 {
@@ -20,7 +22,13 @@ public partial class MainWindow
     private readonly Dictionary<string, HwRow> _hwRows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBlock> _hwSides = new(StringComparer.Ordinal);
     private readonly List<(Border Row, bool Guild)> _hwFree = [];
+    private readonly Dictionary<string, (Border Row, CheckBox Toggle)> _hwAuto = new(StringComparer.Ordinal);
     private CheckBox? _guildToggle;
+    private IReadOnlyList<BuyRequest>? _hwConfirm;      // 「오늘 숙제 하기」 를 눌러 확인을 기다리는 살 목록 (누른 때 그대로 산다)
+    private AutoLast? _hwLast;                          // 지난번 숙제 사기가 끝난 모습
+    private bool _hwLastFresh;                          // 지난번 결과를 카드 제목에 보이나 (숙제를 고치면 끔)
+    private AutoCardView? _hwCard;
+    private string _hwLinesShown = "";
 
     private void InitHomework()
     {
@@ -31,7 +39,10 @@ public partial class MainWindow
             HwNote.Text = "";
             return;
         }
-        HwNote.Text = $"12-10 조사 기준 값이에요 · 매일 {table.ResetHour:00}시에 처음 값으로\n숙제를 대신 사 주는 기능은 만드는 중이에요 (지금은 던전만)";
+        HwNote.Text = $"12-10 조사 기준 값이에요 · 매일 {table.ResetHour:00}시에 처음 값으로\n" +
+                      "「자동으로 사기」 는 게임에서 끝까지 확인한 숙제만 켤 수 있어요 · 확인하는 대로 늘려요";
+        HwAutoGo.Click += (_, _) => PressAuto();
+        HwAutoCancel.Click += (_, _) => CancelAuto();
 
         // 단계: 넷 + 「직접」
         foreach (var tier in table.Tiers.Append(new HomeworkTier(HomeworkTable.CustomTier, "직접", "")))
@@ -62,6 +73,7 @@ public partial class MainWindow
             {
                 if (row.Id == group.GuildSwitchBefore) AddRow(panel, GuildRow(table));
                 AddRow(panel, HomeworkRow(table, table.Item(row.Id)!));
+                if (row.CanAuto) AddRow(panel, AutoRow(table, table.Item(row.Id)!));
             }
         }
 
@@ -199,10 +211,140 @@ public partial class MainWindow
         return new Border { Style = (Style)FindResource("Row"), MinHeight = 50, Child = grid };
     }
 
+    /// <summary>「자동으로 사기」 스위치 줄 (그 숙제 줄 바로 아래 · 실제 게임에서 끝까지 본 숙제만).</summary>
+    private Border AutoRow(HomeworkTable table, HomeworkItem item)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(RowLabel("자동으로 사기", "「오늘 숙제 하기」 를 누르면 정한 횟수까지 대신 사요", unsure: ""));
+        var toggle = new CheckBox { Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(toggle, $"{item.Name} 자동으로 사기");
+        toggle.Click += (_, _) =>
+        {
+            if (_filling) return;
+            ChangeHomework(HomeworkPlan.SetAutoBuy(table, _settings.Homework, item.Id, toggle.IsChecked == true));
+        };
+        Grid.SetColumn(toggle, 1);
+        grid.Children.Add(toggle);
+        var row = new Border { Style = (Style)FindResource("Row"), MinHeight = 46, Child = grid };
+        _hwAuto[item.Id] = (row, toggle);
+        return row;
+    }
+
     private void ChangeHomework(HomeworkSettings next)
     {
+        // 숙제를 고치면 확인 중이던 것은 닫는다 (확인한 목록과 달라질 수 있으니) · 지난번 결과는 제목에서 내린다
+        _hwConfirm = null;
+        _hwLastFresh = false;
         Save(_settings with { Homework = next });
         RenderHomework();
+    }
+
+    // ───── 대신 사기 카드 ─────
+
+    /// <summary>큰 단추: 「오늘 숙제 하기」 → 확인 · 「사기 시작」 → 켬 · 「멈추기」 → 멈춰 달라고.</summary>
+    private void PressAuto()
+    {
+        if (_files.Homework is not { } table || _hwCard is not { PrimaryEnabled: true } card) return;
+        if (card.PrimaryStop)
+        {
+            _host.Stop();
+            return;
+        }
+        if (card.State == "confirm" && _hwConfirm is { Count: > 0 } items)
+        {
+            StartHomework(items);
+            return;
+        }
+        var requests = HomeworkPlan.AutoRequests(table, _settings.Homework);
+        if (requests.Count == 0) return;
+        _hwConfirm = requests;
+        RenderAuto(_host.Snapshot());
+    }
+
+    private void CancelAuto()
+    {
+        _hwConfirm = null;
+        RenderAuto(_host.Snapshot());
+    }
+
+    private void StartHomework(IReadOnlyList<BuyRequest> items)
+    {
+        _hwConfirm = null;
+        _hwLastFresh = false;
+        _notice = null;
+        var (files, settings) = (_files, _settings);
+        bool press = !LookOnly;
+        _host.StartHomework(hooks => Macros.Homework(files, settings, hooks, items, press));
+        RenderMacro();
+    }
+
+    /// <summary>손잡이가 방금 숙제 사기를 끝냈을 때 (RenderMacro 가 부른다): 결과를 들고 있는다 (던전을 켜면 손잡이 쪽은 지워지므로).</summary>
+    private void KeepHomeworkResult(MacroSnapshot s)
+    {
+        _hwLast = new AutoLast(s.Homework, s.Problem, s.Lines.Count > 0 ? s.Lines[^1] : "", DateTime.Now);
+        _hwLastFresh = true;
+    }
+
+    /// <summary>카드를 지금 모습으로 (설정 · 손잡이가 바뀔 때마다). 숙제를 사는 동안엔 숙제 줄을 잠근다.</summary>
+    private void RenderAuto(MacroSnapshot s)
+    {
+        if (_files.Homework is not { } table)
+        {
+            HwAuto.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var card = HomeworkAutoViews.Build(table, _settings.Homework, s, _host.CanRunHomework, _hwConfirm, _hwLast, _hwLastFresh);
+        _hwCard = card;
+        HwAutoDot.Fill = (Brush)FindResource(card.Tone switch
+        {
+            ViewTone.Run => "Green",
+            ViewTone.Break => "AccentText",
+            ViewTone.Warn => "Orange",
+            _ => "Gray",
+        });
+        HwAutoPill.Text = card.Pill;
+        HwAutoTitle.Text = card.Title;
+        HwAutoTitle.ToolTip = card.Title;
+        HwAutoSub.Text = card.Sub;
+        HwAutoSub.ToolTip = card.Sub.Length > 0 ? card.Sub : null;
+        HwAutoGo.Content = card.Primary;
+        HwAutoGo.Style = (Style)FindResource(card.PrimaryStop ? "BtnStop" : "BtnPri");
+        HwAutoGo.IsEnabled = card.PrimaryEnabled;
+        HwAutoCancel.Visibility = card.ShowCancel ? Visibility.Visible : Visibility.Collapsed;
+
+        // 숙제마다 한 것 (바뀌었을 때만 다시 만든다 — 도는 동안 1초마다 불린다)
+        string key = card.ResultHead + "|" + string.Join("|", card.Results.Select(r => r.Name + r.Text + r.Warn));
+        if (key != _hwLinesShown)
+        {
+            _hwLinesShown = key;
+            HwAutoLines.Children.Clear();
+            foreach (var line in card.Results)
+            {
+                var box = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+                box.Children.Add(new TextBlock { Text = line.Name, Foreground = (Brush)FindResource("Ink"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = line.Name });
+                box.Children.Add(new TextBlock
+                {
+                    Text = Korean.KeepWords(line.Text),
+                    Foreground = (Brush)FindResource(line.Warn ? "Orange" : "Muted"),
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    LineHeight = 17,
+                    Margin = new Thickness(0, 1, 0, 0),
+                });
+                HwAutoLines.Children.Add(box);
+            }
+            HwAutoHead.Text = card.ResultHead;
+            HwAutoResults.Visibility = card.Results.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // 사는 동안엔 숙제를 못 고친다 (돌고 있는 목록은 누른 때 그대로라서 — 고쳐도 소용없다는 게 보이게)
+        bool buying = s.Running && s.Kind == MacroKind.Homework;
+        TierGrid.IsEnabled = !buying;
+        HwPanel.IsEnabled = !buying;
+        TierGrid.Opacity = buying ? 0.5 : 1.0;
+        HwScroll.Opacity = buying ? 0.5 : 1.0;
     }
 
     /// <summary>횟수 · 값 · 합계를 다시 적는다.</summary>
@@ -265,6 +407,22 @@ public partial class MainWindow
             HwBreak.Children.Add(row);
         }
         for (int i = 0; i < _hwFree.Count && i < view.Free.Count; i++) _hwFree[i].Row.Opacity = view.Free[i].On ? 1.0 : 0.42;
+        keep = _filling;
+        _filling = true;
+        try
+        {
+            foreach (var r in view.Groups.SelectMany(g => g.Rows))
+            {
+                if (!_hwAuto.TryGetValue(r.Id, out var auto)) continue;
+                auto.Toggle.IsChecked = r.Auto;
+                auto.Row.Opacity = r.On ? 1.0 : 0.42;
+            }
+        }
+        finally
+        {
+            _filling = keep;
+        }
+        RenderAuto(_host.Snapshot());
         if (NavHomework.IsChecked == true) UpdateHeader();
     }
 
@@ -281,11 +439,14 @@ public partial class MainWindow
         string counts = string.Join("/", _hwRows.Values.Select(r => r.Count.Text));
         string sides = string.Join("|", _hwSides.Values.Select(s => s.Text));
         string opt = string.Join(",", _hwRows.Where(r => r.Value.Options.Count > 0).Select(r => r.Key + ":" + r.Value.Options.FirstOrDefault(o => o.Value.IsChecked == true).Key));
+        string auto = string.Join(",", _hwAuto.Select(a => $"{a.Key}:{a.Value.Toggle.IsChecked}"));
         return $"tier={tier} counts={counts} total={HwTotal.Text} sides=[{sides}] opt={opt} guild={_guildToggle?.IsChecked} " +
-               $"dim={_hwRows.Values.Count(r => r.Row.Opacity < 1)} freeDim={_hwFree.Count(f => f.Row.Opacity < 1)} head=[{Korean.Plain(SubTitle.Text)}] sub=[{TierSub.Text}]";
+               $"dim={_hwRows.Values.Count(r => r.Row.Opacity < 1)} freeDim={_hwFree.Count(f => f.Row.Opacity < 1)} head=[{Korean.Plain(SubTitle.Text)}] sub=[{TierSub.Text}] " +
+               $"auto={auto} locked={!HwPanel.IsEnabled} card={_hwCard?.State} pill={HwAutoPill.Text} cardTitle=[{Korean.Plain(HwAutoTitle.Text)}] cardSub=[{Korean.Plain(HwAutoSub.Text)}] " +
+               $"go={HwAutoGo.Content}:{HwAutoGo.IsEnabled} cancel={HwAutoCancel.Visibility == Visibility.Visible} results={HwAutoLines.Children.Count}";
     }
 
-    /// <summary>숙제 화면 단추: tier:mid · plus:arena_ticket · minus:… · opt:guild_tool:top · guild.</summary>
+    /// <summary>숙제 화면 단추: tier:mid · plus:arena_ticket · minus:… · opt:guild_tool:top · guild · auto:arena_ticket · go · cancel.</summary>
     private void PressHomework(string what)
     {
         var click = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
@@ -308,6 +469,18 @@ public partial class MainWindow
                 if (_guildToggle is null) return;
                 _guildToggle.IsChecked = _guildToggle.IsChecked != true;
                 _guildToggle.RaiseEvent(click);
+                break;
+            case "auto":
+                // 스위치 줄이 없거나 잠겨 있으면 사람도 못 누른다
+                if (!_hwAuto.TryGetValue(parts[1], out var auto) || !auto.Toggle.IsEnabled || !HwPanel.IsEnabled) return;
+                auto.Toggle.IsChecked = auto.Toggle.IsChecked != true;
+                auto.Toggle.RaiseEvent(click);
+                break;
+            case "go":
+                if (HwAutoGo.IsEnabled) HwAutoGo.RaiseEvent(click);
+                break;
+            case "cancel":
+                if (HwAutoCancel.Visibility == Visibility.Visible) HwAutoCancel.RaiseEvent(click);
                 break;
             default: throw new ArgumentException("모르는 단추: " + what);
         }

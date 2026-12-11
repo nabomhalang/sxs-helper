@@ -32,6 +32,10 @@ internal sealed class GameFiles
     public HomeworkTable? Homework { get; init; }
     public string HomeworkProblem { get; init; } = "";
 
+    /// <summary>구매 창에서 읽을 칸 (data/shop.toml · 숙제 대신 사기에만 쓴다).</summary>
+    public ShopLayouts? Shop { get; init; }
+    public string ShopProblem { get; init; } = "";
+
     public static string DefaultDir
     {
         get
@@ -89,7 +93,21 @@ internal sealed class GameFiles
         {
             homeworkProblem = e.Message;
         }
-        return new GameFiles { Dir = dir, Data = data, Problem = problem, Atlas = atlas, AtlasProblem = atlasProblem, Homework = homework, HomeworkProblem = homeworkProblem };
+        ShopLayouts? shop = null;
+        string shopProblem = "";
+        try
+        {
+            shop = ShopLayouts.Load(dir);
+        }
+        catch (Exception e)
+        {
+            shopProblem = e.Message;
+        }
+        return new GameFiles
+        {
+            Dir = dir, Data = data, Problem = problem, Atlas = atlas, AtlasProblem = atlasProblem,
+            Homework = homework, HomeworkProblem = homeworkProblem, Shop = shop, ShopProblem = shopProblem,
+        };
     }
 }
 
@@ -149,6 +167,42 @@ internal static class Macros
         }
         return await ScreenCheck.RunAsync(EmulatorFactory.Create(emulator, new SystemHost()), () => EmulatorLock.TryTake(emulator), table, files.Atlas)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 일일 숙제 대신 사기 한 번 (「오늘 숙제 하기」 · 창 없는 --homework-look). 뒤 스레드에서 불린다.
+    /// 창에서는 늘 <see cref="BuyMode.Buy"/> · 확인 전 흐름은 안 함(AllowUnverified = false) · 다른 화면 한 번이면 멈춤.
+    /// 장부는 실제로 살 때만 연다 (자료 폴더의 homework.jsonl).
+    /// </summary>
+    /// <param name="press">false 면 보기만 한다 — 점검 뒤 지금 화면과 갈 길만 적는다.</param>
+    public static HomeworkRequest Homework(GameFiles files, AppSettings settings, MacroHooks hooks, IReadOnlyList<BuyRequest> items, bool press)
+    {
+        var table = files.Homework ?? throw new GameDataException("숙제 표를 읽지 못했어요 — " + files.HomeworkProblem);
+        var emulator = Emulator(settings);
+        var clock = new SystemClock();
+        var ocr = WindowsOcr.Create();
+        return new HomeworkRequest
+        {
+            Table = table,
+            Atlas = files.Atlas,
+            AtlasProblem = files.Atlas is null ? (files.AtlasProblem.Length > 0 ? files.AtlasProblem : files.Problem) : "",
+            Shop = files.Shop,
+            ShopProblem = files.ShopProblem,
+            Items = items,
+            Emulator = EmulatorFactory.Create(emulator, new SystemHost()),
+            TakeLock = () => EmulatorLock.TryTake(emulator),
+            Reader = ocr.Ready ? new WindowsShopTextReader(ocr) : null,
+            ReaderProblem = ocr.Problem,
+            Ledger = () => new FileLedger(AppPaths.HomeworkLedger),
+            Clock = clock,
+            Random = new SystemRandom(),
+            Say = message => hooks.Log.Line(clock.Now, message),
+            StopRequested = hooks.StopRequested,
+            Press = press,
+            Mode = BuyMode.Buy,
+            AllowUnverified = false,
+            MaxWrong = 1,
+        };
     }
 
     /// <summary>에뮬레이터가 켜져 있나: true · false · null (못 찾음 — problem 에 까닭). ldconsole 만 부른다 (게임 화면은 안 건드림).</summary>

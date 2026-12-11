@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
 using Sxs.Core;
 using Sxs.Core.Emulators;
+using Sxs.Core.Homework;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
@@ -21,7 +22,8 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|black|homework|map|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|black|homework|map|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id] [--hw 모습]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --homework-look [--seconds 30] [--ld-dir 폴더] [--items arena_ticket:1]   일일 숙제 대신 사기를 **누르지 않고** 돌려 봄 (창과 같은 조립 · 잠금 · 점검 · 글자 읽기 뒤 지금 화면과 갈 길만)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
@@ -47,6 +49,7 @@ internal static class Headless
                 case "--look": code = Look(args); return true;
                 case "--drive": code = Drive(args); return true;
                 case "--click-black": code = ClickBlack(); return true;
+                case "--homework-look": code = HomeworkLook(args); return true;
                 default: return false;
             }
         }
@@ -95,6 +98,7 @@ internal static class Headless
     /// 창을 화면에 띄우지 않고 그림으로 뽑는다.
     ///   --state (업데이트): start · dev · uptodate · checkfailed · offer · downloading · waiting · applying · failed · updated
     ///   --macro (던전 화면): idle · running · break · stopping · stopped · off · busy · nodata
+    ///   --hw (일일 숙제 대신 사기 카드 · 결투장 「자동으로 사기」 켬): ready · confirm · running · stopping · done · stopped · warn · none (none = 다 꺼짐) — 사기는 가짜
     /// </summary>
     private static int Render(string[] args)
     {
@@ -113,13 +117,17 @@ internal static class Headless
         if (int.TryParse(Value(args, "--cycles"), out var cycles)) settings = settings with { Dungeon = settings.Dungeon with { MaxCycles = cycles } };
         // --notes 파일: 알림 창에 보일 바뀐 점 (릴리스 글이 알림 창에 어떻게 들어가는지 볼 때)
         string? notes = Value(args, "--notes") is { } notesFile ? File.ReadAllText(notesFile) : null;
+        string hw = Value(args, "--hw") ?? "";
 
         Program.CreateApp();
         var files = macro == "nodata" ? GameFiles.Load(Path.Combine(temp, "no-data")) : GameFiles.Load();
+        // --hw: 결투장 「자동으로 사기」 를 켠 모습 (none 이면 다 꺼짐)
+        if (hw.Length > 0 && hw != "none" && files.Homework is { } hwTable)
+            settings = settings with { Homework = HomeworkPlan.SetAutoBuy(hwTable, settings.Homework, "arena_ticket", true) };
         using var hold = new ManualResetEventSlim();
         // --map-screen notice: 화면 지도에서 그 화면이 「지금 화면」 인 모습 (도는 중이면 매크로가 그 화면을 본 것처럼)
         string mapScreen = Value(args, "--map-screen") ?? "";
-        var host = DemoHost(macro, files, hold, mapScreen);
+        var host = DemoHost(macro, files, hold, mapScreen, hw);
         var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
         // 블랙리스트 · 최근 만난 사람은 지어낸 이름으로 (진짜 장부는 안 읽는다)
         var people = DemoPeople(Path.Combine(temp, "people"));
@@ -136,6 +144,19 @@ internal static class Headless
         if (page == "map") window.ShowMapPage(host.Running ? null : mapScreen);
         // --tier mid: 일일 숙제 화면에서 그 단계를 누른 모습 (설정은 그림용 임시 파일)
         if (page == "homework") window.ShowHomeworkPage(Value(args, "--tier"));
+        if (hw is "confirm" or "running" or "stopping" or "done" or "stopped" or "warn")
+        {
+            if (page != "homework") window.ShowHomeworkPage(null);     // 단추는 숙제 화면에 있다 → 누른 뒤 고른 화면으로 돌아감
+            window.Press("hw:go");              // 오늘 숙제 하기 → 확인
+            if (hw != "confirm")
+            {
+                window.Press("hw:go");          // 사기 시작 (가짜 사기)
+                var until = DateTime.Now.AddSeconds(5);
+                while (DateTime.Now < until && (hw is "running" or "stopping" ? host.Snapshot().TotalLines < 2 : host.Running)) Thread.Sleep(20);
+                if (hw == "stopping") host.Stop();
+            }
+            if (page is "dungeon" or "map" or "settings") window.Press(page);
+        }
         window.ShowEmulatorState(macro == "off" ? false : true, "");
 
         if (state != "start" && state != "updated")
@@ -166,12 +187,17 @@ internal static class Headless
         hold.Set();
         host.Idle.Wait(TimeSpan.FromSeconds(5));
         try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
-        Say($"rendered {page} macro={macro} state={state} {bitmap.PixelWidth}x{bitmap.PixelHeight} font={FontOf(window)}");
+        Say($"rendered {page} macro={macro} state={state}{(hw.Length > 0 ? " hw=" + hw : "")} {bitmap.PixelWidth}x{bitmap.PixelHeight} font={FontOf(window)}");
         return 0;
     }
 
-    /// <summary>그림용 가짜 매크로: 정해 둔 기록 · 상태를 내놓고 그 모습에서 멈춰 있는다 (에뮬레이터는 안 건드린다).</summary>
-    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "")
+    /// <summary>
+    /// 그림용 가짜 매크로: 정해 둔 기록 · 상태를 내놓고 그 모습에서 멈춰 있는다 (에뮬레이터는 안 건드린다).
+    /// 숙제 사기도 가짜만 넘긴다 — 창이 진짜 요청을 만들어 넘겨도 에뮬레이터 · 장부는 안 쓴다.
+    /// </summary>
+    /// <param name="hw">가짜 숙제 사기가 끝나는 모습: done · stopped · warn (running · stopping 은 hold 까지 붙잡아 둠).</param>
+    /// <param name="hwHold">주면 숙제 사기가 이것을 기다렸다 끝난다 (단추 시험에서 「사는 중」 을 볼 때).</param>
+    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null)
     {
         var start = DateTime.Now.AddMinutes(-83).AddSeconds(-12);
         var reached = new ManualResetEventSlim();
@@ -228,7 +254,29 @@ internal static class Headless
             return Task.FromResult(new LiveOutcome(LiveResult.Ran, 27, []));
         }
 
-        var host = new MacroHost(Play);
+        Task<HomeworkRun> Buy(HomeworkRequest r, CancellationToken ct)
+        {
+            r.Say("결투장 입장권 구매 · 결투장으로 가요");
+            r.Say("결투장 입장권 구매 · 구매 창을 열었어요 (1/8 · 다음 15 루나)");
+            if (hw == "warn")
+            {
+                r.Say("다른 매크로가 이미 돌고 있어서 시작하지 않아요");
+                return Task.FromResult(new HomeworkRun(HomeworkResult.Busy, null, []));
+            }
+            if (hw is "running" or "stopping") hold.Wait(ct);
+            hwHold?.Wait(ct);
+            if (hw == "stopped")
+            {
+                r.Say("창 대신 모르는 화면이 나와서 멈춰요");
+                var stopped = new BuyOutcome([new ItemOutcome("arena_ticket", ItemState.Stopped, 0, 0, "")], 0, "창 대신 모르는 화면이 나와서 멈춰요");
+                return Task.FromResult(new HomeworkRun(HomeworkResult.Ran, stopped, []));
+            }
+            r.Say("결투장 입장권 구매 · 2번 샀어요 (3/8 · 35 루나)");
+            var bought = new BuyOutcome([new ItemOutcome("arena_ticket", ItemState.Done, 2, 35, "")], 35, "");
+            return Task.FromResult(new HomeworkRun(HomeworkResult.Ran, bought, []));
+        }
+
+        var host = new MacroHost(Play, homework: Buy);
         if (macro is "idle" or "nodata" || files.Data is null) return host;
         var emulator = Macros.Emulator(new AppSettings());
         host.Start(hooks => new LiveRequest
@@ -373,7 +421,8 @@ internal static class Headless
         Program.CreateApp();
         var files = GameFiles.Load();
         using var hold = new ManualResetEventSlim();
-        var host = DemoHost("running", files, hold);
+        using var hwHold = new ManualResetEventSlim();
+        var host = DemoHost("running", files, hold, hwHold: hwHold);
         var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
         var people = DemoPeople(Path.Combine(temp, "people"));
         var window = new MainWindow(store, settings, flow, host, files, people, animate: false);
@@ -435,7 +484,8 @@ internal static class Headless
             {
                 Step("reopen", () => window.Press("black"), "page=black");
                 Step("menu-homework", () => window.Press("homework"), "page=homework", "back=False", "title=일일 숙제");
-                Hw("hw-start", "", "tier=free", "counts=2/2/2/2/2/2/3/0", "total=825", "opt=guild_tool:gold", "guild=True", "dim=0", "freeDim=0", "head=[무과금 · 하루 825 루나]");
+                Hw("hw-start", "", "tier=free", "counts=2/2/2/2/2/2/3/0", "total=825", "opt=guild_tool:gold", "guild=True", "dim=0", "freeDim=0", "head=[무과금 · 하루 825 루나]",
+                    "auto=arena_ticket:False", "card=blocked", "go=오늘 숙제 하기:False", "cardSub=[던전 매크로가 멈춘 뒤에 할 수 있어요]");
                 Hw("hw-mid", "tier:mid", "tier=mid", "counts=4/2/4/4/2/3/3/1", "total=1,895", "opt=guild_tool:top", "sides=[4/2/4/4 · 1,080 루나|250 루나|45 루나|520 루나]", "head=[중과금 · 하루 1,895 루나]");
                 Hw("hw-plus", "plus:arena_ticket", "tier=custom", "total=1,925", "head=[직접 고름 · 하루 1,925 루나]");
                 Hw("hw-minus", "minus:arena_ticket", "tier=mid", "total=1,895");
@@ -443,10 +493,14 @@ internal static class Headless
                 Hw("hw-guild-off", "guild", "guild=False", "dim=2", "freeDim=1", "total=1,375", "|길드 없음]");
                 Hw("hw-guild-locked-plus", "plus:guild_donate", "counts=4/2/4/4/2/3/3/1", "total=1,375");
                 Hw("hw-max", "plus:dungeon_extra", "counts=4/2/4/4/2/3/3/1");
+                // 자동으로 사기: 확인한 숙제(결투장)에만 스위치 · 던전이 도는 중엔 「오늘 숙제 하기」 를 못 누름
+                Hw("hw-auto-on", "auto:arena_ticket", "auto=arena_ticket:True", "card=blocked", "go=오늘 숙제 하기:False", "cardTitle=[오늘 할 것 1개 · 최대 45 루나]");
+                Hw("hw-go-blocked", "go", "card=blocked", "cancel=False");
                 var hw = store.Load().Homework;
-                bool hwSaved = !hw.Guild && hw.Options?.GetValueOrDefault("guild_tool") == "gold" && hw.Counts?.GetValueOrDefault("realm_monster") == 4;
+                bool hwSaved = !hw.Guild && hw.Options?.GetValueOrDefault("guild_tool") == "gold" && hw.Counts?.GetValueOrDefault("realm_monster") == 4
+                               && hw.AutoBuy is ["arena_ticket"];
                 if (!hwSaved) failed++;
-                Say($"{(hwSaved ? "" : "FAIL ")}saved homework tier={hw.Tier} guild={hw.Guild} tool={hw.Options?.GetValueOrDefault("guild_tool")}");
+                Say($"{(hwSaved ? "" : "FAIL ")}saved homework tier={hw.Tier} guild={hw.Guild} tool={hw.Options?.GetValueOrDefault("guild_tool")} auto={string.Join(",", hw.AutoBuy ?? [])}");
                 Step("menu-dungeon-from-homework", () => window.Press("dungeon"), "page=dungeon", "title=던전");
             }
 
@@ -519,6 +573,43 @@ internal static class Headless
             if (files.Homework is not null) Hw("import-homework", "", "tier=heavy", "counts=6/6/6/6/2/5/5/1", "total=3,665", "guild=True", "opt=guild_tool:top", "dim=0");
             Check("import-empty-folder", window.ImportFrom(Path.Combine(temp, "nothing")), "blacklist.json 이 없어요");
 
+            // 대신 사기 (던전이 멈춘 뒤 · 옛 판 가져오기는 켜 둔 「자동으로 사기」 를 그대로 둠 · 사기는 가짜)
+            if (files.Homework is not null)
+            {
+                window.Press("homework");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Hw("auto-ready", "", "auto=arena_ticket:True", "card=ready", "cardTitle=[오늘 할 것 1개 · 최대 115 루나]", "go=오늘 숙제 하기:True", "cancel=False", "results=0", "locked=False");
+                Hw("auto-confirm", "go", "card=confirm", "cardTitle=[정말 살까요?]", "go=사기 시작:True", "cancel=True", "pill=확인");
+                Hw("auto-cancel", "cancel", "card=ready", "cancel=False");
+                Hw("auto-confirm-again", "go", "card=confirm");
+                Hw("auto-edit-closes", "minus:arena_ticket", "card=ready", "cardTitle=[오늘 할 것 1개 · 최대 75 루나]");     // 고치면 확인은 닫힘
+                Hw("auto-confirm-esc", "go", "card=confirm");
+                window.PressKey(Key.Escape, inNameBox: false, source);
+                Hw("auto-esc", "", "card=ready", "cancel=False");
+                Hw("auto-confirm-start", "go", "card=confirm");
+                window.Press("hw:go");      // 사기 시작
+                Pump(TimeSpan.FromSeconds(3), () => host.Snapshot().TotalLines >= 2);
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+                Hw("auto-running", "", "card=running", "pill=사는 중", "go=멈추기:True", "locked=True", "cardSub=[결투장 입장권 구매 · 구매 창을 열었어요 (1/8 · 다음 15 루나)]");
+                Hw("auto-locked-switch", "auto:arena_ticket", "auto=arena_ticket:True");      // 사는 동안엔 못 끔
+                Check("update-waits", $"busy={flow.IsBusy()}", "busy=True");
+                window.Press("dungeon");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("dungeon-while-buying", window.Describe(), "button=멈추기", "pill=숙제 사는 중", "title=일일 숙제를 사는 중이에요");
+                window.Press("homework");
+                hwHold.Set();
+                Pump(TimeSpan.FromSeconds(5), () => !host.Running);
+                Pump(TimeSpan.FromMilliseconds(200), () => false);
+                Hw("auto-done", "", "card=done", "pill=끝났어요", "cardTitle=[다 샀어요 · 35 루나 썼어요]", "results=1", "locked=False", "go=오늘 숙제 하기:True");
+                window.Press("dungeon");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("dungeon-after-buying", window.Describe(), "button=시작하기", "enabled=True", "pill=멈춰 있어요", "sub=", "cycles=");
+                if (window.Describe().Contains("샀어요", StringComparison.Ordinal)) { failed++; Say("FAIL dungeon-after-buying: 던전 띠에 숙제 결과가 남음"); }
+                window.Press("homework");
+                Hw("auto-after-edit", "plus:arena_ticket", "card=ready", "results=1");     // 고치면 제목은 다시 「오늘 할 것」 · 아래 줄은 그대로
+                Hw("auto-off", "auto:arena_ticket", "auto=arena_ticket:False", "card=none", "go=오늘 숙제 하기:False");
+            }
+
             // 장부 자체가 그렇게 바뀌었나
             string names = string.Join(",", people.Black().Select(p => p.Name.Length > 0 ? p.Name : "(그림만)"));
             bool ledger = names == "꿀떡,(그림만),식혜,유자차,단팥죽";
@@ -530,10 +621,48 @@ internal static class Headless
         finally
         {
             hold.Set();
+            hwHold.Set();
             host.Idle.Wait(TimeSpan.FromSeconds(5));
             window.Close();
             try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
         }
+    }
+
+    /// <summary>
+    /// 일일 숙제 대신 사기를 **누르지 않고** 돌려 본다: 창과 같은 조립(Macros.Homework) · 진짜 손잡이 · 진짜 세션.
+    /// 잠금 → 점검(900 x 1600) → 글자 읽기 → 자료 확인 뒤 지금 화면과 첫 숙제까지 갈 길만 적는다. 장부 · 설정 파일은 안 건드린다.
+    /// </summary>
+    private static int HomeworkLook(string[] args)
+    {
+        int seconds = int.TryParse(Value(args, "--seconds"), out var n) && n is >= 5 and <= 120 ? n : 30;
+        var files = GameFiles.Load();
+        if (files.Homework is null)
+        {
+            Say("homework-table missing " + files.HomeworkProblem);
+            return 2;
+        }
+        var items = new List<BuyRequest>();
+        foreach (var part in (Value(args, "--items") ?? "arena_ticket:1").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var kv = part.Split(':');
+            if (kv.Length != 2 || !int.TryParse(kv[1], NumberStyles.None, CultureInfo.InvariantCulture, out int want) || files.Homework.Item(kv[0]) is null)
+            {
+                Say("bad --items " + part);
+                return 2;
+            }
+            items.Add(new BuyRequest(kv[0], want));
+        }
+        var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false, LdDir = Value(args, "--ld-dir") };
+        var host = new MacroHost(homework: HomeworkSession.RunAsync) { OnLine = line => Say("line " + line) };
+        host.StartHomework(hooks => Macros.Homework(files, settings, hooks, items, press: false));
+        if (!host.Idle.Wait(TimeSpan.FromSeconds(seconds)))
+        {
+            host.Stop();
+            host.Idle.Wait(TimeSpan.FromSeconds(10));
+        }
+        var s = host.Snapshot();
+        Say($"result {s.Homework?.Result.ToString() ?? "none"}{(s.Problem.Length > 0 ? " problem=" + s.Problem : "")}");
+        return s.Homework?.Result == HomeworkResult.Looked ? 0 : 1;
     }
 
     /// <summary>창 없이 키 누르기를 만들 때 쓰는 빈 입력 출처 (KeyEventArgs 가 출처를 요구한다).</summary>

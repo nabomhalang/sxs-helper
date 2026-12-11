@@ -5,9 +5,11 @@ namespace Sxs.Core.Homework;
 /// <summary>숙제 한 줄: 이름 / 설명 · 「확인 전」 · 등급 · 드는 루나 · − n +.</summary>
 /// <param name="Cost">「안 해요」 · 「무료」 · 「N 루나」 (길드가 없어 빠진 줄은 빈칸).</param>
 /// <param name="PlusTip">+ 에 올리면 보이는 말 (다음 번 값 · 하루 최대).</param>
+/// <param name="CanAuto">「자동으로 사기」 줄이 있나 (실제 게임에서 끝까지 본 흐름만).</param>
+/// <param name="Auto">「자동으로 사기」 를 켰나.</param>
 public sealed record HomeworkRowView(
     string Id, string Name, string Sub, string Unsure, IReadOnlyList<HomeworkOption> Options, string OptionId,
-    int Count, string Cost, bool On, bool CanMinus, bool CanPlus, string PlusTip);
+    int Count, string Cost, bool On, bool CanMinus, bool CanPlus, string PlusTip, bool CanAuto, bool Auto);
 
 /// <summary>묶음 하나 (재료 비경 · 일일 던전 · 결투장 · 길드): 제목 · 오른쪽 합계 · 줄들.</summary>
 /// <param name="GuildSwitchBefore">「길드에 들어가 있어요」 스위치 줄을 이 숙제 줄 앞에 (없으면 빈칸).</param>
@@ -76,6 +78,8 @@ public static class HomeworkViews
             : n < prices.Count ? (prices[n] == 0 ? "다음 번은 무료예요" : $"다음 번은 {HomeworkPlan.Luna(prices[n])}예요")
             : item.Limit > prices.Count ? $"값을 아는 건 {prices.Count}번까지예요 · 게임에서는 하루 {item.Limit}번까지"
             : $"하루에 {prices.Count}번까지예요";
-        return new HomeworkRowView(item.Id, item.Name, item.Sub, item.Unsure, item.Options, optionId ?? "", n, costText, on, on && n > 0, on && n < prices.Count, tip);
+        bool canAuto = HomeworkPlan.CanAutoBuy(item);
+        return new HomeworkRowView(item.Id, item.Name, item.Sub, item.Unsure, item.Options, optionId ?? "", n, costText, on, on && n > 0, on && n < prices.Count, tip,
+            canAuto, canAuto && s.AutoBuy!.Contains(item.Id, StringComparer.Ordinal));
     }
 }

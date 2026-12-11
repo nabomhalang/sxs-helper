@@ -34,19 +34,24 @@ internal static class HomeworkCommand
         var other => throw new ArgumentException($"--press 에는 yes 만 쓸 수 있어요 (받은 것: {other}). 안 주면 누르지 않고 보기만 해요."),
     };
 
-    /// <summary>잠금 · 점검(찾기 · 켜짐 · 한 장 찍어 900 x 1600 인지) · 멈추기(Ctrl+C · --stop-file · --seconds). 못 하면 null (까닭은 이미 적음).</summary>
-    private static Session? Open(Args a, bool press)
+    /// <summary>시각을 붙여 화면에 · (주면) --log 파일에.</summary>
+    private static Action<string> Sayer(Args a, SystemClock clock)
     {
-        var options = Probe.EmulatorFrom(a);
-        var clock = new SystemClock();
         string? logFile = a.Get("log");
-        void Say(string line)
+        return line =>
         {
             string stamped = $"{clock.Now:HH:mm:ss}  {line}";
             Console.WriteLine(stamped);
             if (logFile is not null) File.AppendAllText(logFile, stamped + Environment.NewLine, new UTF8Encoding(false));
-        }
+        };
+    }
 
+    private static IRandom RandomFrom(Args a) =>
+        a.Get("seed") is { } seed ? new SystemRandom(int.Parse(seed, CultureInfo.InvariantCulture)) : new SystemRandom();
+
+    /// <summary>멈추기: Ctrl+C · --stop-file · --seconds (누를 때 기본 600초 · 보기만 60초).</summary>
+    private static Func<bool> Stopper(Args a, bool press, SystemClock clock)
+    {
         int seconds = a.Int("seconds", press ? 600 : 60);
         bool stop = false;
         Console.CancelKeyPress += (_, e) =>
@@ -69,11 +74,20 @@ internal static class HomeworkCommand
             if (until is { } at && clock.Now >= at) stop = true;
             return stop;
         }
+        return StopRequested;
+    }
 
+    /// <summary>잠금 · 점검(찾기 · 켜짐 · 한 장 찍어 900 x 1600 인지) · 멈추기(Ctrl+C · --stop-file · --seconds). 못 하면 null (까닭은 이미 적음).</summary>
+    private static Session? Open(Args a, bool press)
+    {
+        var options = Probe.EmulatorFrom(a);
+        var clock = new SystemClock();
+        var say = Sayer(a, clock);
+        var stopRequested = Stopper(a, press, clock);
         var held = EmulatorLock.TryTake(options);
         if (held is null)
         {
-            Say("다른 매크로가 에뮬레이터를 쓰고 있어서 시작하지 않아요");
+            say("다른 매크로가 에뮬레이터를 쓰고 있어서 시작하지 않아요");
             return null;
         }
         var emulator = EmulatorFactory.Create(options, new SystemHost());
@@ -81,7 +95,7 @@ internal static class HomeworkCommand
         if (report.Result != ProbeResult.Ok || report.Shot?.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight })
         {
             foreach (var line in report.Lines) Console.Error.WriteLine($"(점검: {line})");
-            Say("에뮬레이터를 쓸 수 없거나 화면 크기가 900 x 1600 이 아니라서 시작하지 않아요");
+            say("에뮬레이터를 쓸 수 없거나 화면 크기가 900 x 1600 이 아니라서 시작하지 않아요");
             held.Dispose();
             return null;
         }
@@ -90,9 +104,9 @@ internal static class HomeworkCommand
             Emulator = emulator,
             Lock = held,
             Clock = clock,
-            Random = a.Get("seed") is { } seed ? new SystemRandom(int.Parse(seed, CultureInfo.InvariantCulture)) : new SystemRandom(),
-            Say = Say,
-            StopRequested = StopRequested,
+            Random = RandomFrom(a),
+            Say = say,
+            StopRequested = stopRequested,
         };
     }
 
@@ -206,34 +220,49 @@ internal static class HomeworkCommand
             return 2;
         }
 
-        using var s = Open(a, press);
-        if (s is null) return 3;
-        if (!press)
+        // 창과 같은 길 (HomeworkSession): 잠금 → 점검 → 보기만 · 사기
+        var options = Probe.EmulatorFrom(a);
+        var clock = new SystemClock();
+        var say = Sayer(a, clock);
+        if (press) say(mode == BuyMode.Buy ? "실제로 사요 (멈추려면 Ctrl+C 또는 --stop-file)" : "열어 보기만 해요 — 사는 단추 · 수량 「+」 · 확인은 안 눌러요");
+        var run = HomeworkSession.RunAsync(new HomeworkRequest
         {
-            var first = table.Item(requests[0].Item)!.Buy;
-            LookOnly(s, atlas, first?.Screen);
-            return 0;
-        }
-
-        s.Say(mode == BuyMode.Buy ? "실제로 사요 (멈추려면 Ctrl+C 또는 --stop-file)" : "열어 보기만 해요 — 사는 단추 · 수량 「+」 · 확인은 안 눌러요");
-        var buyer = new HomeworkBuyer(new BuyerParts
-        {
-            Navigator = NavigatorFor(s, atlas, a),
             Table = table,
+            Atlas = atlas,
             Shop = shop,
+            Items = requests,
+            Emulator = EmulatorFactory.Create(options, new SystemHost()),
+            TakeLock = () => EmulatorLock.TryTake(options),
             Reader = new WindowsShopTextReader(ocr),
-            Ledger = ledgerPath is null ? new MemoryLedger() : new FileLedger(ledgerPath),
-            Clock = s.Clock,
-            Random = s.Random,
-            Say = s.Say,
-            StopRequested = s.StopRequested,
+            Ledger = () => ledgerPath is null ? new MemoryLedger() : new FileLedger(ledgerPath),
+            Clock = clock,
+            Random = RandomFrom(a),
+            Say = say,
+            StopRequested = Stopper(a, press, clock),
+            Press = press,
             Mode = mode,
             AllowUnverified = unverified,
-        });
-        var outcome = buyer.RunAsync(requests).GetAwaiter().GetResult();
-        foreach (var item in outcome.Items) s.Say($"[{item.Item}] {item.State} · {item.Bought}번 · {item.Luna} 루나 · {item.Note}");
-        s.Say(outcome.Stop.Length > 0 ? $"멈춤: {outcome.Stop}" : $"끝 · 이번에 쓴 루나 {outcome.Luna}");
-        return outcome.Stop.Length > 0 ? 1 : 0;
+            MaxWrong = a.Int("max-wrong", 3),
+        }).GetAwaiter().GetResult();
+        if (run.Result is not (HomeworkResult.Ran or HomeworkResult.Looked))
+            foreach (var line in run.Checks) Console.Error.WriteLine($"(점검: {line})");
+        switch (run.Result)
+        {
+            case HomeworkResult.Ran:
+                var outcome = run.Outcome!;
+                foreach (var item in outcome.Items) say($"[{item.Item}] {item.State} · {item.Bought}번 · {item.Luna} 루나 · {item.Note}");
+                say(outcome.Stop.Length > 0 ? $"멈춤: {outcome.Stop}" : $"끝 · 이번에 쓴 루나 {outcome.Luna}");
+                return outcome.Stop.Length > 0 ? 1 : 0;
+            case HomeworkResult.Looked:
+                say("(보기만 했어요. 실제로 하려면 --press yes)");
+                return 0;
+            case HomeworkResult.Nothing:
+                return 0;
+            case HomeworkResult.BadData or HomeworkResult.NoReader:
+                return 2;
+            default:
+                return 3;
+        }
     }
 
     private static string? BuyerCheck(HomeworkTable table, Atlas atlas, ShopLayouts shop) =>

@@ -511,7 +511,7 @@
               </Grid>
             </Grid>
 
-            <!-- ===== 일일 숙제: 왼쪽 = 과금 단계 · 숙제 줄(− n +) / 오른쪽 = 오늘 드는 루나 · 루나 안 드는 숙제. 숙제 줄은 data\homework.toml 을 읽어 코드에서 만든다 ===== -->
+            <!-- ===== 일일 숙제: 왼쪽 = 과금 단계 · 숙제 줄(− n + · 「자동으로 사기」) / 오른쪽 = 오늘 드는 루나 · 대신 사기 · 루나 안 드는 숙제. 숙제 줄은 data\homework.toml 을 읽어 코드에서 만든다 ===== -->
             <Grid x:Name="PageHomework" Grid.Row="2" Visibility="Collapsed">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="460*" MinWidth="336" MaxWidth="480"/>
@@ -535,8 +535,9 @@
 
               <!-- 오른쪽 칸: 보통은 창 높이에 맞추고 목록만 굴러간다. 창이 낮으면(목록이 두어 줄도 안 남으면) 칸 전체가 굴러간다 -->
               <ScrollViewer x:Name="HwSide" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-              <Grid Height="{Binding ViewportHeight, ElementName=HwSide}" MinHeight="440">
+              <Grid Height="{Binding ViewportHeight, ElementName=HwSide}" MinHeight="660">
                 <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="Auto"/>
                   <RowDefinition Height="*"/>
@@ -552,9 +553,36 @@
                     <StackPanel x:Name="HwBreak"/>
                   </StackPanel>
                 </Border>
-                <TextBlock Grid.Row="1" Text="루나 안 드는 숙제" Style="{StaticResource GroupHead}" Margin="4,20,0,7"/>
+                <!-- 대신 사기: 「자동으로 사기」 를 켠 숙제를 한 번에 산다. 누르면 한 번 더 묻고(창 안에서), 사는 중엔 멈추기 -->
+                <Border x:Name="HwAuto" Grid.Row="1" Style="{StaticResource Group}" CornerRadius="16" Padding="20,16,20,16" Margin="0,14,0,0">
+                  <StackPanel>
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <Ellipse x:Name="HwAutoDot" Width="7" Height="7" Fill="{StaticResource Gray}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="HwAutoPill" Foreground="{StaticResource Ink}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      </StackPanel>
+                      <TextBlock Text="대신 사기" Style="{StaticResource Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <TextBlock x:Name="HwAutoTitle" Foreground="{StaticResource Ink}" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="22" MaxHeight="44" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="HwAutoSub" Style="{StaticResource Label}" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="18" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                    <Grid Margin="0,14,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <Button x:Name="HwAutoGo" Style="{StaticResource BtnPri}" Content="오늘 숙제 하기"/>
+                      <Button x:Name="HwAutoCancel" Grid.Column="1" Style="{StaticResource Btn}" Content="취소" Margin="8,0,0,0" Visibility="Collapsed"/>
+                    </Grid>
+                    <StackPanel x:Name="HwAutoResults" Margin="0,14,0,0" Visibility="Collapsed">
+                      <Border Height="1" Background="{StaticResource Hair}" Margin="0,0,0,10"/>
+                      <TextBlock x:Name="HwAutoHead" Style="{StaticResource Label}" Margin="0,0,0,2"/>
+                      <StackPanel x:Name="HwAutoLines"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="2" Text="루나 안 드는 숙제" Style="{StaticResource GroupHead}" Margin="4,20,0,7"/>
                 <!-- 설명은 목록 바로 아래에 붙는다. 목록이 길면 목록만 굴러가고 설명은 그대로 보인다 -->
-                <DockPanel Grid.Row="2" VerticalAlignment="Top">
+                <DockPanel Grid.Row="3" VerticalAlignment="Top">
                   <TextBlock x:Name="HwNote" DockPanel.Dock="Bottom" Style="{StaticResource Foot}" Margin="4,9,4,0"/>
                   <Border Style="{StaticResource Group}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">

@@ -31,4 +31,7 @@ public static class AppPaths
 
     /// <summary>모르는 화면을 모아 두는 곳 (찍은 화면 그대로 — 다른 사람 닉네임이 찍힐 수 있다 · 이 PC 에만).</summary>
     public static string UnknownDir => Path.Combine(DataRoot, "captures", "unknown");
+
+    /// <summary>일일 숙제를 대신 산 장부 (누르기 직전 · 다시 열어 본 횟수 — 같은 날 두 번 사지 않게 · 이 PC 에만).</summary>
+    public static string HomeworkLedger => Path.Combine(DataRoot, "homework.jsonl");
 }

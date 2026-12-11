@@ -19,6 +19,9 @@ public sealed record HomeworkSettings
 
     /// <summary>길드에 들어가 있다 (끄면 길드 숙제를 뺀다).</summary>
     public bool Guild { get; init; } = true;
+
+    /// <summary>「자동으로 사기」 를 켠 숙제 id (처음엔 비어 있음 = 다 꺼짐). 실제 게임에서 확인한 흐름(verified)만 남는다.</summary>
+    public IReadOnlyList<string>? AutoBuy { get; init; }
 }
 
 /// <summary>
@@ -48,7 +51,36 @@ public static class HomeworkPlan
             int n = s.Counts is { } c && c.TryGetValue(item.Id, out var savedCount) ? savedCount : item.PresetFor(baseTier);
             counts[item.Id] = Clamp(item, options.GetValueOrDefault(item.Id), n);
         }
-        return new HomeworkSettings { Counts = counts, Options = options, Guild = s.Guild, Tier = Match(table, counts, options) };
+        var auto = table.Paid.Where(i => CanAutoBuy(i) && s.AutoBuy?.Contains(i.Id, StringComparer.Ordinal) == true).Select(i => i.Id).ToList();
+        return new HomeworkSettings { Counts = counts, Options = options, Guild = s.Guild, Tier = Match(table, counts, options), AutoBuy = auto };
+    }
+
+    /// <summary>창에서 「자동으로 사기」 를 켤 수 있는 숙제: 대신 사는 흐름이 있고 실제 게임에서 끝까지 본 것(verified)만.</summary>
+    public static bool CanAutoBuy(HomeworkItem item) => item.Buy is { Verified: true };
+
+    /// <summary>「자동으로 사기」 켜기 · 끄기 (켤 수 없는 숙제면 그대로).</summary>
+    public static HomeworkSettings SetAutoBuy(HomeworkTable table, HomeworkSettings s, string itemId, bool on)
+    {
+        s = Normalize(table, s);
+        if (table.Item(itemId) is not { } item || !CanAutoBuy(item)) return s;
+        var ids = s.AutoBuy!.Where(id => id != itemId).ToList();
+        if (on) ids.Add(itemId);
+        return Normalize(table, s with { AutoBuy = ids });
+    }
+
+    /// <summary>「오늘 숙제 하기」 가 살 것: 자동으로 사기를 켰고 · 하는 숙제이고(길드) · 횟수가 1 이상인 숙제를 표 순서대로 (그날 그 횟수까지).</summary>
+    public static IReadOnlyList<BuyRequest> AutoRequests(HomeworkTable table, HomeworkSettings s)
+    {
+        s = Normalize(table, s);
+        return table.Paid.Where(i => s.AutoBuy!.Contains(i.Id, StringComparer.Ordinal) && IsOn(i, s) && s.Counts![i.Id] > 0)
+            .Select(i => new BuyRequest(i.Id, s.Counts![i.Id])).ToList();
+    }
+
+    /// <summary>자동으로 사는 것을 처음부터 다 샀을 때의 루나 (이미 산 만큼은 빼고 사서 실제로는 이보다 적거나 같다).</summary>
+    public static int AutoCost(HomeworkTable table, HomeworkSettings s)
+    {
+        s = Normalize(table, s);
+        return AutoRequests(table, s).Sum(r => Cost(table.Item(r.Item)!, s.Options!.GetValueOrDefault(r.Item), r.Want));
     }
 
     /// <summary>단계를 누름: 그 단계의 기본 횟수 · 등급. 「직접」 이면 횟수는 그대로.</summary>
