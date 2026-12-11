@@ -162,6 +162,54 @@ public partial class MainWindow : Window
     internal string Describe() =>
         $"button={StartBtn.Content} enabled={StartBtn.IsEnabled} pill={PillText.Text} title={Korean.Plain(ScreenText.Text)} sub={Korean.Plain(ScreenSub.Text)} cycles={CyclesText.Text} shown={LogPanel.Children.Count}";
 
+    // ───── 창 없이 블랙리스트 화면 단추를 눌러 볼 때 (--click-black) ─────
+
+    /// <summary>지금 보이는 화면 · 블랙리스트 화면의 칸들을 한 줄로.</summary>
+    internal string DescribeBlack()
+    {
+        string page = PageBlack.Visibility == Visibility.Visible ? "black" : PageSettings.Visibility == Visibility.Visible ? "settings" : "dungeon";
+        static int Rows(Panel panel) => panel.Children.OfType<Border>().Count(b => b.Child is Grid);
+        string msg = BlackMsg.Visibility == Visibility.Visible ? Korean.Plain(BlackMsg.Text) : "";
+        return $"page={page} back={BackBtn.Visibility == Visibility.Visible} title={PageTitle.Text} blocked={BlockedCount.Text} rows={Rows(BlockedPanel)} seen={Rows(SeenPanel)} " +
+               $"row={BlackCountText.Text} rowEnabled={BlackBtn.IsEnabled} settingsLocked={!SettingsPanel.IsEnabled} name=[{BlackName.Text}] msg=[{msg}]";
+    }
+
+    /// <summary>차단한 사람(seen=false) · 최근 만난 사람(seen=true) 목록에서 이름이 title 인 줄의 단추. 없으면 null.</summary>
+    internal Button? PersonButton(bool seen, string title) =>
+        (seen ? SeenPanel : BlockedPanel).Children.OfType<Border>()
+            .Select(b => b.Child as Grid)
+            .Where(g => g?.Children.OfType<StackPanel>().FirstOrDefault()?.Children.OfType<TextBlock>().FirstOrDefault()?.Text == title)
+            .Select(g => g!.Children.OfType<Button>().FirstOrDefault())
+            .FirstOrDefault();
+
+    /// <summary>이름으로 단추를 누른다: black · back · add · import 는 Click, dungeon · settings 는 왼쪽 메뉴를 고른 것처럼.</summary>
+    internal void Press(string what)
+    {
+        var click = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
+        switch (what)
+        {
+            case "black": BlackBtn.RaiseEvent(click); break;
+            case "back": BackBtn.RaiseEvent(click); break;
+            case "add": BlackAdd.RaiseEvent(click); break;
+            case "dungeon":
+                NavDungeon.IsChecked = true;
+                NavDungeon.RaiseEvent(click);
+                break;
+            case "settings": NavSettings.IsChecked = true; break;
+            default: throw new ArgumentException("모르는 단추: " + what);
+        }
+    }
+
+    internal void TypeName(string text) => BlackName.Text = text;
+
+    /// <summary>키를 누른 것처럼: 이름 칸에서는 KeyDown, 그 밖에는 창의 PreviewKeyDown.</summary>
+    internal void PressKey(Key key, bool inNameBox, PresentationSource source)
+    {
+        var e = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = inNameBox ? Keyboard.KeyDownEvent : Keyboard.PreviewKeyDownEvent };
+        if (inNameBox) BlackName.RaiseEvent(e);
+        else RaiseEvent(e);
+    }
+
     /// <summary>창 없이 그림으로 뽑을 때: 에뮬레이터 상태 줄.</summary>
     internal void ShowEmulatorState(bool? running, string problem) => RenderEmulator(running, problem);
 
@@ -304,9 +352,14 @@ public partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if (!_flow.SheetOpen) return;
-        if (e.Key == Key.Escape && SheetSecondary.IsVisible) { SheetBack(); e.Handled = true; }
-        else if (e.Key == Key.Escape && _blackOpen && !_sheetShown) { CloseBlack(); e.Handled = true; }
+        if (e.Key != Key.Escape) return;
+        if (_flow.SheetOpen || _sheetShown)
+        {
+            // 알림 창이 떠 있으면 Esc 는 알림 창에만 (뒤 화면은 그대로)
+            if (SheetSecondary.IsVisible) { SheetBack(); e.Handled = true; }
+            return;
+        }
+        if (_blackOpen) { CloseBlack(); e.Handled = true; }
     }
 
     // ───── 던전 화면: 칸 채우기 · 고른 것 저장 ─────
@@ -839,8 +892,10 @@ public partial class MainWindow : Window
         {
             Foot("지금 쓰는 블랙리스트 폴더예요. PowerShell 판 매크로 폴더를 골라 주세요.", warn: true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e)
         {
+            // 무슨 까닭이든 창은 그대로 두고 까닭을 보여 준다
+            if (e is not (IOException or UnauthorizedAccessException)) CrashLog.Write(e);
             Foot("가져오지 못했어요 · " + e.Message, warn: true);
         }
         RenderBlackCount();

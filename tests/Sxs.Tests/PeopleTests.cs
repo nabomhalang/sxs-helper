@@ -322,6 +322,40 @@ public sealed class PeopleStoreTests : IDisposable
         Assert.Equal(4, _store.Black().Count);
     }
 
+    /// <summary>
+    /// PowerShell 5.1 이 옛 판 코드(lib\blacklist.ps1 의 Add-BlackName · Add-Seen · Add-BlackFromSeen) 그대로 적은 폴더.
+    /// 이름은 지어낸 것 · 이름 그림은 System.Drawing 으로 그 이름을 그린 것 (Fixtures\ps-blacklist).
+    /// </summary>
+    private static string PsFolder(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "ps-blacklist", name);
+
+    [Fact]
+    public void PowerShell_판이_적은_블랙리스트를_그대로_가져온다()
+    {
+        // one = 적은 이름 한 명 (한 명짜리 목록)
+        Assert.Equal(new ImportResult(1, 1, 0), _store.Import(PsFolder("one"), Now));
+        // two = 최근 만난 사람에서 고른 사람(이름 그림 + 글자) · 글자를 못 읽은 사람(그림만) · 적은 이름
+        Assert.Equal(new ImportResult(3, 3, 0), _store.Import(PsFolder("two"), Now));
+
+        var black = _store.Black();
+        Assert.Equal(["호떡", "유자차", "", "식혜"], black.Select(p => p.Name));
+        Assert.Equal([false, true, true, false], black.Select(p => p.Sig.Length > 0));
+        Assert.All(black, p => Assert.Equal("", p.From));
+        Assert.Equal("2026-12-11T11:43:47.0230001+09:00", black[1].Added);     // 넣은 때는 옛 판에 적힌 대로
+        // 옮겨 온 이름 그림이 읽히고, 옛 폴더의 그림과 같다
+        var old = new PeopleStore(PsFolder("two"), readOnly: true).Black();
+        for (int i = 0; i < 2; i++)
+        {
+            var mine = _store.BlackSig(black[i + 1]);
+            Assert.NotNull(mine);
+            Assert.Equal(new PeopleStore(PsFolder("two"), readOnly: true).BlackSig(old[i])!.Fingerprint(), mine.Fingerprint());
+        }
+
+        // 다시 가져오면 다 건너뛴다
+        Assert.Equal(new ImportResult(3, 0, 3), _store.Import(PsFolder("two"), Now));
+        Assert.Equal(new ImportResult(1, 0, 1), _store.Import(PsFolder("one"), Now));
+        Assert.Equal(4, _store.Black().Count);
+    }
+
     [Fact]
     public void 가져올_때_옛_폴더의_깨진_파일은_건드리지_않는다()
     {

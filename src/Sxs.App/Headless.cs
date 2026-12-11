@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
@@ -45,6 +46,7 @@ internal static class Headless
                 case "--render": code = Render(args); return true;
                 case "--look": code = Look(args); return true;
                 case "--drive": code = Drive(args); return true;
+                case "--click-black": code = ClickBlack(); return true;
                 default: return false;
             }
         }
@@ -343,6 +345,92 @@ internal static class Headless
         {
             try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
         }
+    }
+
+    /// <summary>
+    /// 화면에 안 뜨는 창에서 블랙리스트 화면 단추를 차례로 눌러 본다 (매크로가 도는 중인 모습 · 지어낸 이름 장부 · 진짜 장부는 안 건드림).
+    /// 줄마다 「무엇을 눌렀나 · 창에 보이는 것」 을 적고, 기대와 다르면 「FAIL」. 끝난 값: 다 맞으면 0 · 아니면 1.
+    /// </summary>
+    private static int ClickBlack()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-click-" + Guid.NewGuid().ToString("N"));
+        var store = new SettingsStore(Path.Combine(temp, "settings.json"));
+        var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
+        Program.CreateApp();
+        var files = GameFiles.Load();
+        using var hold = new ManualResetEventSlim();
+        var host = DemoHost("running", files, hold);
+        var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
+        var people = DemoPeople(Path.Combine(temp, "people"));
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false);
+        var source = new NoSource();
+        int failed = 0;
+
+        void Step(string what, Action act, params string[] want)
+        {
+            act();
+            Pump(TimeSpan.FromMilliseconds(150), () => false);
+            string now = window.DescribeBlack();
+            var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+            if (missing.Count > 0) failed++;
+            Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+        }
+        void PressPerson(bool seen, string title, string button, bool enabled = true)
+        {
+            var b = window.PersonButton(seen, title);
+            string got = b is null ? "없음" : $"{b.Content} {(b.IsEnabled ? "켜짐" : "꺼짐")}";
+            string want = $"{button} {(enabled ? "켜짐" : "꺼짐")}";
+            if (got != want) { failed++; Say($"FAIL {title} 단추: {got} · 기대: {want}"); return; }
+            if (enabled) b!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
+
+        try
+        {
+            Pump(TimeSpan.FromMilliseconds(300), () => false);
+            Step("start", () => { }, "page=dungeon", "row=3명", "rowEnabled=True", "settingsLocked=" + (files.Data is not null));
+            Step("open", () => window.Press("black"), "page=black", "back=True", "title=블랙리스트", "blocked=3명", "rows=3", "seen=9");
+            Step("add-same", () => { window.TypeName("호떡"); window.Press("add"); }, "blocked=3명", "msg=[「호떡」 님은 이미 있어요]");
+            Step("add-empty", () => { window.TypeName("  "); window.Press("add"); }, "blocked=3명", "msg=[이름을 적어 주세요]");
+            Step("enter", () => { window.TypeName("식혜"); window.PressKey(Key.Enter, inNameBox: true, source); }, "blocked=4명", "rows=4", "name=[]", "msg=[「식혜」 님을 넣었어요]");
+            PressPerson(seen: true, "식혜", "차단됨", enabled: false);         // 이름이 같으면 「차단됨」
+            PressPerson(seen: true, "유자차", "차단");
+            Step("block", () => { }, "blocked=5명", "rows=5");
+            PressPerson(seen: true, "유자차", "차단됨", enabled: false);
+            PressPerson(seen: false, "호떡", "빼기");
+            Step("remove", () => { }, "blocked=4명", "rows=4");
+            Step("back", () => window.Press("back"), "page=dungeon", "back=False", "title=던전", "row=4명");
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("esc", () => window.PressKey(Key.Escape, inNameBox: false, source), "page=dungeon", "back=False");
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("menu-settings", () => window.Press("settings"), "page=settings", "back=False");
+            Step("menu-dungeon", () => window.Press("dungeon"), "page=dungeon");
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("menu-dungeon-again", () => window.Press("dungeon"), "page=dungeon", "back=False");
+
+            // 장부 자체가 그렇게 바뀌었나
+            string names = string.Join(",", people.Black().Select(p => p.Name.Length > 0 ? p.Name : "(그림만)"));
+            bool ledger = names == "꿀떡,(그림만),식혜,유자차";
+            if (!ledger) failed++;
+            Say($"{(ledger ? "" : "FAIL ")}ledger {names}");
+            Say(failed == 0 ? "result ok" : $"result failed {failed}");
+            return failed == 0 ? 0 : 1;
+        }
+        finally
+        {
+            hold.Set();
+            host.Idle.Wait(TimeSpan.FromSeconds(5));
+            window.Close();
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>창 없이 키 누르기를 만들 때 쓰는 빈 입력 출처 (KeyEventArgs 가 출처를 요구한다).</summary>
+    private sealed class NoSource : PresentationSource
+    {
+        private Visual? _root;
+        public override Visual? RootVisual { get => _root; set => _root = value; }
+        public override bool IsDisposed => false;
+        protected override CompositionTarget? GetCompositionTargetCore() => null;
     }
 
     /// <summary>
