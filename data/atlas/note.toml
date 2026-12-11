@@ -58,13 +58,103 @@ id = "arena"
 name = "아레나"
 need = [{ file = "arena.png", at = [90, 40] }]
 back = { tap = [60, 1522], to = "contest" }
-note = "빨간 칼 = 도전 → 안 누름"
+note = "빨간 칼 = 도전 → 안 누름 · 위 오른쪽 「+」 = 티켓 구매 창"
+
+[screens.links]
+buy_arena = [734, 66]
+
+[[screens]]
+id = "buy_arena"
+name = "아레나 티켓 구매"
+layer = "popup"
+need = [{ file = "buy_arena.png", at = [300, 422] }]
+back = { tap = [284, 1042], to = "arena" }
+note = "「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만 · 「최대」(726,874) 안 누름"
 
 [[screens]]
 id = "material"
 name = "재료 비경"
-need = [{ file = "material.png", at = [90, 40] }]
+need = [{ file = "material.png", at = [90, 40] }, { file = "material_list.png", at = [45, 565] }]
 back = { key = 4, to = "note" }
+note = "네 곳 목록"
+
+[screens.links]
+realm_iron    = [230, 430]
+realm_gold    = [670, 430]
+realm_monster = [230, 1060]
+realm_sand    = [670, 1060]
+
+[[screens]]
+id = "realm_iron"
+name = "철석 광굴"
+need = [{ file = "material.png", at = [90, 40] }, { file = "realm_iron.png", at = [252, 1508] }]
+back = { tap = [60, 1522], to = "material" }
+note = "아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름"
+
+[screens.links]
+buy_iron = [862, 66]
+
+[[screens]]
+id = "buy_iron"
+name = "철광 망치 구매"
+layer = "popup"
+need = [{ file = "buy_iron.png", at = [300, 422] }]
+back = { tap = [284, 1042], to = "realm_iron" }
+note = "「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만"
+
+[[screens]]
+id = "realm_gold"
+name = "황금 광굴"
+need = [{ file = "material.png", at = [90, 40] }, { file = "realm_gold.png", at = [252, 1508] }]
+back = { tap = [60, 1522], to = "material" }
+note = "아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름 · 위 「+」 셋 중 금화 545,66 · **루나 704,66 = 루나 상점** 은 안 누름"
+
+[screens.links]
+buy_gold = [862, 66]
+
+[[screens]]
+id = "buy_gold"
+name = "금광 곡괭이 구매"
+layer = "popup"
+need = [{ file = "buy_gold.png", at = [300, 422] }]
+back = { tap = [284, 1042], to = "realm_gold" }
+note = "「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만"
+
+[[screens]]
+id = "realm_monster"
+name = "몬스터 동굴"
+need = [{ file = "material.png", at = [90, 40] }, { file = "realm_monster.png", at = [252, 1508] }]
+back = { tap = [60, 1522], to = "material" }
+note = "아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름"
+
+[screens.links]
+buy_monster = [862, 66]
+
+[[screens]]
+id = "buy_monster"
+name = "낡은 격투 글러브 구매"
+layer = "popup"
+need = [{ file = "buy_monster.png", at = [300, 422] }]
+back = { tap = [284, 1042], to = "realm_monster" }
+note = "「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만"
+
+[[screens]]
+id = "realm_sand"
+name = "사석 광굴"
+need = [{ file = "material.png", at = [90, 40] }, { file = "realm_sand.png", at = [252, 1508] }]
+back = { tap = [60, 1522], to = "material" }
+note = "아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름"
+
+[screens.links]
+buy_sand = [862, 66]
+
+[[screens]]
+id = "buy_sand"
+name = "사광 삽 구매"
+layer = "popup"
+need = [{ file = "buy_sand.png", at = [300, 422] }]
+back = { tap = [284, 1042], to = "realm_sand" }
+note = "「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만"
 
 [[screens]]
 id = "daily_event"

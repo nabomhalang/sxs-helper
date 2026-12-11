@@ -8,6 +8,28 @@ public sealed record HomeworkTier(string Id, string Name, string Sub);
 /// <summary>등급을 고르는 숙제의 등급 하나 (예: 길드 도구 150 · 450).</summary>
 public sealed record HomeworkOption(string Id, string Name, string Tip, IReadOnlyList<int> Prices);
 
+/// <summary>숙제를 대신 사는 흐름의 종류.</summary>
+public enum BuyKind
+{
+    /// <summary>수량을 맞추고 합계가 적힌 단추를 한 번 (재료 비경 · 아레나 티켓).</summary>
+    Buy,
+
+    /// <summary>한 번씩 누름 · 루나가 드는 번째엔 확인 창 (길드 기부).</summary>
+    Donate,
+}
+
+/// <summary>
+/// 숙제를 대신 사는 흐름 (homework.toml 의 [paid.buy]). 자리는 900 x 1600 화면 기준 · 화면 id 는 화면 지도(atlas)의 것.
+/// 창은 지도의 Screen → Dialog 길로 열고 Dialog 의 나가는 법으로 닫는다.
+/// </summary>
+/// <param name="Read">data/shop.toml 의 읽을 칸 id.</param>
+/// <param name="Plus">수량 「+」 (Buy 만).</param>
+/// <param name="Confirm">확인 창 (지도의 팝업 · Donate 만) · ConfirmRead = 그 창의 읽을 칸 · ConfirmOk = 「확인」 자리.</param>
+/// <param name="Verified">실제 게임에서 끝까지 본 흐름인가. 아니면 창에서 켤 수 없다.</param>
+public sealed record HomeworkBuy(
+    BuyKind Kind, string Screen, string Dialog, string Read, (int X, int Y)? Plus, (int X, int Y) Button,
+    string? Confirm, string? ConfirmRead, (int X, int Y)? ConfirmOk, bool Verified);
+
 /// <summary>루나가 드는 숙제 하나.</summary>
 /// <param name="Prices">그날 n번째에 드는 루나 (등급이 있는 숙제는 빈 목록 — 등급마다 따로).</param>
 /// <param name="Preset">단계 id → 기본 횟수 (없는 단계는 0).</param>
@@ -15,10 +37,11 @@ public sealed record HomeworkOption(string Id, string Name, string Tip, IReadOnl
 /// <param name="Guild">길드가 있어야 하는 숙제.</param>
 /// <param name="Unsure">게임 화면으로 아직 다 확인 못 한 값이면 그 까닭 (없으면 빈칸).</param>
 /// <param name="Limit">게임에서 하루에 살 수 있는 최대 (구매 창의 「n/N」 의 N). 값을 아는 것(사다리 길이)보다 클 수 있다 — 재료 비경은 20 인데 값은 10번째까지만 안다.</param>
+/// <param name="Buy">대신 사는 흐름 (없으면 대신 못 삼).</param>
 public sealed record HomeworkItem(
     string Id, string Group, string Name, string Sub, IReadOnlyList<int> Prices,
     IReadOnlyDictionary<string, int> Preset, IReadOnlyList<HomeworkOption> Options, IReadOnlyDictionary<string, string> OptionPreset,
-    bool Guild, string Unsure, int Limit)
+    bool Guild, string Unsure, int Limit, HomeworkBuy? Buy = null)
 {
     /// <summary>등급 id 로 찾기 (없거나 모르는 id 면 첫 등급 · 등급이 없는 숙제면 null).</summary>
     public HomeworkOption? Option(string? id) =>
@@ -113,9 +136,11 @@ public sealed class HomeworkTable
             int limit = p.NumberOr("limit", ladder);
             if (limit < ladder) throw new GameDataException($"{p.Where} 의 limit 는 값 사다리 길이({ladder})보다 작을 수 없어요.");
 
+            var buy = p.Table("buy", "buy") is { } bt ? Buy(bt, options.Count > 0) : null;
+
             paid.Add(new HomeworkItem(
                 p.Text("id"), p.Text("group"), p.Text("name"), p.TextOr("sub", ""), prices,
-                preset, options, optionPreset, p.Flag("guild"), p.TextOr("unsure", ""), limit));
+                preset, options, optionPreset, p.Flag("guild"), p.TextOr("unsure", ""), limit, buy));
         }
         if (paid.Count == 0) throw new GameDataException($"{FileName} 에 루나 숙제([[paid]])가 없어요.");
         Unique(paid.Select(p => p.Id), "숙제 id");
@@ -125,6 +150,28 @@ public sealed class HomeworkTable
             .ToList();
 
         return new HomeworkTable(resetHour, tiers, paid, free);
+    }
+
+    private static HomeworkBuy Buy(TomlNode b, bool hasOptions)
+    {
+        if (hasOptions) throw new GameDataException($"{b.Where}: 등급을 고르는 숙제는 아직 대신 살 수 없어요.");
+        var kind = b.Text("kind") switch
+        {
+            "buy" => BuyKind.Buy,
+            "donate" => BuyKind.Donate,
+            var other => throw new GameDataException($"{b.Where} 의 kind = \"{other}\" 를 모르겠어요 (되는 것: buy · donate)."),
+        };
+        static (int X, int Y) Point(int[] p) => (p[0], p[1]);
+        static (int X, int Y)? Maybe(int[]? p) => p is null ? null : Point(p);
+        var plus = Maybe(b.Numbers("plus", 2));
+        string? confirm = b.Has("confirm") ? b.Text("confirm") : null;
+        string? confirmRead = b.Has("confirm_read") ? b.Text("confirm_read") : null;
+        var confirmOk = Maybe(b.Numbers("confirm_ok", 2));
+        if (kind == BuyKind.Buy && plus is null) throw new GameDataException($"{b.Where}: kind = \"buy\" 에는 plus(수량 「+」 자리)가 있어야 해요.");
+        if (kind == BuyKind.Donate && (confirm is null || confirmRead is null || confirmOk is null))
+            throw new GameDataException($"{b.Where}: kind = \"donate\" 에는 confirm · confirm_read · confirm_ok 가 다 있어야 해요.");
+        return new HomeworkBuy(kind, b.Text("screen"), b.Text("dialog"), b.Text("read"), plus, Point(b.NeedNumbers("button", 2)),
+            confirm, confirmRead, confirmOk, b.Flag("verified"));
     }
 
     private static int[] Prices(TomlNode node)

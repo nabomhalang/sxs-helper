@@ -50,6 +50,18 @@ public sealed class HomeworkTableTests : IDisposable
         return _dir;
     }
 
+    private const string Item = "[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\nprices = [10, 20]";
+
+    [Fact]
+    public void 대신_사는_흐름을_읽는다()
+    {
+        var t = HomeworkTable.Load(Write(Tiers + "\n" + Item + "\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nplus = [670, 874]\nbutton = [612, 1042]"));
+        Assert.Equal(new HomeworkBuy(BuyKind.Buy, "s", "d", "buy", (670, 874), (612, 1042), null, null, null, false), t.Item("x")!.Buy);
+        var real = HomeworkTableTests.Real.Item("guild_donate")!.Buy!;
+        Assert.Equal((BuyKind.Donate, "donate_confirm", (615, 920)), (real.Kind, real.Confirm, real.ConfirmOk!.Value));
+        Assert.Null(HomeworkTableTests.Real.Item("dungeon_extra")?.Buy);
+    }
+
     private const string Tiers = """
         [[tiers]]
         id = "a"
@@ -64,6 +76,11 @@ public sealed class HomeworkTableTests : IDisposable
     [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\nprices = []", "prices")]
     [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\nprices = [1, 2, 3]\nlimit = 2", "limit")]
     [InlineData("", "루나 숙제")]
+    [InlineData(Item + "\n[paid.buy]\nkind = \"sell\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nbutton = [1, 2]", "kind")]
+    [InlineData(Item + "\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nbutton = [1, 2]", "plus")]
+    [InlineData(Item + "\n[paid.buy]\nkind = \"donate\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"donate\"\nbutton = [1, 2]", "confirm")]
+    [InlineData(Item + "\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nplus = [1, 2]\nbutton = [1]", "button")]
+    [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\n[[paid.options]]\nid = \"o\"\nname = \"오\"\nprices = [1]\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nplus = [1, 2]\nbutton = [1, 2]", "등급을 고르는")]
     public void 틀린_칸은_어디가_틀렸는지_알린다(string paid, string says)
     {
         var e = Assert.Throws<GameDataException>(() => HomeworkTable.Load(Write(Tiers + "\n" + paid)));

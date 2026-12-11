@@ -19,7 +19,7 @@ public class AtlasTests
     private static string[] Steps(string from, string to) => Map.Route(from, to)!.Select(s => s.ToString()).ToArray();
 
     [Fact]
-    public void 지도가_PowerShell_판과_글자까지_같다()
+    public void 지도가_고정_자료와_글자까지_같다()
     {
         var want = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "atlas.txt"))
             .Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0 && l[0] != '#').ToList();

@@ -33,11 +33,28 @@ id = "guild_hall"
 name = "길드 (정보)"
 need = [{ file = "guild_hall.png", at = [60, 40] }]
 back = { tap = [60, 1522], to = "guild" }
-note = "「길드 기부」 안 누름"
+note = "「길드 기부」 아이콘 = 기부 창 (여는 것까지만 · 기부는 일일 숙제 사기에서만)"
 
 [screens.links]
-guild_land = [540, 1522]
-guild_more = [630, 1312]
+guild_donate = [264, 1316]
+guild_land   = [540, 1522]
+guild_more   = [630, 1312]
+
+[[screens]]
+id = "guild_donate"
+name = "길드 기부"
+layer = "popup"
+need = [{ file = "guild_donate.png", at = [385, 822] }]
+back = { tap = [300, 1420], to = "guild_hall" }
+note = "창 아래 어두운 곳을 눌러 닫음 · 위쪽 기부 기록에 길드원 이름이 보임 · 「무료 기부」 · 「기부 N」 단추(450,1177)는 일일 숙제 사기에서만"
+
+[[screens]]
+id = "donate_confirm"
+name = "추가 기부 확인"
+layer = "popup"
+need = [{ file = "donate_confirm.png", at = [270, 808] }]
+back = { tap = [290, 920], to = "guild_donate" }
+note = "「확인」(615,920)은 일일 숙제 사기에서만 · 「이번 접속 중에 그만보기」 안 누름"
 
 [[screens]]
 id = "guild_land"

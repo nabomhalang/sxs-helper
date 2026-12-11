@@ -44,9 +44,12 @@ internal sealed class ScriptEmulator : IEmulator
 
     public Task<ScreenSetting?> ReadScreenAsync(CancellationToken ct = default) => Task.FromResult<ScreenSetting?>(null);
 
+    public Action<int>? OnKey { get; set; }
+
     public Task<bool> KeyAsync(int key, CancellationToken ct = default)
     {
         Keys.Add(key);
+        OnKey?.Invoke(key);
         return Task.FromResult(true);
     }
 

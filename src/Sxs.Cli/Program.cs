@@ -22,6 +22,8 @@ try
         "ocr-names" => OcrCommands.Names(Args.Parse(args[1..])),
         "shop-read" => ShopCommand.Read(Args.Parse(args[1..])),
         "shop-lines" => ShopCommand.Lines(Args.Parse(args[1..])),
+        "goto" => HomeworkCommand.GoTo(Args.Parse(args[1..])),
+        "homework" => HomeworkCommand.Run(Args.Parse(args[1..])),
         _ => Usage(),
     };
 }
@@ -71,6 +73,40 @@ static int AtlasCommand(Args a)
             Console.WriteLine($"  → {atlas.Get(step.To)!.Name}  ({(step.Tap is { } tap ? $"{tap.X},{tap.Y} 누르기" : $"키 {step.Key}")})");
         return 0;
     }
+    if (a.Get("shots") is { } shots)
+    {
+        // 저장 화면마다 지도의 어느 화면인지 — 같은 화면이 이어지면 한 줄로 (「처음 ~ 끝 화면 id」 · 모르는 화면은 「?」)
+        string? runId = null, runFirst = null, runLast = null;
+        void Flush()
+        {
+            if (runFirst is null) return;
+            Console.WriteLine(runFirst == runLast ? $"{runFirst} {runId}" : $"{runFirst} ~ {runLast} {runId}");
+        }
+        bool near = a.Get("near") == "yes";
+        foreach (var (file, rel) in Sxs.Cli.OcrCommands.Frames(Path.GetFullPath(shots), a.Get("only")))
+        {
+            if (Sxs.Cli.OcrCommands.TryLoad(file) is not { } frame) continue;
+            string id = atlas.Find(frame)?.Id ?? "?";
+            if (near && id == "?")
+            {
+                // 모르는 화면이면 가장 가까운 화면 셋 (조각마다의 평균 색 차이 · 맞음 = 6 이하)
+                var best = atlas.Screens
+                    .Select(s => (s.Id, Diffs: s.Need.Select(n => Sxs.Core.Vision.Matcher.Diff(frame, n.Picture, n.X, n.Y)).ToList()))
+                    .OrderBy(s => s.Diffs.Max()).Take(3)
+                    .Select(s => $"{s.Id} {string.Join('/', s.Diffs.Select(d => d.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))}");
+                id = $"? (가까운 것: {string.Join(" · ", best)})";
+            }
+            if (id != runId)
+            {
+                Flush();
+                runId = id;
+                runFirst = rel;
+            }
+            runLast = rel;
+        }
+        Flush();
+        return 0;
+    }
     bool routes = a.Get("routes") == "all";
     foreach (var line in atlas.Describe().Where(l => routes || l.StartsWith("ATLAS ", StringComparison.Ordinal))) Console.WriteLine(line);
     return 0;
@@ -88,6 +124,9 @@ static int Usage()
         sxs-cli atlas --data <data 폴더> [--from <id> --to <id>] [--routes all]
             화면 지도를 적는다 (보는 순서 · 조각 · 나가는 법 · 이어진 화면). --from · --to 를 주면 그 길만,
             --routes all 이면 모든 화면 쌍의 길까지 (시험 고정 자료 atlas.txt 의 꼴).
+        sxs-cli atlas --data <data 폴더> --shots <저장 화면 폴더> [--only <폴더 이름>] [--near yes]
+            저장 화면마다 지도의 어느 화면인지 (이어지는 같은 화면은 한 줄 · 모르는 화면은 「?」). 화면 id 만 적는다.
+            --near yes 면 모르는 화면마다 가장 가까운 화면 셋과 조각마다의 차이 (맞음 = 6 이하).
         sxs-cli names --golden <정답지> --shots <저장 화면 폴더> [--show 10]
             수락 화면에서 찾는 「내 칸 · 이름 줄 · 이름 그림」 을 PowerShell 판의 값(tools/parity/dump-names.ps1)과 맞춰 본다.
         sxs-cli run --replay <저장 화면 폴더> --data <data 폴더> [--dungeon haesingung] [--difficulty hard] [--seed 1] [--log <파일>]
@@ -114,6 +153,13 @@ static int Usage()
             배율마다 읽은 글 — 숫자와 창 낱말만 남기고 나머지는 「·」. --save 는 글자 읽기에 넣은 그림을 남긴다.
         sxs-cli shop-lines --shots <저장 화면 폴더> --area x,y,폭,높이 [--ink dark|light|gold|orange] [--only <폴더 이름>] [--save <폴더>]   (윈도우에서만)
             넓은 범위를 줄마다 읽어 줄 높이(화면 y)와 거른 글을 적는다 — 새 창의 칸 자리를 찾을 때.
+        sxs-cli goto --data <data 폴더> --to <화면 id>[,<화면 id>…] [--press yes] [--max-wrong 1] [--seconds 600] [--stop-file <파일>] [--emulator ld] [--index 0] [--log <파일>]
+            화면 지도대로 실제 에뮬레이터에서 그 화면까지 간다. **기본은 보기만** (지금 화면과 갈 길만 적음) — --press yes 를 줘야 누른다.
+            지도에 없는 화면이면 아무것도 안 누르고 멈춘다. 다른 매크로가 돌고 있으면 시작하지 않는다.
+        sxs-cli homework --data <data 폴더> --items <숙제id:횟수>[,…] [--mode open|buy] [--press yes] [--ledger <파일>] [--unverified yes] [--seconds 600] [--stop-file <파일>] …   (윈도우에서만)
+            일일 숙제 대신 사기. **기본은 보기만**. --press yes --mode open = 찾아가서 창을 열고 숫자를 읽고 닫기만 (사는 단추 · 수량 「+」 · 확인은 안 누름).
+            --mode buy = 실제로 산다 (--press yes · --ledger 가 꼭 있어야 함 · 창의 n/N 과 값 · 합계가 숙제 표와 같을 때만).
+            숙제 표에서 verified = false 인 흐름은 --unverified yes 를 줘야 한다 (만드는 사람이 자기 계정에서 볼 때만).
         sxs-cli people --dir <장부 폴더>
             블랙리스트 · 최근 만난 사람 파일을 읽어 본다. 이름은 안 보여 주고 수 · 글자 수 · 이름 그림의 지문만.
         sxs-cli probe [--emulator ld|mumu|bluestacks] [--index 0] [--data <data 폴더> [--dungeon <id>]] [--save <파일.png>]

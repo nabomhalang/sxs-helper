@@ -9,6 +9,15 @@
 #     options        등급을 고르는 숙제 (등급마다 prices 가 따로) · option_preset = 단계별 기본 등급
 #     guild          true = 길드가 있어야 하는 숙제 (창의 「길드에 들어가 있어요」 를 끄면 빠짐)
 #     unsure         게임 화면으로 아직 다 확인 못 한 값이면 그 까닭 (창에 「확인 전」 으로 보임)
+#     [paid.buy]     대신 사는 흐름 (없으면 대신 못 삼). 자리는 900 x 1600 화면 기준 · 화면 id 는 atlas/*.toml
+#       kind           buy = 수량을 맞추고 합계 단추 한 번 · donate = 한 번씩 (루나가 드는 번째엔 확인 창)
+#       screen         창을 여는 화면 · 지도의 그 화면 → dialog 길(links)로 연다
+#       dialog         여는 창 (지도의 팝업 · 닫는 법도 지도의 back)
+#       read           data/shop.toml 의 읽을 칸 (n/N · 값)
+#       plus           수량 「+」 (kind = buy)
+#       button         사는 단추 (합계 · 「무료 기부」 · 「기부 N」)
+#       confirm · confirm_read · confirm_ok   확인 창 (지도의 팝업) · 읽을 칸 · 「확인」 자리 (kind = donate)
+#       verified       실제 게임에서 끝까지 본 흐름인가. false 면 창에서 켤 수 없다 (만드는 사람 도구에서만)
 #   [[free]]     루나가 안 드는 숙제 (단계와 무관 · 참고용 목록)
 
 reset_hour = 8
@@ -45,6 +54,15 @@ prices = [60, 60, 100, 100, 150, 150, 200, 200, 250, 300]
 limit = 20   # 구매 창 「오늘 한정 구매: n/20」 · 값은 10번째까지만 안다
 preset = { free = 2, light = 4, mid = 4, heavy = 6 }
 
+[paid.buy]
+kind = "buy"
+screen = "realm_iron"
+dialog = "buy_iron"
+read = "buy"
+plus = [670, 874]
+button = [612, 1042]
+verified = false
+
 [[paid]]
 id = "realm_gold"
 group = "재료 비경 추가 구매"
@@ -53,6 +71,15 @@ sub = "금화"
 prices = [60, 60, 100, 100, 150, 150, 200, 200, 250, 300]
 limit = 20   # 구매 창 「오늘 한정 구매: n/20」 · 값은 10번째까지만 안다
 preset = { free = 2, light = 2, mid = 2, heavy = 6 }
+
+[paid.buy]
+kind = "buy"
+screen = "realm_gold"
+dialog = "buy_gold"
+read = "buy"
+plus = [670, 874]
+button = [612, 1042]
+verified = false
 
 [[paid]]
 id = "realm_monster"
@@ -63,6 +90,15 @@ prices = [60, 60, 100, 100, 150, 150, 200, 200, 250, 300]
 limit = 20   # 구매 창 「오늘 한정 구매: n/20」 · 값은 10번째까지만 안다
 preset = { free = 2, light = 2, mid = 4, heavy = 6 }
 
+[paid.buy]
+kind = "buy"
+screen = "realm_monster"
+dialog = "buy_monster"
+read = "buy"
+plus = [670, 874]
+button = [612, 1042]
+verified = false
+
 [[paid]]
 id = "realm_sand"
 group = "재료 비경 추가 구매"
@@ -71,6 +107,15 @@ sub = "시간의 모래 · 유물 강화"
 prices = [60, 60, 100, 100, 150, 150, 200, 200, 250, 300]
 limit = 20   # 구매 창 「오늘 한정 구매: n/20」 · 값은 10번째까지만 안다
 preset = { free = 2, light = 4, mid = 4, heavy = 6 }
+
+[paid.buy]
+kind = "buy"
+screen = "realm_sand"
+dialog = "buy_sand"
+read = "buy"
+plus = [670, 874]
+button = [612, 1042]
+verified = false
 
 # 일일 던전: 무료 보상 2회를 다 쓴 뒤 하루 2회까지 추가 구매 (100 → 150)
 [[paid]]
@@ -91,6 +136,15 @@ prices = [10, 15, 20, 30, 40, 60, 80, 100]
 preset = { free = 2, light = 2, mid = 3, heavy = 5 }
 unsure = "1번째(10) · 4번째(30)는 게임 화면으로 확인했어요. 나머지 값은 해외 자료에만 있어요"
 
+[paid.buy]
+kind = "buy"
+screen = "arena"
+dialog = "buy_arena"
+read = "buy"
+plus = [670, 874]    # 바로 옆 「최대」(726,874) 는 안 누름
+button = [612, 1042]
+verified = false
+
 # 길드 기부: 하루 5번 · 첫 번은 무료. 3번 = 싼 구간(0 + 20 + 50)
 [[paid]]
 id = "guild_donate"
@@ -101,6 +155,17 @@ guild = true
 prices = [0, 20, 50, 100, 200]
 preset = { free = 3, light = 3, mid = 3, heavy = 5 }
 unsure = "4번째까지(무료 · 20 · 50 · 100)는 게임 화면으로 확인했어요. 5번째 값(200)은 해외 자료에만 있어요"
+
+[paid.buy]
+kind = "donate"
+screen = "guild_hall"
+dialog = "guild_donate"
+read = "donate"
+button = [450, 1177]
+confirm = "donate_confirm"
+confirm_read = "donate_confirm"
+confirm_ok = [615, 920]   # 「이번 접속 중에 그만보기」 는 안 누름
+verified = false
 
 # 길드 생산 시설의 「자동 수집 도구」 대여 (하루치 · 시설마다 따로 · 빌리면 남은 시간에 하루가 더해짐)
 [[paid]]
