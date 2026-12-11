@@ -43,4 +43,23 @@ public sealed class TextTests
     [InlineData("")]
     [InlineData("  \n \n")]
     public void 바뀐_점이_비면_빈_목록(string? md) => Assert.Empty(ReleaseNotes.ToLines(md));
+
+    [Fact]
+    public void 한글_낱말은_띄어쓰기에서만_줄이_넘어가게_잇는다()
+    {
+        const string J = "\u2060";
+        Assert.Equal($"눌{J}러 주{J}세{J}요", Korean.KeepWords("눌러 주세요"));
+        // 한글과 붙은 기호 · 영어도 같이 잇는다. 영어끼리는 안 잇는다
+        Assert.Equal($"(LD{J}플{J}레{J}이{J}어 · macro.log)", Korean.KeepWords("(LD플레이어 · macro.log)"));
+        Assert.Equal($"「{J}보{J}상 수{J}령{J}」", Korean.KeepWords("「보상 수령」"));
+        Assert.Equal("C:\\LDPlayer\\LDPlayer9", Korean.KeepWords("C:\\LDPlayer\\LDPlayer9"));
+        Assert.Equal("", Korean.KeepWords(""));
+        // 두 번 해도 같다 · 걷어 내면 원래 글
+        string once = Korean.KeepWords("게임을 저택 · 노트 화면에 두고 시작하기를 눌러 주세요");
+        Assert.Equal(once, Korean.KeepWords(once));
+        Assert.Equal("게임을 저택 · 노트 화면에 두고 시작하기를 눌러 주세요", Korean.Plain(once));
+        // (글자 그대로 견준다 — 문화권 비교는 이 안 보이는 글자를 없는 것으로 친다)
+        Assert.DoesNotContain(J + " ", once, StringComparison.Ordinal);
+        Assert.DoesNotContain(" " + J, once, StringComparison.Ordinal);
+    }
 }

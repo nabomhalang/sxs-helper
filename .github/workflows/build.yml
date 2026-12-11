@@ -71,6 +71,84 @@ jobs:
           $settings = Join-Path $env:SXS_DATA_DIR 'settings.json'
           if (-not (Test-Path $settings)) { throw "설정 파일이 안 생겼어요: $settings" }
           Get-Content $settings
+          # 창은 뜻밖의 오류가 나도 꺼지지 않고 crash.log 에 적는다 → 적힌 것이 있으면 실패
+          $crash = Join-Path $env:SXS_DATA_DIR 'crash.log'
+          if (Test-Path $crash) { Get-Content $crash; throw '창을 켜는 동안 오류가 적혔어요 (crash.log)' }
+
+      - name: 화면 자료가 없어도 창이 켜지는지 보기 (무엇이 고장 나도 업데이트는 돼야 한다)
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-nodata
+        run: |
+          Rename-Item publish/data data-off
+          try {
+            $out = Join-Path $env:RUNNER_TEMP 'info-nodata.txt'
+            $i = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--info', '--out', $out -Wait -PassThru
+            if ($i.ExitCode -ne 0) { throw "자료가 없으니 --info 가 $($i.ExitCode) 로 끝났어요" }
+            Get-Content $out
+            if (-not (Select-String -Path $out -Pattern '^game-data missing' -Quiet)) { throw '자료 폴더를 치웠는데 없다고 말하지 않아요' }
+
+            $p = Start-Process -FilePath publish/SxsHelper.exe -PassThru
+            Start-Sleep -Seconds 5
+            $p.Refresh()
+            if ($p.HasExited) { throw "화면 자료가 없으니 창이 꺼졌어요 (끝난 값 $($p.ExitCode))" }
+            "창 제목: '$($p.MainWindowTitle)' · 창 손잡이: $($p.MainWindowHandle)"
+            Stop-Process -Id $p.Id -Force
+            if (-not (Test-Path (Join-Path $env:SXS_DATA_DIR 'settings.json'))) { throw '자료가 없을 때 설정 파일이 안 생겼어요' }
+            $crash = Join-Path $env:SXS_DATA_DIR 'crash.log'
+            if (Test-Path $crash) { Get-Content $crash; throw '자료가 없을 때 오류가 적혔어요 (crash.log)' }
+
+            New-Item -ItemType Directory -Force shot | Out-Null
+            $r = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--render', "$PWD\shot\nodata.png", '--out', (Join-Path $env:RUNNER_TEMP 'render-nodata.txt') -Wait -PassThru
+            Get-Content (Join-Path $env:RUNNER_TEMP 'render-nodata.txt')
+            if ($r.ExitCode -ne 0) { throw "자료가 없을 때 창을 그림으로 못 뽑았어요 ($($r.ExitCode))" }
+          }
+          finally { Rename-Item publish/data-off data }
+
+      - name: 창을 그림으로 뽑기 (던전 · 설정)
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-render
+        run: |
+          New-Item -ItemType Directory -Force shot | Out-Null
+          $shots = @{
+            'dungeon'  = @('--page', 'dungeon', '--macro', 'idle')
+            'running'  = @('--page', 'dungeon', '--macro', 'running')
+            'settings' = @('--page', 'settings', '--state', 'uptodate')
+            'offer'    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer')
+          }
+          foreach ($name in $shots.Keys) {
+            $out = Join-Path $env:RUNNER_TEMP "render-$name.txt"
+            $r = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList (@('--render', "$PWD\shot\$name.png") + $shots[$name] + @('--out', $out)) -Wait -PassThru
+            Get-Content $out
+            if ($r.ExitCode -ne 0) { throw "$name 화면을 그림으로 못 뽑았어요 ($($r.ExitCode))" }
+          }
+
+      - name: 누르지 않고 보기만 돌려 보기 (에뮬레이터가 없는 컴퓨터 — 죽지 않고 까닭을 말해야 한다)
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-look
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'look.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--look', '--seconds', '3', '--out', $out -Wait -PassThru
+          Get-Content $out
+          foreach ($need in '^game-data ok', '^atlas ok', '^result NotReady') {
+            if (-not (Select-String -Path $out -Pattern $need -Quiet)) { throw "기대한 줄이 없어요: $need (끝난 값 $($p.ExitCode))" }
+          }
+          if ($p.ExitCode -ne 1) { throw "에뮬레이터가 없으면 1 로 끝나야 해요: $($p.ExitCode)" }
+
+      - name: 화면에 안 뜨는 창의 「시작하기」 단추를 눌러 보기 (보기만 — 단추가 매크로에 이어져 있고, 못 시작한 까닭이 창에 보여야 한다)
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-drive
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'drive.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--drive', '--seconds', '3', '--out', $out -Wait -PassThru
+          Get-Content $out
+          foreach ($need in '^game-data ok', '^click start', '^after running=False button=시작하기 enabled=True .* shown=[1-9]', '^result NotReady .* runs=1') {
+            if (-not (Select-String -Path $out -Pattern $need -Quiet)) { throw "기대한 줄이 없어요: $need (끝난 값 $($p.ExitCode))" }
+          }
+          if ($p.ExitCode -ne 1) { throw "에뮬레이터가 없으면 1 로 끝나야 해요: $($p.ExitCode)" }
 
       - uses: actions/upload-artifact@v7
         with:

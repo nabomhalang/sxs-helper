@@ -1,3 +1,5 @@
+using Sxs.Core.Run;
+
 namespace Sxs.Core;
 
 /// <summary>settings.json 에 적히는 것. 칸을 늘릴 때는 기본값을 줘서 옛 파일도 읽히게 한다.</summary>
@@ -14,4 +16,59 @@ public sealed record AppSettings
 
     /// <summary>마지막으로 새 버전을 확인한 때.</summary>
     public DateTimeOffset? LastUpdateCheck { get; init; }
+
+    /// <summary>던전 화면에서 고른 것들.</summary>
+    public DungeonSettings Dungeon { get; init; } = new();
+
+    /// <summary>LD플레이어가 깔린 폴더 (ld.exe 가 있는 곳). 비어 있으면 기본 자리(<see cref="DefaultLdDir"/>).</summary>
+    public string? LdDir { get; init; }
+
+    public const string DefaultLdDir = @"C:\LDPlayer\LDPlayer9";
+
+    /// <summary>실제로 쓸 LD플레이어 폴더.</summary>
+    public string LdDirOrDefault => string.IsNullOrWhiteSpace(LdDir) ? DefaultLdDir : LdDir.Trim();
+}
+
+/// <summary>던전 매크로 설정 (창의 던전 화면). 기본값은 옛 창과 같다 — 「결과에서 보상 받기」 는 꺼져 있다.</summary>
+public sealed record DungeonSettings
+{
+    public string DungeonId { get; init; } = "haesingung";
+
+    public string DifficultyId { get; init; } = "hard";
+
+    /// <summary>이만큼(시간) 지나면 멈춘다. 0 = 제한 없음.</summary>
+    public int MaxHours { get; init; } = 2;
+
+    /// <summary>이만큼 돌면 멈춘다. 0 = 제한 없음.</summary>
+    public int MaxCycles { get; init; }
+
+    /// <summary>중간중간 쉬기.</summary>
+    public bool Breaks { get; init; } = true;
+
+    /// <summary>결과 화면에서 따봉 주기.</summary>
+    public bool Thumbs { get; init; } = true;
+
+    /// <summary>파트너가 낀 매칭도 수락하기 (끄면 거절).</summary>
+    public bool Partner { get; init; } = true;
+
+    /// <summary>결과에서 보상 받기: 보상 수령 횟수를 쓰는 일이라 사람이 켰을 때만 누른다.</summary>
+    public bool ClaimReward { get; init; }
+
+    /// <summary>창에서 고를 수 있는 바퀴 제한 (그 밖의 수는 「직접」).</summary>
+    public static readonly IReadOnlyList<int> CyclePresets = [0, 100, 200, 300];
+
+    /// <summary>창에서 고를 수 있는 시간 제한.</summary>
+    public static readonly IReadOnlyList<int> HourPresets = [0, 1, 2, 4];
+
+    public const int MaxCustomCycles = 9999;
+
+    public RunOptions ToRunOptions() => new()
+    {
+        MaxCycles = Math.Clamp(MaxCycles, 0, MaxCustomCycles),
+        MaxHours = Math.Max(0, MaxHours),
+        NoBreaks = !Breaks,
+        NoThumbs = !Thumbs,
+        SkipPartner = !Partner,
+        ClaimReward = ClaimReward,
+    };
 }

@@ -5,7 +5,10 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
 using Sxs.Core;
+using Sxs.Core.Emulators;
+using Sxs.Core.Run;
 using Sxs.Core.Updates;
+using Sxs.Windows;
 
 namespace Sxs.App;
 
@@ -15,7 +18,9 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--state 상태] [--scale 2]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|settings] [--macro 모습] [--state 상태] [--scale 2]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
+///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
 /// </summary>
 internal static class Headless
@@ -36,6 +41,8 @@ internal static class Headless
                 case "--check-update": code = Update(apply: false).GetAwaiter().GetResult(); return true;
                 case "--self-update": code = Update(apply: true).GetAwaiter().GetResult(); return true;
                 case "--render": code = Render(args); return true;
+                case "--look": code = Look(args); return true;
+                case "--drive": code = Drive(args); return true;
                 default: return false;
             }
         }
@@ -55,6 +62,9 @@ internal static class Headless
         Say("portable " + (updater is VelopackUpdater { IsPortable: true } ? "yes" : "no"));
         Say("data " + AppPaths.DataRoot);
         Say("settings " + (File.Exists(AppPaths.SettingsFile) ? "exists" : "none"));
+        var files = GameFiles.Load();
+        Say("game-data " + (files.Data is { } data ? $"ok {data.Dungeons.Count} dungeons" : "missing " + files.Problem));
+        Say("atlas " + (files.Atlas is { } atlas ? $"ok {atlas.Screens.Count} screens" : "missing " + files.AtlasProblem));
     }
 
     private static async Task<int> Update(bool apply)
@@ -77,12 +87,18 @@ internal static class Headless
         return 0;
     }
 
-    /// <summary>창을 화면에 띄우지 않고 그림으로 뽑는다. 상태: start · dev · uptodate · checkfailed · offer · downloading · waiting · applying · failed · updated</summary>
+    /// <summary>
+    /// 창을 화면에 띄우지 않고 그림으로 뽑는다.
+    ///   --state (업데이트): start · dev · uptodate · checkfailed · offer · downloading · waiting · applying · failed · updated
+    ///   --macro (던전 화면): idle · running · break · stopping · stopped · off · busy · nodata
+    /// </summary>
     private static int Render(string[] args)
     {
         var path = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null;
-        if (path is null) { Say("usage: --render <png> [--state offer] [--scale 2]"); return 2; }
+        if (path is null) { Say("usage: --render <png> [--page dungeon|settings] [--macro running] [--state offer] [--scale 2]"); return 2; }
         var state = Value(args, "--state") ?? "start";
+        var macro = Value(args, "--macro") ?? "idle";
+        var page = Value(args, "--page") ?? "dungeon";
         var scale = double.TryParse(Value(args, "--scale"), out var s) && s is >= 1 and <= 4 ? s : 1;
 
         // 그림만 뽑는 것이니 진짜 설정 파일은 건드리지 않는다
@@ -91,19 +107,23 @@ internal static class Headless
         var settings = new AppSettings { LastRunVersion = state == "updated" ? "0.0.0" : "0.0.1", CheckUpdatesOnStart = state != "dev" };
 
         Program.CreateApp();
+        var files = macro == "nodata" ? GameFiles.Load(Path.Combine(temp, "no-data")) : GameFiles.Load();
+        using var hold = new ManualResetEventSlim();
+        var host = DemoHost(macro, files, hold);
         var flow = new UpdateFlow(new DemoUpdater(state)) { IsBusy = () => state == "waiting" };
-        var window = new MainWindow(store, settings, flow, animate: false);
+        var window = new MainWindow(store, settings, flow, host, files, animate: false);
+        if (page == "settings") window.ShowSettingsPage();
+        window.ShowEmulatorState(macro == "off" ? false : true, "");
 
         if (state != "start" && state != "updated")
         {
             _ = flow.CheckAsync(manual: true);          // 가짜라 바로 끝난다
             if (state is "downloading" or "waiting" or "applying" or "failed") _ = flow.AcceptAsync();
         }
+        window.Refresh();
 
         var root = (FrameworkElement)window.Content;
-        // 창 높이는 내용에 맞춰진다 (SizeToContent) → 너비만 주고 높이는 재어서 쓴다
-        root.Measure(new Size(window.Width, double.PositiveInfinity));
-        var size = new Size(window.Width, Math.Ceiling(root.DesiredSize.Height));
+        var size = new Size(window.Width, window.Height);
         root.Measure(size);
         root.Arrange(new Rect(size));
         root.UpdateLayout();
@@ -115,9 +135,207 @@ internal static class Headless
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         using (var file = File.Create(path)) encoder.Save(file);
 
+        hold.Set();
+        host.Idle.Wait(TimeSpan.FromSeconds(5));
         try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
-        Say($"rendered {state} {bitmap.PixelWidth}x{bitmap.PixelHeight} font={FontOf(window)}");
+        Say($"rendered {page} macro={macro} state={state} {bitmap.PixelWidth}x{bitmap.PixelHeight} font={FontOf(window)}");
         return 0;
+    }
+
+    /// <summary>그림용 가짜 매크로: 정해 둔 기록 · 상태를 내놓고 그 모습에서 멈춰 있는다 (에뮬레이터는 안 건드린다).</summary>
+    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold)
+    {
+        var start = DateTime.Now.AddMinutes(-83).AddSeconds(-12);
+        var reached = new ManualResetEventSlim();
+        Task<LiveOutcome> Play(LiveRequest r, CancellationToken ct)
+        {
+            DateTime at = start;
+            void Line(string message) => r.Log.Line(at = at.AddSeconds(7), message);
+            RunStatus Status(string name, int cycles, DateTime? until = null) => new(name, "", cycles, 31, true, until, start, DateTime.Now);
+
+            if (macro == "busy")
+            {
+                Line("다른 매크로가 이미 돌고 있어서 시작하지 않아요");
+                reached.Set();
+                return Task.FromResult(new LiveOutcome(LiveResult.Busy, 0, []));
+            }
+            if (macro == "off")
+            {
+                Line("LD플레이어: 꺼져 있어요 — 시작하지 않아요");
+                reached.Set();
+                return Task.FromResult(new LiveOutcome(LiveResult.NotReady, 0, ["LD플레이어: 꺼져 있어요"]));
+            }
+            Line("시작해요 (LD플레이어 · 해신궁 유적 · 어려움 · 최대 200바퀴 · 2시간)");
+            Line("저택 → 노트");
+            Line("노트 → 일일 던전");
+            Line("목록 → 해신궁 유적");
+            Line("던전 화면 · 해신궁 유적 · 어려움 → 매칭");
+            Line("매칭 기다리는 중 · 해신궁 유적 · 어려움");
+            Line("매칭 성공 → 수락");
+            Line("전투 준비 → 준비");
+            Line("  준비 눌렀어요 (525,1200 · 120ms)");
+            Line("로비 맵 → 투표");
+            Line("  투표했어요 (513,820 · 130ms)");
+            Line("결과 화면 → 나가기");
+            Line("  따봉 3명 줬어요");
+            Line("한 바퀴 끝 · 27번째");
+            Line("던전 화면 · 해신궁 유적 · 어려움 → 매칭");
+            Line("매칭 기다리는 중 · 해신궁 유적 · 어려움");
+            if (macro == "break")
+            {
+                Line("쉬는 시간 · 4분 37초 쉬어요");
+                r.Log.Status(Status("break", 27, DateTime.Now.AddMinutes(3).AddSeconds(12)));
+            }
+            else r.Log.Status(Status("matching", 27));
+            if (macro == "stopped")
+            {
+                Line("멈춰 달라고 해서 멈춰요");
+                r.Log.Status(Status("stopped", 27));
+                reached.Set();
+                return Task.FromResult(new LiveOutcome(LiveResult.Ran, 27, []));
+            }
+            reached.Set();
+            hold.Wait(ct);
+            return Task.FromResult(new LiveOutcome(LiveResult.Ran, 27, []));
+        }
+
+        var host = new MacroHost(Play);
+        if (macro is "idle" or "nodata" || files.Data is null) return host;
+        var emulator = Macros.Emulator(new AppSettings());
+        host.Start(hooks => new LiveRequest
+        {
+            Data = files.Data,
+            Emulator = EmulatorFactory.Create(emulator, new SystemHost()),
+            TakeLock = () => null,
+            Clock = new SystemClock(),
+            Random = new SystemRandom(1),
+            Log = hooks.Log,
+            StopRequested = hooks.StopRequested,
+        });
+        reached.Wait(TimeSpan.FromSeconds(5));
+        if (macro == "stopping") host.Stop();
+        if (macro is "stopped" or "busy" or "off") host.Idle.Wait(TimeSpan.FromSeconds(5));
+        return host;
+    }
+
+    /// <summary>
+    /// 던전 매크로를 누르지 않고 보기만 돌려 본다: 창이 쓰는 것과 같은 자료 · 같은 조립 · 같은 손잡이(MacroHost)로.
+    /// 에뮬레이터 화면은 찍지만 누르기는 보내지 않는다. 설정 파일 · 기록 파일은 건드리지 않는다.
+    /// </summary>
+    private static int Look(string[] args)
+    {
+        int seconds = int.TryParse(Value(args, "--seconds"), out var n) && n is >= 1 and <= 600 ? n : 5;
+        var files = GameFiles.Load();
+        Say("game-data " + (files.Data is { } data ? $"ok {data.Dungeons.Count} dungeons · {files.Dir}" : "missing " + files.Problem));
+        Say("atlas " + (files.Atlas is { } atlas ? $"ok {atlas.Screens.Count} screens" : "missing " + files.AtlasProblem));
+        var ocr = WindowsOcr.Create();
+        Say("ocr " + (ocr.Ready ? "ready" : ocr.Problem));
+
+        var settings = new AppSettings();
+        settings = settings with
+        {
+            LdDir = Value(args, "--ld-dir"),
+            Dungeon = settings.Dungeon with
+            {
+                DungeonId = Value(args, "--dungeon") ?? settings.Dungeon.DungeonId,
+                DifficultyId = Value(args, "--difficulty") ?? settings.Dungeon.DifficultyId,
+                ClaimReward = args.Contains("--claim"),
+            },
+        };
+        var until = DateTime.Now.AddSeconds(seconds);
+        var host = new MacroHost { OnLine = Say };
+        host.Start(hooks => Macros.Request(files, settings, hooks, press: false, alsoStop: () => DateTime.Now >= until));
+        if (!host.Idle.Wait(TimeSpan.FromSeconds(seconds + 120)))
+        {
+            host.Stop();
+            Say("timeout (the macro did not stop)");
+            return 1;
+        }
+
+        var s = host.Snapshot();
+        foreach (string line in s.Outcome?.Checks ?? []) Say("check " + line);
+        var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName, "", id => files.Atlas?.Get(id)?.Name);
+        Say($"view {view.Title} | {view.Sub}");
+        if (s.Problem.Length > 0) { Say("problem " + s.Problem); return 1; }
+        Say($"result {s.Outcome?.Result} cycles={s.Outcome?.Cycles} lines={s.TotalLines}");
+        return s.Outcome?.Result switch
+        {
+            LiveResult.Ran => 0,
+            LiveResult.Busy => 3,
+            _ => 1,
+        };
+    }
+
+    /// <summary>
+    /// 화면에 안 뜨는 창을 만들어 「시작하기」 를 누르고, 잠깐 돌린 뒤 「멈추기」 를 눌러 본다.
+    /// 단추 → 매크로 → 창에 다시 그리기까지 진짜 창과 같은 길이고, 누르기만 보내지 않는다 (<see cref="MainWindow.LookOnly"/>).
+    /// 끝난 값은 --look 과 같다: 돌았으면 0 · 다른 매크로가 도는 중이면 3 · 그 밖에는 1.
+    /// </summary>
+    private static int Drive(string[] args)
+    {
+        int seconds = int.TryParse(Value(args, "--seconds"), out var n) && n is >= 1 and <= 120 ? n : 5;
+        // 시험이니 진짜 설정 파일은 건드리지 않는다
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-drive-" + Guid.NewGuid().ToString("N"));
+        var store = new SettingsStore(Path.Combine(temp, "settings.json"));
+        var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false, LdDir = Value(args, "--ld-dir") };
+
+        Program.CreateApp();
+        var files = GameFiles.Load();
+        Say("game-data " + (files.Data is { } data ? $"ok {data.Dungeons.Count} dungeons" : "missing " + files.Problem));
+        var host = new MacroHost { OnLine = Say };
+        var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
+        var window = new MainWindow(store, settings, flow, host, files, animate: false) { LookOnly = true };
+        try
+        {
+            Say("before " + window.Describe());
+            window.ClickStart();
+            Say("click start running=" + host.Running);
+            Pump(TimeSpan.FromSeconds(seconds), () => false);
+            bool ran = host.Running;
+            Say($"during running={ran} " + window.Describe());
+            if (ran)
+            {
+                window.ClickStart();
+                Say("click stop");
+            }
+            Pump(TimeSpan.FromSeconds(120), () => !host.Running);
+            Pump(TimeSpan.FromMilliseconds(400), () => false);      // 줄 서 있는 그리기가 끝나게
+            if (host.Running)
+            {
+                host.Stop();
+                Say("timeout (the macro did not stop)");
+                return 1;
+            }
+            var s = host.Snapshot();
+            Say($"after running={host.Running} " + window.Describe());
+            if (s.Problem.Length > 0) { Say("problem " + s.Problem); return 1; }
+            Say($"result {s.Outcome?.Result} cycles={s.Outcome?.Cycles} lines={s.TotalLines} runs={s.Runs}");
+            return s.Outcome?.Result switch
+            {
+                LiveResult.Ran => 0,
+                LiveResult.Busy => 3,
+                _ => 1,
+            };
+        }
+        finally
+        {
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>창 스레드의 줄 선 일을 돌린다 — 시간이 다 되거나 done 이 참이 될 때까지.</summary>
+    private static void Pump(TimeSpan time, Func<bool> done)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var until = DateTime.UtcNow + time;
+        var timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(50),
+        };
+        timer.Tick += (_, _) => { if (done() || DateTime.UtcNow >= until) frame.Continue = false; };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        timer.Stop();
     }
 
     /// <summary>굵은 글씨가 실제로 어느 글꼴 파일에서 나오는지 (같이 든 Pretendard 가 쓰였는지 확인용).</summary>

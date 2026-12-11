@@ -19,6 +19,10 @@
   <SolidColorBrush x:Key="AccentSoft" Color="#330A84FF"/>
   <SolidColorBrush x:Key="AccentRing" Color="#0A84FF"/>
   <SolidColorBrush x:Key="Scrim" Color="#A8000000"/>
+  <SolidColorBrush x:Key="SegOn" Color="#56565E"/>
+  <SolidColorBrush x:Key="StopBg" Color="#33FF453A"/>
+  <SolidColorBrush x:Key="Orange" Color="#FF9F0A"/>
+  <SolidColorBrush x:Key="Gray" Color="#8E8E96"/>
 
   <!-- 글자 -->
   <Style x:Key="BigTitle" TargetType="TextBlock">
@@ -51,6 +55,19 @@
     <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+  </Style>
+  <Style x:Key="Label" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style x:Key="StatValue" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="22"/>
+    <Setter Property="Margin" Value="0,3,0,0"/>
+    <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+    <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
   </Style>
   <Style x:Key="GroupHead" TargetType="TextBlock">
     <Setter Property="Foreground" Value="{StaticResource Muted}"/>
@@ -137,6 +154,99 @@
   <Style x:Key="BtnTintS" TargetType="Button" BasedOn="{StaticResource BtnS}">
     <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
     <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+  </Style>
+
+  <Style x:Key="BtnStop" TargetType="Button" BasedOn="{StaticResource Btn}">
+    <Setter Property="Foreground" Value="{StaticResource Red}"/>
+    <Setter Property="Background" Value="{StaticResource StopBg}"/>
+  </Style>
+
+  <!-- 고르는 칸 (캡슐 안에 나란히) -->
+  <Style x:Key="SegBox" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource Fill}"/>
+    <Setter Property="CornerRadius" Value="15"/>
+    <Setter Property="Padding" Value="2"/>
+    <Setter Property="HorizontalAlignment" Value="Right"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Seg" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="Padding" Value="12,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid>
+            <Border x:Name="b" Background="Transparent" CornerRadius="15"/>
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Ink}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="b" Property="Background" Value="{StaticResource SegOn}"/>
+              <Setter TargetName="b" Property="Effect">
+                <Setter.Value><DropShadowEffect BlurRadius="3" ShadowDepth="1" Direction="270" Opacity="0.35" Color="Black"/></Setter.Value>
+              </Setter>
+              <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- 왼쪽 메뉴 한 칸 (아이콘 + 글자). 아이콘 색은 BorderBrush 로 넘긴다 -->
+  <Style x:Key="Nav" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Muted}"/>
+    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Margin" Value="0,0,0,2"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="b" Background="Transparent" CornerRadius="8" Height="34" Padding="10,0">
+            <ContentPresenter VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1F7C7C86"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="b" Property="Background" Value="{StaticResource Fill}"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+              <Setter Property="BorderBrush" Value="{StaticResource AccentText}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- 글자 넣는 칸 -->
+  <Style x:Key="Input" TargetType="TextBox">
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="CaretBrush" Value="{StaticResource Ink}"/>
+    <Setter Property="SelectionBrush" Value="{StaticResource AccentRing}"/>
+    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="b" Background="#47000000" BorderBrush="#17FFFFFF" BorderThickness="1" CornerRadius="10" Padding="10,0">
+            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource AccentRing}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <!-- 창 버튼 (최소화 · 닫기) -->

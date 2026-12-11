@@ -86,4 +86,54 @@ public sealed class SettingsStoreTests : IDisposable
             Environment.SetEnvironmentVariable(AppPaths.DataDirVariable, before);
         }
     }
+
+    [Fact]
+    public void 옛_버전이_적은_파일도_그대로_읽힌다()
+    {
+        // 0.0.8 이 적던 꼴 (던전 칸 · LD 폴더 칸이 없다)
+        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        File.WriteAllText(File_, """
+            {
+              "schema": 1,
+              "lastRunVersion": "0.0.8",
+              "checkUpdatesOnStart": false,
+              "lastUpdateCheck": "2026-12-10T12:40:11.5+09:00"
+            }
+            """);
+        var store = new SettingsStore(File_);
+        var s = store.Load();
+        Assert.Null(store.QuarantinedFile);
+        Assert.Equal("0.0.8", s.LastRunVersion);
+        Assert.False(s.CheckUpdatesOnStart);
+        Assert.Equal(new DateTimeOffset(2026, 12, 10, 12, 40, 11, 500, TimeSpan.FromHours(9)), s.LastUpdateCheck);
+        Assert.Equal(new DungeonSettings(), s.Dungeon);
+        Assert.Null(s.LdDir);
+        Assert.Equal(AppSettings.DefaultLdDir, s.LdDirOrDefault);
+    }
+
+    [Fact]
+    public void 던전_설정과_LD_폴더를_적고_읽는다()
+    {
+        var store = new SettingsStore(File_);
+        var dungeon = new DungeonSettings { DungeonId = "gisinsan", DifficultyId = "normal", MaxHours = 0, MaxCycles = 50, Breaks = false, ClaimReward = true };
+        store.Save(new AppSettings { Dungeon = dungeon, LdDir = @"D:\LDPlayer\LDPlayer9" });
+        var back = new SettingsStore(File_).Load();
+        Assert.Equal(dungeon, back.Dungeon);
+        Assert.Equal(@"D:\LDPlayer\LDPlayer9", back.LdDirOrDefault);
+    }
+
+    [Theory]
+    [InlineData("""{ "dungeon": null }""")]
+    [InlineData("""{ "dungeon": {} }""")]
+    [InlineData("""{ "dungeon": { "claimReward": false, "모르는칸": 1 }, "나중에_생길_칸": true, "ldDir": "  " }""")]
+    public void 던전_칸이_비었거나_모르는_칸이_있어도_기본값으로_읽힌다(string json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        File.WriteAllText(File_, json);
+        var store = new SettingsStore(File_);
+        var s = store.Load();
+        Assert.Null(store.QuarantinedFile);
+        Assert.Equal(new DungeonSettings(), s.Dungeon);
+        Assert.Equal(AppSettings.DefaultLdDir, s.LdDirOrDefault);
+    }
 }

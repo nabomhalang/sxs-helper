@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Windows 글자 읽기(Sxs.Windows)를 쓰려면 윈도우 10 이상용으로 만들어야 한다 -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>SxsHelper</AssemblyName>
     <RootNamespace>Sxs.App</RootNamespace>
@@ -15,6 +16,7 @@
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="..\Sxs.Core\Sxs.Core.csproj" />
+    <ProjectReference Include="..\Sxs.Windows\Sxs.Windows.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +25,8 @@
     <Content Include="Fonts\LICENSE.txt" Link="licenses\Pretendard-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- Sxs.Core 가 쓰는 꾸러미: Tomlyn (BSD-2-Clause) · StbImageSharp (Public Domain 또는 MIT) · System.Management (MIT) -->
     <Content Include="Licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 화면 자료 (화면 정의 · 던전 · 화면 지도 · 기준 그림): 실행 파일 옆 data\ 에 같이 넣는다 -->
+    <Content Include="..\..\data\**\*" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,7 @@
 System.Management · System.CodeDom — https://github.com/dotnet/dotnet
 (.NET 의 일부. 켜져 있는 블루스택 창을 알아내는 데 씀)
+System.Drawing.Common — https://github.com/dotnet/winforms
+(.NET 의 일부. Windows 글자 읽기에 넣을 그림을 만드는 데 씀 · 같은 라이선스)
 
 The MIT License (MIT)
 

@@ -1,0 +1,173 @@
+using Sxs.Core.Screens;
+
+namespace Sxs.Core.Run;
+
+/// <summary>매크로를 켤 때 창이 받는 것: 기록 · 상태를 받는 쪽과 「멈춰 달라고 했나」.</summary>
+public sealed record MacroHooks(IRunLog Log, Func<bool> StopRequested);
+
+/// <summary>창이 그릴 때 한 번에 떠 가는 지금 모습.</summary>
+/// <param name="StopAsked">멈춰 달라고 했는데 아직 도는 중.</param>
+/// <param name="Status">매크로가 마지막으로 알린 상태 (이번에 켠 뒤로 없으면 null).</param>
+/// <param name="Outcome">끝났으면 어떻게 끝났나 (도는 중 · 한 번도 안 켰으면 null).</param>
+/// <param name="Problem">뜻밖의 오류로 끝났으면 그 까닭, 아니면 빈칸.</param>
+/// <param name="Lines">기록의 마지막 줄들 (많아야 <see cref="MacroHost.KeepLines"/>).</param>
+/// <param name="TotalLines">지금까지 나온 기록 줄 수 (창이 새 줄만 덧붙이려고 본다).</param>
+/// <param name="Runs">지금까지 켠 횟수.</param>
+public sealed record MacroSnapshot(
+    bool Running, bool StopAsked, RunStatus? Status, LiveOutcome? Outcome, string Problem, IReadOnlyList<string> Lines, long TotalLines, int Runs);
+
+/// <summary>
+/// 창이 던전 매크로를 켜고 끄는 손잡이. PowerShell 판에서는 창과 매크로가 프로세스 둘이었고 파일(status.json · macro.log · STOP)로 말했다 —
+/// 여기서는 한 프로그램 안에서 매크로가 뒤에서 돈다.
+/// <list type="bullet">
+/// <item>한 번에 하나만 돈다. 도는 중에 또 켜면 아무 일도 안 한다.</item>
+/// <item>멈추기는 「멈춰 달라」 는 표시만 한다 — 매크로는 하던 동작을 끝내고 바퀴 맨 위에서 멈춘다.</item>
+/// <item>매크로 안에서 무슨 오류가 나도 여기서 잡아 기록에 남긴다. 창은 죽지 않는다.</item>
+/// </list>
+/// 상태가 바뀔 때마다 <see cref="Changed"/> 를 부른다 (**매크로 스레드에서** 불린다 — 창은 자기 스레드로 넘겨서 그려야 한다).
+/// </summary>
+public sealed class MacroHost
+{
+    /// <summary>들고 있는 기록 줄 수 (창의 기록 칸에 보이는 만큼).</summary>
+    public const int KeepLines = 300;
+
+    private readonly object _gate = new();
+    private readonly List<string> _lines = [];
+    private readonly Func<LiveRequest, CancellationToken, Task<LiveOutcome>> _run;
+    private readonly Func<DateTime> _now;
+    private readonly HostLog _log;
+    private volatile bool _stop;
+    private bool _running;
+    private RunStatus? _status;
+    private LiveOutcome? _outcome;
+    private string _problem = "";
+    private long _total;
+    private int _runs;
+    private Task _task = Task.CompletedTask;
+
+    /// <param name="run">매크로 돌리기 (기본은 <see cref="LiveSession.RunAsync"/>).</param>
+    /// <param name="now">오류 줄에 적을 시각 (기본은 지금).</param>
+    public MacroHost(Func<LiveRequest, CancellationToken, Task<LiveOutcome>>? run = null, Func<DateTime>? now = null)
+    {
+        _run = run ?? LiveSession.RunAsync;
+        _now = now ?? (() => DateTime.Now);
+        _log = new HostLog(this);
+    }
+
+    /// <summary>상태 · 기록이 바뀌었다. 매크로 스레드에서 불린다.</summary>
+    public event Action? Changed;
+
+    /// <summary>기록 한 줄이 생길 때마다 (파일에 적는 쪽). 매크로 스레드에서 불린다.</summary>
+    public Action<string>? OnLine { get; set; }
+
+    public bool Running
+    {
+        get
+        {
+            lock (_gate) return _running;
+        }
+    }
+
+    /// <summary>지금 도는 일 (안 돌면 이미 끝난 일). 시험 · 끝나기를 기다릴 때.</summary>
+    public Task Idle
+    {
+        get
+        {
+            lock (_gate) return _task;
+        }
+    }
+
+    public MacroSnapshot Snapshot()
+    {
+        lock (_gate)
+            return new MacroSnapshot(_running, _running && _stop, _status, _outcome, _problem, _lines.ToArray(), _total, _runs);
+    }
+
+    /// <summary>
+    /// 매크로를 켠다. build 는 뒤 스레드에서 불린다 (자료 읽기 · 글자 읽기 켜기처럼 오래 걸리는 준비를 거기서 한다).
+    /// 이미 도는 중이면 false.
+    /// </summary>
+    public bool Start(Func<MacroHooks, LiveRequest> build)
+    {
+        lock (_gate)
+        {
+            if (_running) return false;
+            _running = true;
+            _stop = false;
+            _status = null;
+            _outcome = null;
+            _problem = "";
+            _runs++;
+            _task = Task.Run(() => RunAsync(build));
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>멈춰 달라고 한다. 하던 동작은 끝내고 멈춘다.</summary>
+    public void Stop()
+    {
+        lock (_gate)
+        {
+            if (!_running || _stop) return;
+            _stop = true;
+        }
+        Changed?.Invoke();
+    }
+
+    private async Task RunAsync(Func<MacroHooks, LiveRequest> build)
+    {
+        LiveOutcome? outcome = null;
+        string problem = "";
+        try
+        {
+            var request = build(new MacroHooks(_log, () => _stop));
+            outcome = await _run(request, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            // 자료가 잘못됐을 때는 그 말 그대로, 그 밖에는 무슨 오류인지도 같이
+            problem = e is GameDataException or ArgumentException ? e.Message : $"{e.GetType().Name}: {e.Message}";
+            AddLine(ListRunLog.Format(_now(), "매크로가 멈췄어요 — " + problem), raise: false);
+        }
+        lock (_gate)
+        {
+            _running = false;
+            _outcome = outcome;
+            _problem = problem;
+        }
+        Changed?.Invoke();
+    }
+
+    private void AddLine(string line, bool raise = true)
+    {
+        lock (_gate)
+        {
+            _lines.Add(line);
+            if (_lines.Count > KeepLines) _lines.RemoveRange(0, _lines.Count - KeepLines);
+            _total++;
+        }
+        try
+        {
+            OnLine?.Invoke(line);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // 기록 파일에 못 적어도 매크로는 계속 돈다
+        }
+        if (raise) Changed?.Invoke();
+    }
+
+    private void SetStatus(RunStatus status)
+    {
+        lock (_gate) _status = status;
+        Changed?.Invoke();
+    }
+
+    private sealed class HostLog(MacroHost host) : IRunLog
+    {
+        public void Line(DateTime at, string message) => host.AddLine(ListRunLog.Format(at, message));
+
+        public void Status(RunStatus status) => host.SetStatus(status);
+    }
+}

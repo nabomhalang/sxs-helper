@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using Sxs.App.Updates;
 using Sxs.Core;
+using Sxs.Core.Run;
 using Sxs.Core.Updates;
 using Velopack;
 
@@ -20,7 +21,17 @@ internal static class Program
 
         var store = new SettingsStore(AppPaths.SettingsFile);
         var app = CreateApp();
-        var window = new MainWindow(store, store.Load(), new UpdateFlow(CreateUpdater()), animate: true, bringToFront: restarted);
+        // 창을 쓰다가 뜻밖의 오류가 나도 꺼지지 않게 한다 — 꺼지면 고친 버전을 받을 길(업데이트)도 같이 끊긴다
+        app.DispatcherUnhandledException += (_, e) =>
+        {
+            CrashLog.Write(e.Exception);
+            e.Handled = true;
+        };
+
+        MacroLog.Trim();
+        var host = new MacroHost { OnLine = MacroLog.Append };
+        var flow = new UpdateFlow(CreateUpdater()) { IsBusy = () => host.Running };
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), animate: true, bringToFront: restarted);
         return app.Run(window);
     }
 

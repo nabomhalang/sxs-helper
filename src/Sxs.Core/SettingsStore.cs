@@ -23,7 +23,9 @@ public sealed class SettingsStore(string path)
         try
         {
             var text = File.ReadAllText(FilePath);
-            return JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new AppSettings();
+            // 파일에 "dungeon": null 이라고 적혀 있어도 기본값으로 읽는다
+            return settings.Dungeon is null ? settings with { Dungeon = new DungeonSettings() } : settings;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {

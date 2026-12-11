@@ -61,6 +61,17 @@ function Get-PartText([string]$Id) {
     if ($part) { $part.Current.Name }
 }
 
+# 창에 보이는 지금 버전. 0.1.0 부터는 「설정」 화면에 있어서, 안 보이면 왼쪽 메뉴의 「설정」 을 눌러 연다
+function Get-ShownVersion {
+    $text = Get-PartText 'VersionText'
+    if ($text) { return $text }
+    $nav = Find-Part 'NavSettings'
+    if (-not $nav) { return $null }
+    try { $nav.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch { return $null }
+    Start-Sleep -Milliseconds 300
+    Get-PartText 'VersionText'
+}
+
 $latest = (gh release view -R $Repo --json tagName --jq .tagName).TrimStart('v')
 if ($latest -eq $From) { throw "v$From 이 가장 새 버전이에요. 그보다 앞 버전을 넣어 주세요" }
 "시험: $From 을 깔고 → $latest 로 업데이트"
@@ -95,7 +106,7 @@ if (-not $entry) { throw '설치된 앱 목록(제거 항목)에 없어요' }
 # 2. 조용히 깔면 앱이 스스로 켜지지 않는다 → 바탕 화면 바로가기를 눌러 켠다
 if (-not (Get-App)) { Start-Process ($links | Where-Object { $_.DirectoryName -eq [Environment]::GetFolderPath('Desktop') } | Select-Object -First 1).FullName }
 Wait-Until { Get-App } 30 '바로가기로 앱이 켜짐' | Out-Null
-$shown = Wait-Until { Get-PartText 'VersionText' } 20 '창에 지금 버전이 보임'
+$shown = Wait-Until { Get-ShownVersion } 20 '창에 지금 버전이 보임'
 if ($shown -ne $From) { throw "창의 버전이 $From 이 아니에요: $shown" }
 
 # 3. 켜지면서 새 버전을 찾고 알림 창을 띄운다
@@ -114,11 +125,11 @@ Start-Sleep -Milliseconds 300
 Save-Shot '2-after-click'
 
 # 5. 받아서 바꿔 끼우고, 새 버전으로 다시 켜진다
-Wait-Until { $app = Get-App; $app -and $app.Id -ne $oldId -and (Get-PartText 'VersionText') -eq $latest } 180 "$latest 로 다시 켜짐" | Out-Null
+Wait-Until { $app = Get-App; $app -and $app.Id -ne $oldId -and (Get-ShownVersion) -eq $latest } 180 "$latest 로 다시 켜짐" | Out-Null
 Start-Sleep -Seconds 2
 Save-Shot '3-updated'
 $banner = Get-PartText 'UpdatedText'
-"다시 켜진 뒤: 버전 $(Get-PartText 'VersionText') · 알림 '$banner' · 상태 '$(Get-PartText 'StatusText')'"
+"다시 켜진 뒤: 버전 $(Get-ShownVersion) · 알림 '$banner' · 상태 '$(Get-PartText 'StatusText')'"
 if (-not $banner -or $banner -notlike "*$latest*") { throw '「업데이트했어요」 알림이 안 보여요' }
 if (Find-Part 'SheetMeta') { throw '업데이트한 뒤에도 알림 창이 떠 있어요' }
 

@@ -1,41 +1,69 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Microsoft.Win32;
 using Sxs.Core;
+using Sxs.Core.Emulators;
+using Sxs.Core.Run;
+using Sxs.Core.Screens;
 using Sxs.Core.Updates;
 
 namespace Sxs.App;
 
 public partial class MainWindow : Window
 {
+    /// <summary>화면 확인 결과 · 입력이 잘못됐다는 안내. 매크로가 멈춰 있는 동안 상태 띠에 대신 보인다 (다음에 시작하면 지워진다).</summary>
+    private sealed record Notice(ViewTone Tone, string Pill, string Title, string Sub);
+
     private readonly SettingsStore _store;
     private readonly UpdateFlow _flow;
+    private readonly MacroHost _host;
+    private readonly GameFiles _files;
     private readonly bool _animate;
+    private readonly DispatcherTimer _tick;
     private AppSettings _settings;
     private bool _sheetShown;
+    private bool _filling;          // 저장해 둔 설정을 칸에 채우는 동안에는 다시 저장하지 않는다
+    private int _macroQueued;       // 매크로 쪽 그리기가 창 스레드에 이미 줄 서 있나
+    private long _shownLines;
+    private bool _wasRunning;
+    private bool _checking;         // 「지금 화면 확인」 중
+    private Notice? _notice;
+    private bool _emuChecking;
+    private DateTime _emuChecked = DateTime.MinValue;
 
     /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
-    public MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, bool animate, bool bringToFront = false)
+    internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, bool animate, bool bringToFront = false)
     {
         _store = store;
         _settings = settings;
         _flow = flow;
+        _host = host;
+        _files = files;
         // 윈도우에서 「창 안의 움직임」 을 꺼 둔 사람에게는 움직임 없이 바로 보여 준다
         _animate = animate && SystemParameters.ClientAreaAnimation;
+        _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _tick.Tick += (_, _) => RenderMacro();
 
         InitializeComponent();
+        KeepWordsTogether(this);
 
+        // ───── 업데이트 · 설정 화면 (무엇이 고장 나도 이쪽은 살아 있어야 한다) ─────
         VersionText.Text = flow.CurrentVersion;
         AutoCheck.IsChecked = settings.CheckUpdatesOnStart;
         DataPathText.Text = AppPaths.DataRoot;
-        DataPathText.ToolTip = AppPaths.SettingsFile;
+        DataPathText.ToolTip = AppPaths.DataRoot;
         ShowUpdatedBanner(settings.LastRunVersion, flow.CurrentVersion);
 
         TitleBar.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
+        Brand.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
         CloseBtn.Click += (_, _) => Close();
         BannerClose.Click += (_, _) => UpdatedBanner.Visibility = Visibility.Collapsed;
@@ -45,13 +73,16 @@ public partial class MainWindow : Window
         SheetPrimary.Click += async (_, _) => await _flow.AcceptAsync();
         SheetSecondary.Click += (_, _) => SheetBack();
         PreviewKeyDown += OnKey;
+        NavDungeon.Checked += (_, _) => ShowPage();
+        NavSettings.Checked += (_, _) => ShowPage();
 
         // 내려받는 중에는 다른 스레드에서 불린다 → 창 스레드로 넘긴다
         _flow.Changed += () =>
         {
-            if (Dispatcher.CheckAccess()) Render();
-            else Dispatcher.BeginInvoke(Render);
+            if (Dispatcher.CheckAccess()) RenderUpdate();
+            else Dispatcher.BeginInvoke(RenderUpdate);
         };
+        SourceInitialized += (_, _) => FitToScreen();
         Loaded += async (_, _) =>
         {
             if (bringToFront)
@@ -61,9 +92,133 @@ public partial class MainWindow : Window
                 Activate();
                 Topmost = false;
             }
+            CheckEmulator();
             if (_settings.CheckUpdatesOnStart) await CheckAsync(manual: false);
         };
-        Render();
+        Activated += (_, _) => { if (DateTime.Now - _emuChecked > TimeSpan.FromSeconds(10)) CheckEmulator(); };
+
+        // ───── 던전 화면 ─────
+        try
+        {
+            InitDungeon();
+        }
+        catch (Exception e)
+        {
+            // 던전 화면을 못 꾸며도 창은 켜진다
+            CrashLog.Write(e);
+            _notice = new Notice(ViewTone.Warn, "확인이 필요해요", "던전 화면을 준비하지 못했어요", e.Message);
+        }
+        // 매크로 스레드에서 불린다 → 창 스레드로 넘기되, 줄이 쏟아져도 한 번만 그린다
+        _host.Changed += () =>
+        {
+            if (Interlocked.Exchange(ref _macroQueued, 1) == 1) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                Interlocked.Exchange(ref _macroQueued, 0);
+                RenderMacro();
+            });
+        };
+
+        ShowPage();
+        RenderUpdate();
+        RenderMacro();
+    }
+
+    /// <summary>창 없이 그림으로 뽑을 때: 줄 서 있는 그리기를 기다리지 않고 지금 모습으로 다시 그린다.</summary>
+    internal void Refresh()
+    {
+        RenderUpdate();
+        RenderMacro();
+    }
+
+    /// <summary>창 없이 그림으로 뽑을 때: 설정 화면으로 바꾼다.</summary>
+    internal void ShowSettingsPage() => NavSettings.IsChecked = true;
+
+    /// <summary>true 면 「시작하기」 가 보기만 한다 — 찍고 읽기만 하고 누르지 않는다. 창 없이 단추 길을 시험할 때만 켠다 (--drive).</summary>
+    internal bool LookOnly { get; init; }
+
+    /// <summary>창 없이 시험할 때: 「시작하기 · 멈추기」 단추를 진짜로 누른 것처럼 Click 을 일으킨다.</summary>
+    internal void ClickStart() => StartBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    /// <summary>창 없이 시험할 때: 지금 창에 보이는 것 한 줄.</summary>
+    internal string Describe() =>
+        $"button={StartBtn.Content} enabled={StartBtn.IsEnabled} pill={PillText.Text} title={Korean.Plain(ScreenText.Text)} sub={Korean.Plain(ScreenSub.Text)} cycles={CyclesText.Text} shown={LogPanel.Children.Count}";
+
+    /// <summary>창 없이 그림으로 뽑을 때: 에뮬레이터 상태 줄.</summary>
+    internal void ShowEmulatorState(bool? running, string problem) => RenderEmulator(running, problem);
+
+    private static readonly System.ComponentModel.DependencyPropertyDescriptor TextChanges =
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock));
+
+    /// <summary>
+    /// 줄이 넘어가는 글자 칸은 한글 낱말 가운데에서 끊기지 않게 한다 (<see cref="Korean.KeepWords"/>).
+    /// 창이 살아 있는 동안 계속 있는 칸에 걸어 두면, 글이 바뀔 때마다 다시 이어 준다.
+    /// </summary>
+    private static void KeepWordsTogether(DependencyObject element)
+    {
+        if (element is TextBlock block)
+        {
+            if (block.TextWrapping == TextWrapping.NoWrap) return;
+            void Join(object? sender, EventArgs e)
+            {
+                string joined = Korean.KeepWords(block.Text);
+                if (!string.Equals(joined, block.Text, StringComparison.Ordinal)) block.Text = joined;
+            }
+            TextChanges.AddValueChanged(block, Join);
+            Join(block, EventArgs.Empty);
+            return;
+        }
+        foreach (var child in LogicalTreeHelper.GetChildren(element))
+            if (child is DependencyObject next) KeepWordsTogether(next);
+    }
+
+    /// <summary>큰 제목(지금 화면 …): 한 줄에 들어가면 크게, 길면 줄여서 두 줄까지. 그래도 넘치면 … (마우스를 올리면 전체)</summary>
+    private void SetTitle(string text)
+    {
+        double width = 0;
+        foreach (char c in text) width += c >= 0x1100 ? 1.0 : c == ' ' ? 0.3 : 0.58;
+        bool oneLine = width * 23.5 <= 370;
+        ScreenText.FontSize = oneLine ? 26 : 21;
+        ScreenText.LineHeight = oneLine ? 32 : 27;
+        ScreenText.MaxHeight = oneLine ? 32 : 54;
+        ScreenText.Text = text;
+        ScreenText.ToolTip = text;
+    }
+
+    /// <summary>화면이 작으면 창을 그만큼 줄인다 (설정 칸은 굴러가고 기록 칸은 줄어든다).</summary>
+    private void FitToScreen()
+    {
+        var area = SystemParameters.WorkArea;
+        if (Height > area.Height - 8) Height = Math.Max(560, area.Height - 8);
+        if (Width > area.Width - 8) Width = Math.Max(860, area.Width - 8);
+        Left = area.Left + (area.Width - Width) / 2;
+        Top = area.Top + (area.Height - Height) / 2;
+    }
+
+    private void ShowPage()
+    {
+        bool settings = NavSettings.IsChecked == true;
+        PageDungeon.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
+        PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+        UpdateHeader();
+    }
+
+    private void UpdateHeader()
+    {
+        string sub;
+        if (NavSettings.IsChecked == true)
+        {
+            PageTitle.Text = "설정";
+            sub = "업데이트 · 에뮬레이터 · 저장 위치";
+        }
+        else
+        {
+            PageTitle.Text = "던전";
+            sub = "일일 던전";
+            if (PickedLabel() is { Length: > 0 } label) sub += " · " + label;
+        }
+        SubTitle.Text = sub;
+        SubTitle.ToolTip = sub;
     }
 
     /// <summary>지난번에 켠 버전과 다르면 「업데이트했어요」 를 한 번 보여 주고, 지금 버전을 적어 둔다.</summary>
@@ -119,9 +274,370 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && SheetSecondary.IsVisible) { SheetBack(); e.Handled = true; }
     }
 
-    // ───── 그리기: 상태(UpdateFlow)만 보고 화면을 맞춘다 ─────
+    // ───── 던전 화면: 칸 채우기 · 고른 것 저장 ─────
 
-    private void Render()
+    private void InitDungeon()
+    {
+        _filling = true;
+        try
+        {
+            var d = _settings.Dungeon;
+            FillDungeons(d.DungeonId, d.DifficultyId);
+            Check(HoursBox, DungeonSettings.HourPresets.Contains(d.MaxHours) ? d.MaxHours : new DungeonSettings().MaxHours);
+            bool custom = !DungeonSettings.CyclePresets.Contains(d.MaxCycles);
+            if (custom)
+            {
+                CX.IsChecked = true;
+                CustomCycles.Text = Math.Clamp(d.MaxCycles, 1, DungeonSettings.MaxCustomCycles).ToString(CultureInfo.InvariantCulture);
+            }
+            else Check(CyclesBox, d.MaxCycles);
+            CustomRow.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+            BreakToggle.IsChecked = d.Breaks;
+            ThumbToggle.IsChecked = d.Thumbs;
+            PartnerToggle.IsChecked = d.Partner;
+            ClaimToggle.IsChecked = d.ClaimReward;
+        }
+        finally
+        {
+            _filling = false;
+        }
+        LdDirText.Text = _settings.LdDirOrDefault;
+        LdDirText.ToolTip = _settings.LdDirOrDefault;
+
+        foreach (RadioButton r in HoursBox.Children) r.Checked += (_, _) => SaveDungeon();
+        foreach (RadioButton r in CyclesBox.Children)
+            r.Checked += (_, _) =>
+            {
+                CustomRow.Visibility = CX.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+                SaveDungeon();
+            };
+        foreach (var toggle in new[] { BreakToggle, ThumbToggle, PartnerToggle, ClaimToggle }) toggle.Click += (_, _) => SaveDungeon();
+        // 바퀴 수 칸에는 숫자만
+        CustomCycles.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
+        DataObject.AddPastingHandler(CustomCycles, (_, e) =>
+        {
+            if (e.DataObject.GetData(DataFormats.UnicodeText) is not string text || !text.All(char.IsAsciiDigit)) e.CancelCommand();
+        });
+        CustomCycles.LostKeyboardFocus += (_, _) => SaveDungeon();
+
+        StartBtn.Click += (_, _) => StartOrStop();
+        ProbeBtn.Click += async (_, _) => await CheckScreenAsync();
+        LdDirBtn.Click += (_, _) => PickLdDir();
+    }
+
+    private RadioButton NewSeg(string group, string text, string tag)
+    {
+        var radio = new RadioButton
+        {
+            Style = (Style)FindResource("Seg"),
+            GroupName = group,
+            Tag = tag,
+            ToolTip = text,
+            // 글자가 길면 … (마우스를 올리면 전체)
+            Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 132 },
+        };
+        System.Windows.Automation.AutomationProperties.SetName(radio, text);
+        return radio;
+    }
+
+    /// <summary>던전 칸 (목록 순서). 저장해 둔 던전이 자료에 없으면 첫 칸.</summary>
+    private void FillDungeons(string wantDungeon, string wantDifficulty)
+    {
+        DungeonGrid.Children.Clear();
+        if (_files.Data is not { } data) return;
+        foreach (var dungeon in data.Dungeons)
+        {
+            var radio = NewSeg("dg", dungeon.Name, dungeon.Id);
+            radio.IsChecked = dungeon.Id == wantDungeon;
+            // 던전을 바꾸면 난이도 칸을 다시 그린다 (같은 난이도가 있으면 그대로)
+            radio.Checked += (_, _) =>
+            {
+                FillDifficulties(Picked(DiffGrid) ?? "");
+                UpdateHeader();
+                SaveDungeon();
+            };
+            DungeonGrid.Children.Add(radio);
+        }
+        if (Picked(DungeonGrid) is null && DungeonGrid.Children.Count > 0) ((RadioButton)DungeonGrid.Children[0]).IsChecked = true;
+        FillDifficulties(wantDifficulty);
+    }
+
+    private void FillDifficulties(string want)
+    {
+        bool filling = _filling;
+        _filling = true;
+        try
+        {
+            DiffGrid.Children.Clear();
+            if (PickedDungeon() is not { } dungeon) return;
+            foreach (var difficulty in dungeon.Difficulties)
+            {
+                var radio = NewSeg("df", difficulty.Name, difficulty.Id);
+                radio.IsChecked = difficulty.Id == want;
+                radio.Checked += (_, _) =>
+                {
+                    UpdateHeader();
+                    SaveDungeon();
+                };
+                DiffGrid.Children.Add(radio);
+            }
+            if (Picked(DiffGrid) is null && DiffGrid.Children.Count > 0) ((RadioButton)DiffGrid.Children[0]).IsChecked = true;
+        }
+        finally
+        {
+            _filling = filling;
+        }
+    }
+
+    private static string? Picked(Panel panel) =>
+        panel.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag as string;
+
+    private static void Check(Panel panel, int value)
+    {
+        string tag = value.ToString(CultureInfo.InvariantCulture);
+        foreach (var radio in panel.Children.OfType<RadioButton>()) radio.IsChecked = (string)radio.Tag == tag;
+    }
+
+    private DungeonDef? PickedDungeon() => _files.Data?.Dungeons.FirstOrDefault(d => d.Id == Picked(DungeonGrid));
+
+    /// <summary>고른 「던전 · 난이도」 (못 골랐으면 빈칸).</summary>
+    private string PickedLabel()
+    {
+        if (PickedDungeon() is not { } dungeon) return "";
+        var difficulty = dungeon.Difficulties.FirstOrDefault(f => f.Id == Picked(DiffGrid));
+        return difficulty is null ? dungeon.Name : $"{dungeon.Name} · {difficulty.Name}";
+    }
+
+    /// <summary>바퀴 제한 칸에서 읽은 수. 「직접」 인데 칸이 비었거나 0 이면 null.</summary>
+    private int? ReadCycles()
+    {
+        if (CX.IsChecked != true) return int.Parse(Picked(CyclesBox) ?? "0", CultureInfo.InvariantCulture);
+        return int.TryParse(CustomCycles.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n >= 1 ? n : null;
+    }
+
+    private DungeonSettings ReadDungeon() => _settings.Dungeon with
+    {
+        DungeonId = Picked(DungeonGrid) ?? _settings.Dungeon.DungeonId,
+        DifficultyId = Picked(DiffGrid) ?? _settings.Dungeon.DifficultyId,
+        MaxHours = int.Parse(Picked(HoursBox) ?? "0", CultureInfo.InvariantCulture),
+        MaxCycles = ReadCycles() ?? _settings.Dungeon.MaxCycles,       // 칸이 비어 있으면 적어 둔 것을 그대로 둔다
+        Breaks = BreakToggle.IsChecked == true,
+        Thumbs = ThumbToggle.IsChecked == true,
+        Partner = PartnerToggle.IsChecked == true,
+        ClaimReward = ClaimToggle.IsChecked == true,
+    };
+
+    private void SaveDungeon()
+    {
+        if (_filling) return;
+        var next = ReadDungeon();
+        if (next != _settings.Dungeon) Save(_settings with { Dungeon = next });
+    }
+
+    // ───── 던전 화면: 시작 · 멈춤 · 화면 확인 ─────
+
+    private void StartOrStop()
+    {
+        if (_host.Running)
+        {
+            _host.Stop();
+            return;
+        }
+        if (_checking || _files.Data is null) return;
+        if (Picked(DungeonGrid) is null || Picked(DiffGrid) is null)
+        {
+            Warn("던전을 골라 주세요", "던전 · 난이도를 못 골랐어요", "");
+            return;
+        }
+        if (ReadCycles() is null)
+        {
+            Warn("바퀴 수를 확인해 주세요", "바퀴 수가 비어 있어요", "직접 입력 칸에 1 이상 숫자를 넣어 주세요");
+            return;
+        }
+        SaveDungeon();
+        _notice = null;
+        var (files, settings) = (_files, _settings);
+        bool press = !LookOnly;
+        _host.Start(hooks => Macros.Request(files, settings, hooks, press));
+        RenderMacro();
+    }
+
+    private void Warn(string pill, string title, string sub)
+    {
+        _notice = new Notice(ViewTone.Warn, pill, title, sub);
+        RenderMacro();
+    }
+
+    private async Task CheckScreenAsync()
+    {
+        if (_checking || _host.Running) return;
+        _checking = true;
+        RenderMacro();
+        var (files, settings) = (_files, _settings);
+        try
+        {
+            var result = await Task.Run(() => Macros.CheckScreenAsync(files, settings));
+            _notice = new Notice(result.Result == ProbeResult.Ok ? ViewTone.Stop : ViewTone.Warn,
+                result.Result == ProbeResult.Ok ? "멈춰 있어요" : "확인이 필요해요", result.Title, result.Sub);
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+            _notice = new Notice(ViewTone.Warn, "확인이 필요해요", "화면 확인이 안 됐어요", e.Message);
+        }
+        _checking = false;
+        RenderMacro();
+        CheckEmulator();
+    }
+
+    private void PickLdDir()
+    {
+        if (_host.Running) return;
+        string current = _settings.LdDirOrDefault;
+        var dialog = new OpenFolderDialog { Title = "LD플레이어 9 가 깔린 폴더를 골라 주세요" };
+        if (Directory.Exists(current)) dialog.InitialDirectory = current;
+        if (dialog.ShowDialog(this) != true) return;
+        string dir = dialog.FolderName;
+        if (!File.Exists(Path.Combine(dir, "ld.exe")))
+        {
+            LdDirFoot.Text = "고른 폴더에 ld.exe 가 없어요. LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)를 골라 주세요.";
+            LdDirFoot.Foreground = (Brush)FindResource("Red");
+            return;
+        }
+        LdDirFoot.Text = "LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)예요. 다른 곳에 깔았으면 여기서 골라 주세요.";
+        LdDirFoot.Foreground = (Brush)FindResource("Muted");
+        Save(_settings with { LdDir = string.Equals(dir, AppSettings.DefaultLdDir, StringComparison.OrdinalIgnoreCase) ? null : dir });
+        LdDirText.Text = _settings.LdDirOrDefault;
+        LdDirText.ToolTip = _settings.LdDirOrDefault;
+        CheckEmulator();
+    }
+
+    /// <summary>왼쪽 메뉴의 에뮬레이터 상태 줄을 새로 본다 (ldconsole 만 부른다 — 게임 화면은 안 건드린다).</summary>
+    private async void CheckEmulator()
+    {
+        if (_emuChecking) return;
+        _emuChecking = true;
+        _emuChecked = DateTime.Now;
+        var settings = _settings;
+        try
+        {
+            var (running, problem) = await Task.Run(() => Macros.EmulatorStateAsync(settings));
+            RenderEmulator(running, problem);
+        }
+        catch (Exception e)
+        {
+            RenderEmulator(null, e.Message);
+        }
+        _emuChecking = false;
+    }
+
+    private void RenderEmulator(bool? running, string problem)
+    {
+        string name = Macros.EmulatorName;
+        (LdText.Text, LdDot.Fill) = running switch
+        {
+            true => ($"{name} 켜져 있어요", (Brush)FindResource("Green")),
+            false => (Korean.Josa(name, "이", "가") + " 꺼져 있어요", (Brush)FindResource("Orange")),
+            null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 설정에서 폴더를 골라 주세요", (Brush)FindResource("Gray")),
+        };
+        LdText.ToolTip = problem.Length > 0 ? problem : null;
+    }
+
+    // ───── 그리기: 상태(MacroHost · UpdateFlow)만 보고 화면을 맞춘다 ─────
+
+    private void RenderMacro()
+    {
+        var s = _host.Snapshot();
+        var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName, PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
+        if (!s.Running)
+        {
+            if (_files.Data is null)
+                view = view with { Tone = ViewTone.Warn, Pill = "확인이 필요해요", Title = "화면 자료를 읽지 못했어요", Sub = _files.Problem + " · 프로그램을 다시 깔아 주세요" };
+            else if (_checking)
+                view = view with { Title = "화면 확인하는 중이에요", Sub = "잠깐만요" };
+            else if (_notice is { } n)
+                view = view with { Tone = n.Tone, Pill = n.Pill, Title = n.Title, Sub = n.Sub };
+        }
+
+        var dot = (Brush)FindResource(view.Tone switch
+        {
+            ViewTone.Run => "Green",
+            ViewTone.Break => "AccentText",
+            ViewTone.Warn => "Orange",
+            _ => "Gray",
+        });
+        PillDot.Fill = dot;
+        PillText.Text = view.Pill;
+        RailDot.Fill = dot;
+        RailText.Text = view.Pill;
+        RailText.ToolTip = view.Pill;
+        SetTitle(view.Title);
+        ScreenSub.Text = view.Sub;
+        ScreenSub.ToolTip = view.Sub.Length > 0 ? view.Sub : null;
+        CyclesText.Text = view.Cycles;
+        ElapsedText.Text = view.Elapsed;
+        BreakLabel.Text = view.BreakLabel;
+        BreakText.Text = view.BreakValue;
+
+        // 도는 중엔 못 바꾸는 칸: 잠그고, 잠겼다는 게 보이게 묶음째 흐리게 한다
+        SettingsPanel.IsEnabled = !s.Running;
+        SettingsPanel.Opacity = s.Running ? 0.5 : 1.0;
+        LdDirBtn.IsEnabled = !s.Running;
+        bool ready = _files.Data is not null && !_checking;
+        ProbeBtn.IsEnabled = !s.Running && ready;
+        StartBtn.Content = s.Running ? "멈추기" : "시작하기";
+        StartBtn.Style = (Style)FindResource(s.Running ? "BtnStop" : "BtnPri");
+        StartBtn.IsEnabled = s.Running ? !s.StopAsked : ready;
+
+        AppendLog(s);
+
+        if (s.Running && !_tick.IsEnabled) _tick.Start();
+        if (!s.Running && _tick.IsEnabled) _tick.Stop();
+        if (_wasRunning && !s.Running)
+        {
+            // 방금 멈췄다: 기다리던 업데이트가 있으면 이제 바꿔 끼운다
+            _flow.NotifyIdle();
+            CheckEmulator();
+        }
+        _wasRunning = s.Running;
+    }
+
+    /// <summary>기록 칸에 새 줄만 덧붙인다. 한 줄 = [시각 (너비 고정)] [내용 (길면 다음 줄)]. 덧붙임 줄(누른 자리 따위)은 흐리게.</summary>
+    private void AppendLog(MacroSnapshot s)
+    {
+        long fresh = Math.Min(s.TotalLines - _shownLines, s.Lines.Count);
+        if (fresh <= 0) return;
+        _shownLines = s.TotalLines;
+        var muted = (Brush)FindResource("Muted");
+        var ink = (Brush)FindResource("Ink");
+        for (int i = s.Lines.Count - (int)fresh; i < s.Lines.Count; i++)
+        {
+            string line = s.Lines[i];
+            var row = new Grid { Margin = new Thickness(0, 2, 0, 3) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var time = new TextBlock { Text = DungeonViews.Time(line), Foreground = muted, FontSize = 12.5 };
+            Typography.SetNumeralAlignment(time, FontNumeralAlignment.Tabular);
+            var text = new TextBlock
+            {
+                Text = Korean.KeepWords(DungeonViews.Message(line)),
+                Foreground = DungeonViews.IsDetail(line) ? muted : ink,
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 18,
+            };
+            Grid.SetColumn(text, 1);
+            row.Children.Add(time);
+            row.Children.Add(text);
+            LogPanel.Children.Add(row);
+        }
+        while (LogPanel.Children.Count > MacroHost.KeepLines) LogPanel.Children.RemoveAt(0);
+        LogCount.Text = $"{LogPanel.Children.Count}줄";
+        LogEmpty.Visibility = Visibility.Collapsed;
+        LogScroll.ScrollToEnd();
+    }
+
+    private void RenderUpdate()
     {
         var phase = _flow.Phase;
         var offer = _flow.Offer;
@@ -147,6 +663,8 @@ public partial class MainWindow : Window
         CheckBtn.Content = known ? "업데이트 보기" : "업데이트 확인";
         CheckBtn.Style = (Style)FindResource(known ? "BtnTintS" : "BtnS");
         CheckBtn.IsEnabled = phase is not (UpdatePhase.Unavailable or UpdatePhase.Checking or UpdatePhase.Downloading or UpdatePhase.Applying);
+        // 다른 화면을 보고 있어도 새 버전이 나온 것이 보이게
+        NavSettingsDot.Visibility = known ? Visibility.Visible : Visibility.Collapsed;
 
         RenderSheet(phase, offer);
     }
@@ -179,7 +697,7 @@ public partial class MainWindow : Window
             var bullet = line.StartsWith("· ");
             SheetNotes.Children.Add(new TextBlock
             {
-                Text = line,
+                Text = Korean.KeepWords(line),
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = bullet ? 13 : 12,
                 FontWeight = bullet ? FontWeights.Normal : FontWeights.SemiBold,
@@ -238,7 +756,7 @@ public partial class MainWindow : Window
         _sheetShown = false;
         KeyboardNavigation.SetTabNavigation(Body, KeyboardNavigationMode.Continue);
         Body.IsHitTestVisible = true;
-        CheckBtn.Focus();
+        if (CheckBtn.IsVisible) CheckBtn.Focus();
 
         if (!_animate) { Sheet.Visibility = Visibility.Collapsed; return; }
         var fade = new DoubleAnimation(Sheet.Opacity, 0, TimeSpan.FromMilliseconds(140));
