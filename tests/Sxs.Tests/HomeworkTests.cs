@@ -81,6 +81,8 @@ public sealed class HomeworkTableTests : IDisposable
     [InlineData(Item + "\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nbutton = [1, 2]", "plus")]
     [InlineData(Item + "\n[paid.buy]\nkind = \"donate\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"donate\"\nbutton = [1, 2]", "confirm")]
     [InlineData(Item + "\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nplus = [1, 2]\nbutton = [1]", "button")]
+    [InlineData(Item + "\n[[free]]\nid = \"x\"\nname = \"안 드는 것\"", "두 번")]
+    [InlineData(Item + "\n[[free]]\nname = \"id 없음\"", "id")]
     [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\n[[paid.options]]\nid = \"o\"\nname = \"오\"\nprices = [1]\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nplus = [1, 2]\nbutton = [1, 2]", "등급을 고르는")]
     public void 틀린_칸은_어디가_틀렸는지_알린다(string paid, string says)
     {

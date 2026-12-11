@@ -18,7 +18,7 @@
 #       button         사는 단추 (합계 · 「무료 기부」 · 「기부 N」)
 #       confirm · confirm_read · confirm_ok   확인 창 (지도의 팝업) · 읽을 칸 · 「확인」 자리 (kind = donate)
 #       verified       실제 게임에서 끝까지 본 흐름인가. false 면 창에서 켤 수 없다 (만드는 사람 도구에서만)
-#   [[free]]     루나가 안 드는 숙제 (단계와 무관 · 참고용 목록)
+#   [[free]]     루나가 안 드는 숙제 (단계와 무관 · 창에서 손으로 체크만) · id 는 오늘 한 것 기록의 열쇠라 바꾸지 않는다
 
 reset_hour = 8
 
@@ -190,42 +190,52 @@ tip = "황금 위 등급 도구 · 하루 450 루나"
 prices = [450]
 
 [[free]]
+id = "bed_cart"
 name = "침대 · 수레 받기"
 sub = "접속할 때마다"
 
 [[free]]
+id = "mail_vault"
 name = "우편 · 보물고 무료"
 sub = "맵 탐색의 운명의 열매도 하루 한 번"
 
 [[free]]
+id = "dungeon_free"
 name = "일일 던전 무료 2회"
 sub = "횟수가 0일 때만 다음 날 2로 채워져요"
 
 [[free]]
+id = "stairs"
 name = "환상계단 자동 등반"
 sub = "걸어 두기"
 
 [[free]]
+id = "arena_fight"
 name = "결투장"
 sub = "무료 입장권 쓰기 · 안 쓰면 쌓여요"
 
 [[free]]
+id = "beast_trial"
 name = "신수 시련"
 sub = "하루 1회 보상"
 
 [[free]]
+id = "daily_quest"
 name = "일일 퀘스트 보상"
 sub = "「재료 비경 5회」 는 금화 비경으로"
 
 [[free]]
+id = "request_gather"
 name = "의뢰 · 채집"
 sub = "체력은 금화 채집으로 비우기"
 
 [[free]]
+id = "gold_shop"
 name = "금화 상점"
 sub = "목재 · 석재 · 산 뒤 「선물」 탭에서 받기"
 
 [[free]]
+id = "guild_raid"
 name = "길드 토벌 2회 · 농장"
 sub = "길드가 있을 때"
 guild = true

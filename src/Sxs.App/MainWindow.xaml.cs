@@ -698,22 +698,34 @@ public partial class MainWindow : Window
     }
 
     /// <summary>왼쪽 메뉴의 에뮬레이터 상태 줄을 새로 본다 (ldconsole 만 부른다 — 게임 화면은 안 건드린다).</summary>
+    /// <summary>진짜 에뮬레이터에 물어보나. 창 없는 그림 · 단추 점검은 끈다 (지어낸 모습에 진짜 상태가 섞이지 않게 · ldconsole 을 안 부르게).</summary>
+    internal static bool AskEmulator { get; set; } = true;
+
     private async void CheckEmulator()
     {
-        if (_emuChecking) return;
+        if (_emuChecking || !AskEmulator) return;
         _emuChecking = true;
         _emuChecked = DateTime.Now;
         var settings = _settings;
+        bool? running;
+        string problem;
         try
         {
-            var (running, problem) = await Task.Run(() => Macros.EmulatorStateAsync(settings));
-            RenderEmulator(running, problem);
+            (running, problem) = await Task.Run(() => Macros.EmulatorStateAsync(settings));
         }
         catch (Exception e)
         {
-            RenderEmulator(null, e.Message);
+            (running, problem) = (null, e.Message);
         }
-        _emuChecking = false;
+        // 칸은 창 스레드에서만 적는다 (창 없이 그림을 뽑을 때는 기다린 뒤 다른 스레드로 돌아온다 — 그대로 적으면 앱이 꺼졌다)
+        if (Dispatcher.CheckAccess()) Done();
+        else _ = Dispatcher.BeginInvoke(Done);
+
+        void Done()
+        {
+            RenderEmulator(running, problem);
+            _emuChecking = false;
+        }
     }
 
     private void RenderEmulator(bool? running, string problem)

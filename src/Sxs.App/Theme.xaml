@@ -331,6 +331,33 @@
     </Setter>
   </Style>
 
+  <!-- 할 일 체크: 둥근 칸 (누르는 자리는 30 · 동그라미는 21). 켜면 파랑으로 차고 흰 체크 -->
+  <Style x:Key="Tick" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Grid Width="30" Height="30" Background="Transparent">
+            <Ellipse x:Name="ring" Width="21" Height="21" Stroke="{StaticResource Fill2}" StrokeThickness="1.6"/>
+            <Ellipse x:Name="fill" Width="21" Height="21" Fill="{StaticResource Accent}" Visibility="Hidden"/>
+            <Path x:Name="mark" Width="21" Height="21" Data="M6.2,10.9 L9.3,14 L14.9,7.6" Stroke="{StaticResource AccentInk}" StrokeThickness="1.9"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ring" Property="Stroke" Value="{StaticResource Muted}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="fill" Property="Visibility" Value="Visible"/>
+              <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.75"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.3"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="ToolTip">
     <Setter Property="Foreground" Value="{StaticResource Ink}"/>
     <Setter Property="FontSize" Value="12"/>

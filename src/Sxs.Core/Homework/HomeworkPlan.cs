@@ -68,11 +68,15 @@ public static class HomeworkPlan
         return Normalize(table, s with { AutoBuy = ids });
     }
 
-    /// <summary>「오늘 숙제 하기」 가 살 것: 자동으로 사기를 켰고 · 하는 숙제이고(길드) · 횟수가 1 이상인 숙제를 표 순서대로 (그날 그 횟수까지).</summary>
-    public static IReadOnlyList<BuyRequest> AutoRequests(HomeworkTable table, HomeworkSettings s)
+    /// <summary>
+    /// 「오늘 숙제 하기」 가 살 것: 자동으로 사기를 켰고 · 하는 숙제이고(길드) · 횟수가 1 이상인 숙제를 표 순서대로 (그날 그 횟수까지).
+    /// <paramref name="today"/> 를 주면 오늘 그 횟수까지 했다고 체크한 숙제는 뺀다.
+    /// </summary>
+    public static IReadOnlyList<BuyRequest> AutoRequests(HomeworkTable table, HomeworkSettings s, HomeworkToday? today = null)
     {
         s = Normalize(table, s);
         return table.Paid.Where(i => s.AutoBuy!.Contains(i.Id, StringComparer.Ordinal) && IsOn(i, s) && s.Counts![i.Id] > 0)
+            .Where(i => today is null || !HomeworkTodo.State(table, s, today, i.Id).Done)
             .Select(i => new BuyRequest(i.Id, s.Counts![i.Id])).ToList();
     }
 

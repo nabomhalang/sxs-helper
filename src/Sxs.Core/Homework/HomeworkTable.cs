@@ -53,8 +53,9 @@ public sealed record HomeworkItem(
     public int PresetFor(string tierId) => Preset.GetValueOrDefault(tierId);
 }
 
-/// <summary>루나가 안 드는 숙제 (참고용 목록).</summary>
-public sealed record FreeHomework(string Name, string Sub, bool Guild);
+/// <summary>루나가 안 드는 숙제 (창에서 손으로 체크만).</summary>
+/// <param name="Id">오늘 한 것 기록(homework-today.json)의 열쇠 — 이름이 바뀌어도 체크가 안 풀리게.</param>
+public sealed record FreeHomework(string Id, string Name, string Sub, bool Guild);
 
 /// <summary>
 /// 일일 숙제 표 (data/homework.toml). PowerShell 판 homework\homework.psd1 자리 — 값은 같다.
@@ -85,6 +86,8 @@ public sealed class HomeworkTable
     public HomeworkTier? Tier(string id) => Tiers.FirstOrDefault(t => t.Id == id);
 
     public HomeworkItem? Item(string id) => Paid.FirstOrDefault(i => i.Id == id);
+
+    public FreeHomework? FreeItem(string id) => Free.FirstOrDefault(f => f.Id == id);
 
     /// <param name="dir">data 폴더.</param>
     /// <exception cref="GameDataException">파일이 없거나 칸이 틀렸을 때 (어느 칸인지 적어서).</exception>
@@ -145,9 +148,11 @@ public sealed class HomeworkTable
         if (paid.Count == 0) throw new GameDataException($"{FileName} 에 루나 숙제([[paid]])가 없어요.");
         Unique(paid.Select(p => p.Id), "숙제 id");
 
-        var free = root.Tables("free", (t, i) => $"루나 안 드는 숙제 {i + 1}")
-            .Select(f => new FreeHomework(f.Text("name"), f.TextOr("sub", ""), f.Flag("guild")))
+        var free = root.Tables("free", (t, i) => t.TryGetValue("id", out var id) ? $"루나 안 드는 숙제 '{id}'" : $"루나 안 드는 숙제 {i + 1}")
+            .Select(f => new FreeHomework(f.Text("id"), f.Text("name"), f.TextOr("sub", ""), f.Flag("guild")))
             .ToList();
+        // 체크 기록은 id 하나로 찾는다 → 루나 숙제와도 겹치면 안 된다
+        Unique(paid.Select(p => p.Id).Concat(free.Select(f => f.Id)), "숙제 id");
 
         return new HomeworkTable(resetHour, tiers, paid, free);
     }

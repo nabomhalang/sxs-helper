@@ -40,11 +40,12 @@ public static class HomeworkAutoViews
     /// <param name="confirming">「오늘 숙제 하기」 를 눌러 확인을 기다리는 살 목록 (아니면 null).</param>
     /// <param name="last">지난번에 끝난 모습 (없으면 null).</param>
     /// <param name="fresh">지난번 결과를 제목에 보이나 (끝난 뒤 숙제를 고치면 false — 아래 숙제별 줄은 그대로).</param>
+    /// <param name="today">오늘 한 숙제 기록 — 그 횟수까지 체크한 숙제는 살 목록에서 빠진다.</param>
     public static AutoCardView Build(HomeworkTable table, HomeworkSettings settings, MacroSnapshot snap, bool canRun,
-        IReadOnlyList<BuyRequest>? confirming, AutoLast? last, bool fresh)
+        IReadOnlyList<BuyRequest>? confirming, AutoLast? last, bool fresh, HomeworkToday? today = null)
     {
         var s = HomeworkPlan.Normalize(table, settings);
-        var requests = HomeworkPlan.AutoRequests(table, s);
+        var requests = HomeworkPlan.AutoRequests(table, s, today);
         var results = Results(table, last);
         string head = results.Count > 0 ? $"지난번 · {last!.At:HH:mm}" : "";
         AutoCardView Card(string state, ViewTone tone, string pill, string title, string sub, string primary = Go, bool enabled = false, bool stop = false, bool cancel = false) =>
@@ -59,8 +60,10 @@ public static class HomeworkAutoViews
         }
 
         bool anyOn = s.AutoBuy!.Count > 0;
-        string noneTitle = anyOn ? "살 숙제가 없어요" : "켠 숙제가 없어요";
-        string noneSub = anyOn ? "「자동으로 사기」 를 켠 숙제의 횟수가 0이에요" : "숙제 줄 아래 「자동으로 사기」 를 켜면 여기서 한 번에 사요";
+        bool allTicked = anyOn && requests.Count == 0 && HomeworkPlan.AutoRequests(table, s).Count > 0;
+        string noneTitle = allTicked ? "켠 숙제를 오늘 다 했어요" : anyOn ? "살 숙제가 없어요" : "켠 숙제가 없어요";
+        string noneSub = allTicked ? "체크를 풀거나 횟수를 올리면 다시 살 수 있어요"
+            : anyOn ? "「자동으로 사기」 를 켠 숙제의 횟수가 0이에요" : "숙제 줄 아래 「자동으로 사기」 를 켜면 여기서 한 번에 사요";
         string readyTitle = $"오늘 할 것 {requests.Count}개 · 최대 {HomeworkPlan.Luna(Cost(table, s, requests))}";
         if (snap.Running)
             return Card("blocked", ViewTone.Stop, "멈춰 있어요", requests.Count > 0 ? readyTitle : noneTitle, "던전 매크로가 멈춘 뒤에 할 수 있어요");

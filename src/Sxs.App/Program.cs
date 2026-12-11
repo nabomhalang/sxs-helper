@@ -18,6 +18,8 @@ internal static class Program
         // Velopack 이 설치 · 업데이트 · 제거 때 앱을 잠깐 켜서 일을 시킨다. 다른 무엇보다 먼저 불러야 한다
         var restarted = false;      // 업데이트를 바꿔 끼운 뒤 Velopack 이 다시 켠 것인가
         VelopackApp.Build().OnRestarted(_ => restarted = true).Run();
+        // 창 스레드 밖(매크로 · 타이머 스레드)에서 난 오류도 꺼지기 전에 crash.log 에 남긴다 — 무엇이 앱을 껐는지 알 수 있게
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception x) CrashLog.Write(x); };
 
         if (Headless.TryRun(args, out var code)) return code;
 
