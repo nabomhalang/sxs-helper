@@ -40,7 +40,7 @@ public partial class MainWindow
             return;
         }
         HwNote.Text = $"12-10 조사 기준 값이에요 · 매일 {table.ResetHour:00}시에 처음 값으로\n" +
-                      "「자동으로 사기」 는 게임에서 끝까지 확인한 숙제만 켤 수 있어요 · 확인하는 대로 늘려요";
+                      "「자동으로 사기」 는 사는 흐름을 게임에서 끝까지 확인한 숙제만 켤 수 있어요 · 확인하는 대로 늘려요";
         HwAutoGo.Click += (_, _) => PressAuto();
         HwAutoCancel.Click += (_, _) => CancelAuto();
 
@@ -92,10 +92,11 @@ public partial class MainWindow
     private StackPanel RowLabel(string title, string sub, string unsure)
     {
         var box = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        // DockPanel: 이름이 길면 이름이 줄고(…), 짧으면 딱지가 이름 바로 뒤에 붙는다
-        var head = new DockPanel { LastChildFill = false };
+        // 왼쪽 붙임 Grid [이름 * | 딱지 Auto]: 딱지는 늘 다 보이고 이름이 먼저 줄며(…), 짧으면 딱지가 이름 바로 뒤에 붙는다
+        var head = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var name = new TextBlock { Text = title, Style = (Style)FindResource("RowTitle"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title };
-        DockPanel.SetDock(name, Dock.Left);
         head.Children.Add(name);
         if (unsure.Length > 0)
         {
@@ -108,10 +109,10 @@ public partial class MainWindow
                 Padding = new Thickness(7, 0, 7, 0),
                 Margin = new Thickness(7, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = "확인 전", Foreground = (Brush)FindResource("Orange"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = "값 확인 전", Foreground = (Brush)FindResource("Orange"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center },
                 ToolTip = unsure + " · 게임 화면으로 확인하면 지울 표시예요",
             };
-            DockPanel.SetDock(tag, Dock.Left);
+            Grid.SetColumn(tag, 1);
             head.Children.Add(tag);
         }
         box.Children.Add(head);

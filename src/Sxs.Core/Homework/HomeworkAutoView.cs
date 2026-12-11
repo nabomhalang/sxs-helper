@@ -87,6 +87,9 @@ public static class HomeworkAutoViews
                 var outcome = run.Outcome!;
                 string spent = HomeworkPlan.Luna(outcome.Luna);
                 if (outcome.Stop.Length > 0) return Warn(outcome.Luna > 0 ? $"멈췄어요 · {spent} 썼어요" : "멈췄어요", outcome.Stop);
+                // 한 숙제라도 건너뛰었거나 멈췄으면 「다 샀어요」 가 아니다 (값이 표와 달라 그 숙제만 그만두고 다음으로 간 날)
+                if (outcome.Items.Any(i => i.State is ItemState.Skipped or ItemState.Stopped))
+                    return Warn(outcome.Luna > 0 ? $"일부만 샀어요 · {spent} 썼어요" : "산 것이 없어요", "못 한 숙제와 까닭은 아래에 있어요");
                 string title = outcome.Items.Any(i => i.State == ItemState.Done) ? $"다 샀어요 · {spent} 썼어요"
                     : outcome.Items.All(i => i.State == ItemState.Already) ? "오늘 몫은 이미 다 했어요"
                     : "산 것이 없어요";

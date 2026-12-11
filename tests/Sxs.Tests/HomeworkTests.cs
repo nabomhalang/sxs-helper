@@ -372,6 +372,25 @@ public sealed class HomeworkAutoViewTests
     }
 
     [Fact]
+    public void 하나라도_못_했으면_다_샀다고_하지_않는다()
+    {
+        var mixed = new BuyOutcome([
+            new ItemOutcome("realm_iron", ItemState.Skipped, 0, 0, "값이 표와 달라서 그만뒀어요"),
+            new ItemOutcome("arena_ticket", ItemState.Done, 2, 35, ""),
+        ], 35, "");
+        var c = Card(On, last: new AutoLast(new HomeworkRun(HomeworkResult.Ran, mixed, []), "", "", At));
+        Assert.Equal(("warn", ViewTone.Warn, "확인이 필요해요", "일부만 샀어요 · 35 루나 썼어요", "못 한 숙제와 까닭은 아래에 있어요"), (c.State, c.Tone, c.Pill, c.Title, c.Sub));
+        Assert.Equal([
+            new AutoResultLine("철석 광굴", "값이 표와 달라서 그만뒀어요", true),
+            new AutoResultLine("결투장 입장권 구매", "2번 샀어요 · 35 루나", false),
+        ], c.Results);
+
+        var none = new BuyOutcome([new ItemOutcome("arena_ticket", ItemState.Skipped, 0, 0, "")], 0, "");
+        var n = Card(On, last: new AutoLast(new HomeworkRun(HomeworkResult.Ran, none, []), "", "", At));
+        Assert.Equal(("warn", "산 것이 없어요", "건너뛰었어요"), (n.State, n.Title, Assert.Single(n.Results).Text));
+    }
+
+    [Fact]
     public void 오늘_몫을_이미_했으면_그렇게_말한다()
     {
         var outcome = new BuyOutcome([new ItemOutcome("arena_ticket", ItemState.Already, 0, 0, "")], 0, "");
