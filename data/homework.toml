@@ -134,7 +134,7 @@ name = "입장권 구매"
 sub = "하루 8장까지 · 보유 20장"
 prices = [10, 15, 20, 30, 40, 60, 80, 100]
 preset = { free = 2, light = 2, mid = 3, heavy = 5 }
-unsure = "1번째(10) · 4번째(30)는 게임 화면으로 확인했어요. 나머지 값은 해외 자료에만 있어요"
+unsure = "1번째(10) · 4번째(30) · 5번째(40)는 게임 화면으로 확인했어요. 나머지 값은 해외 자료에만 있어요"
 
 [paid.buy]
 kind = "buy"
@@ -143,7 +143,7 @@ dialog = "buy_arena"
 read = "buy"
 plus = [670, 874]    # 바로 옆 「최대」(726,874) 는 안 누름
 button = [612, 1042]
-verified = false
+verified = true      # 12-11 실제 게임: 3/8 에서 수량 「+」 한 번 → 합계 70 → 구매 → 다시 열어 5/8
 
 # 길드 기부: 하루 5번 · 첫 번은 무료. 3번 = 싼 구간(0 + 20 + 50)
 [[paid]]
@@ -165,7 +165,7 @@ button = [450, 1177]
 confirm = "donate_confirm"
 confirm_read = "donate_confirm"
 confirm_ok = [615, 920]   # 「이번 접속 중에 그만보기」 는 안 누름
-verified = false
+verified = false     # 12-11 실제 게임: 루나 기부(100 · 확인 창까지)는 됨 · 무료 기부는 아직 실제로 못 봄
 
 # 길드 생산 시설의 「자동 수집 도구」 대여 (하루치 · 시설마다 따로 · 빌리면 남은 시간에 하루가 더해짐)
 [[paid]]

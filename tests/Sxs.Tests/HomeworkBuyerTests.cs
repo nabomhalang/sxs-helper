@@ -224,10 +224,10 @@ public class HomeworkBuyerTests
     public void 진짜_자료끼리_맞는다()
     {
         Assert.Empty(HomeworkBuyer.Check(ShopGame.Table, AtlasGame.Map, ShopGame.Shop));
-        // 대신 살 수 있는 숙제는 다섯 가지 이상이고, 아직 실제로 끝까지 본 것은 없다 (처음엔 다 꺼짐)
+        // 대신 살 수 있는 숙제 여섯 · 실제 게임에서 끝까지 본 것은 아레나 티켓뿐 (12-11)
         var buyable = ShopGame.Table.Paid.Where(p => p.Buy is not null).ToList();
         Assert.Equal(["realm_iron", "realm_gold", "realm_monster", "realm_sand", "arena_ticket", "guild_donate"], buyable.Select(p => p.Id));
-        Assert.All(buyable, p => Assert.False(p.Buy!.Verified));
+        Assert.Equal(["arena_ticket"], buyable.Where(p => p.Buy!.Verified).Select(p => p.Id));
     }
 
     [Fact]
