@@ -4,7 +4,8 @@ using Sxs.Core.Vision;
 namespace Sxs.Core.Run;
 
 /// <summary>글자 읽기가 읽어 준 한 줄: 글자와 그 줄의 위쪽 y (읽힌 그림 안 좌표).</summary>
-public sealed record TextLine(string Text, int Y);
+/// <param name="X">줄의 왼쪽 (낱말 칸들 중 가장 왼쪽 · 자리 찾기용).</param>
+public sealed record TextLine(string Text, int Y, int X = 0);
 
 /// <summary>
 /// 보상 수령 확인 창을 알아보는 규칙. PowerShell 판의 lib/claim.ps1.

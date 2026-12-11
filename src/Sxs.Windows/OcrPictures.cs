@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using Sxs.Core.Homework;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Vision;
@@ -53,6 +54,16 @@ public static class OcrPictures
     public static Bitmap NameImage(Picture frame, Area band, int mode, int scale)
     {
         var (width, height, gray) = NameReader.ReadableGray(frame, band, mode);
+        return Grow(width, height, gray, scale);
+    }
+
+    /// <summary>구매 · 기부 · 임대 창의 한 칸을 읽을 그림 (<see cref="ShopLayouts.Gray"/> 를 scale 배로 · 흰 여백 20점).</summary>
+    public static Bitmap ShopImage(Picture frame, ShopField field, int scale) =>
+        Grow(field.Area.W, field.Area.H, ShopLayouts.Gray(frame, field.Area, field.Ink), scale);
+
+    /// <summary>회색 그림을 scale 배로 부드럽게 키워 둘레에 흰 여백 20점을 둔다 (이름 그림과 같은 GDI+ 호출 · 같은 순서).</summary>
+    private static Bitmap Grow(int width, int height, byte[] gray, int scale)
+    {
         using var small = new Bitmap(width, height, PixelFormat.Format24bppRgb);
         var data = small.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
         try

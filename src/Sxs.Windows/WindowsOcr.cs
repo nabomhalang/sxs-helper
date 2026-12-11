@@ -112,10 +112,13 @@ public sealed class WindowsOcr
         foreach (var line in result.Lines)
         {
             // 줄의 위쪽 = 낱말 칸들 중 가장 위 (낱말이 없으면 99999). PowerShell 의 [int] 처럼 반올림
-            double y = 99999;
+            double y = 99999, x = 99999;
             foreach (var word in line.Words)
+            {
                 if (word.BoundingRect.Y < y) y = word.BoundingRect.Y;
-            lines.Add(new TextLine(line.Text ?? "", Human.ToInt(y)));
+                if (word.BoundingRect.X < x) x = word.BoundingRect.X;
+            }
+            lines.Add(new TextLine(line.Text ?? "", Human.ToInt(y), Human.ToInt(x)));
         }
         return lines;
     }

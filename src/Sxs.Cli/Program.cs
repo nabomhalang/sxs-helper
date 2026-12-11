@@ -20,6 +20,8 @@ try
         "ocr-check" => OcrCommands.Check(),
         "ocr-claim" => OcrCommands.Claim(Args.Parse(args[1..])),
         "ocr-names" => OcrCommands.Names(Args.Parse(args[1..])),
+        "shop-read" => ShopCommand.Read(Args.Parse(args[1..])),
+        "shop-lines" => ShopCommand.Lines(Args.Parse(args[1..])),
         _ => Usage(),
     };
 }
@@ -107,6 +109,11 @@ static int Usage()
             화면마다 보상 수령 확인 창인지 글자로 읽어 본 답 (tools/parity/dump-claim.ps1 의 것과 견준다). 읽은 글자는 안 적는다.
         sxs-cli ocr-names --shots <저장 화면 폴더> --data <data> --out <파일> [--only <폴더 이름>]   (윈도우에서만)
             수락 화면의 이름 줄을 읽은 글자 수와 지문 (tools/parity/dump-ocr-text.ps1 의 것과 견준다). 읽은 글자는 안 적는다.
+        sxs-cli shop-read --shots <저장 화면 폴더> --data <data> --dialog <창 id|all> [--only <폴더 이름>] [--save <폴더>] [--tries all]   (윈도우에서만)
+            구매 · 기부 · 임대 창의 숫자(n/N · 값 · 남은 시간)를 읽는다 (data/shop.toml 의 자리). 못 읽은 칸은 「?」 와
+            배율마다 읽은 글 — 숫자와 창 낱말만 남기고 나머지는 「·」. --save 는 글자 읽기에 넣은 그림을 남긴다.
+        sxs-cli shop-lines --shots <저장 화면 폴더> --area x,y,폭,높이 [--ink dark|light|gold|orange] [--only <폴더 이름>] [--save <폴더>]   (윈도우에서만)
+            넓은 범위를 줄마다 읽어 줄 높이(화면 y)와 거른 글을 적는다 — 새 창의 칸 자리를 찾을 때.
         sxs-cli people --dir <장부 폴더>
             블랙리스트 · 최근 만난 사람 파일을 읽어 본다. 이름은 안 보여 주고 수 · 글자 수 · 이름 그림의 지문만.
         sxs-cli probe [--emulator ld|mumu|bluestacks] [--index 0] [--data <data 폴더> [--dungeon <id>]] [--save <파일.png>]

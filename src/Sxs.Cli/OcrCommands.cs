@@ -17,14 +17,14 @@ namespace Sxs.Cli;
 /// </summary>
 internal static class OcrCommands
 {
-    private static bool OnWindows(string command)
+    internal static bool OnWindows(string command)
     {
         if (OperatingSystem.IsWindows()) return true;
         Console.Error.WriteLine($"{command} 는 윈도우에서만 돌아요 (Windows 글자 읽기를 써요).");
         return false;
     }
 
-    private static IEnumerable<(string File, string Rel)> Frames(string shots, string? only)
+    internal static IEnumerable<(string File, string Rel)> Frames(string shots, string? only)
     {
         foreach (string file in Directory.GetFiles(shots, "*.png", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
@@ -33,7 +33,7 @@ internal static class OcrCommands
         }
     }
 
-    private static Picture? TryLoad(string file)
+    internal static Picture? TryLoad(string file)
     {
         try
         {

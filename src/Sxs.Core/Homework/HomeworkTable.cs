@@ -14,10 +14,11 @@ public sealed record HomeworkOption(string Id, string Name, string Tip, IReadOnl
 /// <param name="OptionPreset">단계 id → 기본 등급 id.</param>
 /// <param name="Guild">길드가 있어야 하는 숙제.</param>
 /// <param name="Unsure">게임 화면으로 아직 다 확인 못 한 값이면 그 까닭 (없으면 빈칸).</param>
+/// <param name="Limit">게임에서 하루에 살 수 있는 최대 (구매 창의 「n/N」 의 N). 값을 아는 것(사다리 길이)보다 클 수 있다 — 재료 비경은 20 인데 값은 10번째까지만 안다.</param>
 public sealed record HomeworkItem(
     string Id, string Group, string Name, string Sub, IReadOnlyList<int> Prices,
     IReadOnlyDictionary<string, int> Preset, IReadOnlyList<HomeworkOption> Options, IReadOnlyDictionary<string, string> OptionPreset,
-    bool Guild, string Unsure)
+    bool Guild, string Unsure, int Limit)
 {
     /// <summary>등급 id 로 찾기 (없거나 모르는 id 면 첫 등급 · 등급이 없는 숙제면 null).</summary>
     public HomeworkOption? Option(string? id) =>
@@ -107,9 +108,14 @@ public sealed class HomeworkTable
                     optionPreset[key] = id;
                 }
 
+            // 하루 최대: 없으면 값 사다리 길이 (등급이 있으면 가장 긴 것). 사다리보다 작으면 틀린 것
+            int ladder = options.Count > 0 ? options.Max(o => o.Prices.Count) : prices.Count;
+            int limit = p.NumberOr("limit", ladder);
+            if (limit < ladder) throw new GameDataException($"{p.Where} 의 limit 는 값 사다리 길이({ladder})보다 작을 수 없어요.");
+
             paid.Add(new HomeworkItem(
                 p.Text("id"), p.Text("group"), p.Text("name"), p.TextOr("sub", ""), prices,
-                preset, options, optionPreset, p.Flag("guild"), p.TextOr("unsure", "")));
+                preset, options, optionPreset, p.Flag("guild"), p.TextOr("unsure", ""), limit));
         }
         if (paid.Count == 0) throw new GameDataException($"{FileName} 에 루나 숙제([[paid]])가 없어요.");
         Unique(paid.Select(p => p.Id), "숙제 id");

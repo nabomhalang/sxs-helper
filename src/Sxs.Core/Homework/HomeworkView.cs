@@ -74,6 +74,7 @@ public static class HomeworkViews
         string costText = !on ? "" : n == 0 ? "안 해요" : cost == 0 ? "무료" : HomeworkPlan.Luna(cost);
         string tip = !on ? "한 번 늘리기"
             : n < prices.Count ? (prices[n] == 0 ? "다음 번은 무료예요" : $"다음 번은 {HomeworkPlan.Luna(prices[n])}예요")
+            : item.Limit > prices.Count ? $"값을 아는 건 {prices.Count}번까지예요 · 게임에서는 하루 {item.Limit}번까지"
             : $"하루에 {prices.Count}번까지예요";
         return new HomeworkRowView(item.Id, item.Name, item.Sub, item.Unsure, item.Options, optionId ?? "", n, costText, on, on && n > 0, on && n < prices.Count, tip);
     }

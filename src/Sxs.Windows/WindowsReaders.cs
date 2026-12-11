@@ -1,3 +1,4 @@
+using Sxs.Core.Homework;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Vision;
@@ -42,5 +43,25 @@ public sealed class WindowsClaimConfirmFinder(WindowsOcr ocr) : IClaimConfirmFin
             using var image = OcrPictures.ClaimImage(whole, scale);
             return ocr.ReadLines(image);
         });
+    }
+}
+
+/// <summary>구매 · 기부 · 임대 창의 한 칸을 배율 셋(3 · 2 · 4)으로 읽는다 — 맞춰 보는 것은 <see cref="ShopReading"/>.</summary>
+public sealed class WindowsShopTextReader(WindowsOcr ocr) : IShopTextReader
+{
+    public static readonly IReadOnlyList<int> Scales = [3, 2, 4];
+
+    public string Problem => ocr.Problem;
+
+    public IReadOnlyList<string> Read(Picture frame, ShopField field)
+    {
+        if (!ocr.Ready) return [];
+        var all = new List<string>();
+        foreach (int scale in Scales)
+        {
+            using var image = OcrPictures.ShopImage(frame, field, scale);
+            all.Add(ocr.ReadText(image).Trim());
+        }
+        return all;
     }
 }

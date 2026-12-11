@@ -26,6 +26,8 @@ public sealed class HomeworkTableTests : IDisposable
         Assert.Equal(["gold", "top"], t.Item("guild_tool")!.Options.Select(o => o.Id));
         Assert.True(t.Item("guild_donate")!.Guild);
         Assert.NotEmpty(t.Item("arena_ticket")!.Unsure);
+        // 하루 최대: 재료 비경은 게임 창의 20 (값은 10번째까지) · 나머지는 값 사다리 길이
+        Assert.Equal([20, 20, 20, 20, 2, 8, 5, 1], t.Paid.Select(x => x.Limit));
     }
 
     [Fact]
@@ -60,6 +62,7 @@ public sealed class HomeworkTableTests : IDisposable
     [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\noption_preset = { a = \"zz\" }\n[[paid.options]]\nid = \"o\"\nname = \"오\"\nprices = [1]", "없는 등급")]
     [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\nprices = [1]\n[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"또\"\nprices = [1]", "두 번")]
     [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\nprices = []", "prices")]
+    [InlineData("[[paid]]\nid = \"x\"\ngroup = \"g\"\nname = \"엑스\"\nprices = [1, 2, 3]\nlimit = 2", "limit")]
     [InlineData("", "루나 숙제")]
     public void 틀린_칸은_어디가_틀렸는지_알린다(string paid, string says)
     {
@@ -227,6 +230,15 @@ public sealed class HomeworkViewTests
         var row = HomeworkViews.Build(T, s).Groups[1].Rows[0];
         Assert.False(row.CanPlus);
         Assert.Equal("하루에 2번까지예요", row.PlusTip);
+    }
+
+    [Fact]
+    public void 값을_다_모르는_숙제는_아는_데까지라고_한다()
+    {
+        var s = HomeworkPlan.Normalize(T, new HomeworkSettings { Counts = new Dictionary<string, int> { ["realm_iron"] = 10 } });
+        var row = HomeworkViews.Build(T, s).Groups[0].Rows[0];
+        Assert.False(row.CanPlus);
+        Assert.Equal("값을 아는 건 10번까지예요 · 게임에서는 하루 20번까지", row.PlusTip);
     }
 
     [Fact]
