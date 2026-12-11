@@ -30,7 +30,7 @@ public sealed class LegacySettingsTests
             MaxCycles = 300,
             CollectUnknown = true,
         }, r.Dungeon);
-        Assert.Empty(r.Notes);
+        Assert.Equal("옛 판에서 「모르는 화면 모으기」 가 켜져 있어서 켰어요 (화면 지도에서 끌 수 있어요)", Assert.Single(r.Notes));
     }
 
     [Fact]
@@ -72,6 +72,8 @@ public sealed class LegacySettingsTests
         Assert.False(Now.CollectUnknown);       // 새 판은 처음에 꺼 둔다
         Assert.True(Read("""{"collect":true}""").Dungeon.CollectUnknown);
         Assert.False(Read("""{"collect":"False"}""").Dungeon.CollectUnknown);
+        Assert.Empty(Read("""{"collect":false}""").Notes);
+        Assert.Empty(LegacySettings.Read("""{"collect":true}""", Now with { CollectUnknown = true }, Known).Notes);     // 이미 켜져 있으면 알릴 것 없음
         Assert.Equal(30, (Now with { CollectUnknown = true }).ToRunOptions().CollectAfterSec);
         Assert.Equal(0, Now.ToRunOptions().CollectAfterSec);
     }

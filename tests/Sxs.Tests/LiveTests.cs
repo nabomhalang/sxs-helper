@@ -39,6 +39,7 @@ public class LiveSessionTests
         public bool Busy { get; init; }
         public IPeopleBook? People { get; init; }
         public IUnknownScreens? Unknown { get; init; }
+        public Atlas? Atlas { get; init; }
         public RunOptions Options { get; init; } = new();
         public Func<bool>? Stop { get; init; }
 
@@ -58,6 +59,7 @@ public class LiveSessionTests
             StopRequested = Stop ?? (() => Emulator.Captures >= 8),
             People = People,
             Unknown = Unknown,
+            Atlas = Atlas,
             Options = Options,
             Press = press,
         });
@@ -227,6 +229,7 @@ public class LiveSessionTests
         {
             Emulator = new ScriptEmulator { Now = Paint.Blank() },
             Unknown = unknown,
+            Atlas = Atlas.Load(Path.Combine(Paint.DataDir, "atlas")),
             Options = new RunOptions { CollectAfterSec = 30 },
             Stop = () => clock!.Now - start >= TimeSpan.FromSeconds(45),
         };

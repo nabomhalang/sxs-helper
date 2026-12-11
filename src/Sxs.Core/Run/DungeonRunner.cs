@@ -173,7 +173,9 @@ public sealed class DungeonRunner
         //   판 안(수락 ~ 결과 사이)의 모르는 화면은 전투 · 불러오기 · 「준비 취소」 기다림이라 안 남긴다 — inRun 은 아는 화면을 볼 때만 바뀐다
         //   (전투도 줄인 그림으로는 거의 그대로라 30초를 넘김 · PowerShell 판 12-10 재생으로 봄)
         //   남기다 오류가 나면 (디스크 · 권한) 매크로는 그대로 돌고 이번 판에는 더 안 모은다
-        var unknown = o.CollectAfterSec > 0 ? _parts.Unknown : null;
+        //   화면 지도가 없으면 안 모은다 (퀘스트 · 길드 같은 아는 화면까지 다 모르는 화면이 되니까 · PowerShell 판 macro.ps1 과 같음)
+        var unknown = o.CollectAfterSec > 0 && _parts.Atlas is not null ? _parts.Unknown : null;
+        if (o.CollectAfterSec > 0 && _parts.Unknown is not null && _parts.Atlas is null) Log("  (화면 지도가 없어서 모르는 화면은 안 모아요)");
         Picture? unkThumb = null;
         var unkSince = DateTime.MinValue;
         bool unkSaved = false;

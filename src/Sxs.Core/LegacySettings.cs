@@ -48,7 +48,11 @@ public static class LegacySettings
         if (Flag(root, "breaks") is { } breaks) d = d with { Breaks = breaks };
         if (Flag(root, "thumbs") is { } thumbs) d = d with { Thumbs = thumbs };
         if (Flag(root, "claim") is { } claim) d = d with { ClaimReward = claim };
-        if (Flag(root, "collect") is { } collect) d = d with { CollectUnknown = collect };     // 화면 지도 → 모르는 화면 모으기
+        if (Flag(root, "collect") is { } collect)       // 화면 지도 → 모르는 화면 모으기 (새 판은 처음에 꺼 둔다 → 켜지면 알린다)
+        {
+            if (collect && !d.CollectUnknown) notes.Add("옛 판에서 「모르는 화면 모으기」 가 켜져 있어서 켰어요 (화면 지도에서 끌 수 있어요)");
+            d = d with { CollectUnknown = collect };
+        }
 
         if (Number(root, "hours") is { } hours)
         {

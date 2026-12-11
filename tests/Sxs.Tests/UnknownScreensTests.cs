@@ -56,7 +56,7 @@ public class UnknownCollectTests
         public VirtualClock Clock { get; } = new(Start);
         public ListRunLog Log { get; } = new();
         public IUnknownScreens? Unknown { get; init; }
-        public Atlas? Atlas { get; init; }
+        public Atlas? Atlas { get; init; } = Map;
 
         /// <summary>시작부터 지난 초 → 그때 화면.</summary>
         public Func<double, Picture> Show { get; init; } = _ => Dark;
@@ -166,6 +166,18 @@ public class UnknownCollectTests
                 "아는 화면이 1분 동안 안 나와서 멈춰요",
             ],
             rig.Said.Skip(rig.Said.Count - 3));
+    }
+
+    [Fact]
+    public async Task 화면_지도가_없으면_모으지_않는다()
+    {
+        // 지도가 없으면 퀘스트 · 길드 같은 아는 화면까지 모르는 화면이 된다
+        var unknown = new RecordingUnknown();
+        var rig = new Rig { Unknown = unknown, Atlas = null, StopAt = 999 };
+        await rig.Run(Collect with { IdleLimitMin = 1 });
+
+        Assert.Equal(0, unknown.Calls);
+        Assert.Contains("  (화면 지도가 없어서 모르는 화면은 안 모아요)", rig.Said);
     }
 
     [Fact]

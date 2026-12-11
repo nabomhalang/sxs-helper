@@ -552,7 +552,7 @@
                       </Border>
                     </StackPanel>
                   </Border>
-                  <TextBlock Text="찍은 화면 그대로라 같이 있던 사람 이름이 보일 수 있어요. 처음엔 꺼져 있어요. 전투 중 화면은 남기지 않아요." Style="{StaticResource Foot}" Margin="4,9,4,0"/>
+                  <TextBlock Text="찍은 화면 그대로라 같이 있던 사람 이름이 보일 수 있어요. 처음엔 꺼져 있어요. 아는 화면이 10분 넘게 안 나와서 멈출 때도 그 화면을 한 장 남겨요." Style="{StaticResource Foot}" Margin="4,9,4,0"/>
                 </StackPanel>
               </ScrollViewer>
 
