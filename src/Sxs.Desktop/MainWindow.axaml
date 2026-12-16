@@ -828,7 +828,7 @@
                     </Border>
                   </StackPanel>
                 </Border>
-                <TextBlock Classes="Foot" Margin="4,9,4,0" Text="새 버전이 나오면 받는 곳을 열어 드려요. 받은 앱을 응용 프로그램 폴더에 덮어쓰면 설정 · 블랙리스트는 그대로예요."/>
+                <TextBlock Classes="Foot" Margin="4,9,4,0" Text="새 버전이 나오면 알려 드리고, 누르면 받아서 바꿔요. 설정 · 블랙리스트는 그대로예요."/>
 
               </StackPanel>
 

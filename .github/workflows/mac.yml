@@ -76,6 +76,8 @@ jobs:
           url="https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=30"
           # 러너는 인터넷 주소를 여럿이 나눠 써서 GitHub 의 시간당 60번 제한에 먼저 걸려 있을 수 있다 — 그때만 넘어간다
           left() { curl -sS -o /dev/null -D - -A SxsHelper "$url" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-remaining"{print $2}'; }
+          # 러너가 잠깐 인터넷 주소를 못 찾을 때가 있다 → 이어질 때까지 2분
+          for _ in $(seq 24); do curl -sS -o /dev/null https://api.github.com && break; sleep 5; done
           echo "남은 횟수: $(left)"
           for v in "$VERSION" 0.10.0-beta.0; do
             "$app" --check-update "$v" > "$RUNNER_TEMP/update.txt" 2>&1 && { cat "$RUNNER_TEMP/update.txt"; continue; }
