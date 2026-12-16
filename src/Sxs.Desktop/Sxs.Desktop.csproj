@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    맥 판 도우미 (Avalonia). 몸통(Sxs.Core)은 윈도우 판과 같고, 창만 Avalonia 로 다시 그렸다.
+    리눅스에서도 빌드 · 창 없는 그림 뽑기 · 단추 점검이 된다 (render · selftest).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>SxsHelper</AssemblyName>
+    <RootNamespace>Sxs.Desktop</RootNamespace>
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <!-- 창은 코드에서만 만든다 (런타임 로더를 안 쓴다) -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <!-- 창 없이 그림 뽑기 · 단추 점검 -->
+    <PackageReference Include="Avalonia.Headless" Version="11.3.23" />
+    <!-- 리눅스 창(D-Bus)이 쓰는 것: 알려진 문제(GHSA-xrw6-gwf8-vvr9)가 고쳐진 판으로 올린다 (맥에서는 안 쓴다) -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.92.0" />
+    <ProjectReference Include="..\Sxs.Core\Sxs.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 글꼴: Pretendard (SIL OFL 1.1) — 윈도우 판과 같은 파일 -->
+    <AvaloniaResource Include="..\Sxs.App\Fonts\*.ttf" Link="Fonts\%(Filename)%(Extension)" />
+    <Content Include="..\Sxs.App\Fonts\LICENSE.txt" Link="licenses\Pretendard-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Sxs.App\Licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 화면 자료: 실행 파일 옆 data/ -->
+    <Content Include="..\..\data\**\*" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

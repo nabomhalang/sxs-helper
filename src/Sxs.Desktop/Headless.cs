@@ -1,0 +1,689 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using Sxs.Core;
+using Sxs.Core.Emulators;
+using Sxs.Core.Homework;
+using Sxs.Core.Mac;
+using Sxs.Core.People;
+using Sxs.Core.Run;
+using Sxs.Core.Screens;
+using Sxs.Core.Updates;
+using Sxs.Core.Vision;
+
+namespace Sxs.Desktop;
+
+/// <summary>
+/// 창을 화면에 띄우지 않고 하는 일 — 리눅스 · CI 에서도 된다 (Avalonia 의 창 없는 바탕 · 그리기는 진짜 Skia).
+///   --version · --info            버전 · 같이 든 것이 다 있나
+///   --render &lt;폴더&gt;            화면마다 폭 셋으로 그림 (지어낸 자료)
+///   --selftest                    단추를 하나씩 눌러 보고 기대와 맞춰 봄 (에뮬레이터 · 인터넷 · 진짜 설정은 안 건드림)
+///   --ocr &lt;png&gt;              맥 글자 읽기로 한 장 읽기
+/// </summary>
+internal static class Headless
+{
+    public static bool TryRun(string[] args, out int code)
+    {
+        code = 0;
+        if (args.Length == 0) return false;
+        try
+        {
+            switch (args[0])
+            {
+                case "--version": Say(AppInfo.Version); return true;
+                case "--info": code = Info(); return true;
+                case "--render": code = Render(args); return true;
+                case "--selftest": code = SelfTest(); return true;
+                case "--ocr": code = Read(args); return true;
+                default: return false;
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine(e);
+            code = 1;
+            return true;
+        }
+    }
+
+    private static void Say(string line) => Console.WriteLine(line);
+
+    private static void Setup() =>
+        AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+
+    /// <summary>앱 묶음에 같이 든 것: 화면 자료 · 숙제 표 · 맥 일꾼.</summary>
+    private static int Info()
+    {
+        var files = GameFiles.Load(AppInfo.DataDir);
+        bool helper = File.Exists(AppInfo.HelperFile);
+        Say($"version={AppInfo.Version}");
+        Say($"bundle={AppInfo.BundlePath ?? "-"}");
+        Say($"dungeons={files.Data?.Dungeons.Count ?? 0} screens={files.Atlas?.Screens.Count ?? 0} homework={files.Homework?.Paid.Count ?? 0} shop={files.Shop is not null}");
+        Say($"helper={helper}");
+        return files.Data is not null && files.Atlas is not null && files.Homework is not null && (helper || !OperatingSystem.IsMacOS()) ? 0 : 1;
+    }
+
+    private static int Read(string[] args)
+    {
+        if (args.Length < 2) { Say("usage: --ocr <png>"); return 2; }
+        using var engine = new MacTextEngine(AppInfo.HelperFile);
+        using var bitmap = WriteableBitmap.Decode(File.OpenRead(args[1]));
+        var lines = engine.ReadLines(ToPicture(bitmap));
+        foreach (var line in lines) Say($"{line.X},{line.Y}\t{line.Text}");
+        if (engine.Problem.Length > 0) Say("problem=" + engine.Problem);
+        return engine.Problem.Length == 0 ? 0 : 1;
+    }
+
+    private static Picture ToPicture(WriteableBitmap bitmap)
+    {
+        int w = bitmap.PixelSize.Width, h = bitmap.PixelSize.Height;
+        var rgb = new byte[w * h * 3];
+        using var buffer = bitmap.Lock();
+        bool bgra = buffer.Format == PixelFormat.Bgra8888;
+        var row = new byte[buffer.RowBytes];
+        for (int y = 0; y < h; y++)
+        {
+            System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, row.Length);
+            for (int x = 0; x < w; x++)
+                (rgb[(y * w + x) * 3], rgb[(y * w + x) * 3 + 1], rgb[(y * w + x) * 3 + 2]) = bgra ? (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]) : (row[x * 4], row[x * 4 + 1], row[x * 4 + 2]);
+        }
+        return new Picture(w, h, rgb);
+    }
+
+    /// <summary>그림 하나의 모습.</summary>
+    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true);
+
+    private static readonly MacChatSpot AirSpot = new("BlueStacks Air", "BlueStacks Air · 16:9 화면", true);
+
+    private static IEnumerable<Shot> Shots()
+    {
+        yield return new("dungeon", "dungeon");
+        yield return new("dungeon-running", "dungeon", "running");
+        yield return new("dungeon-break", "dungeon", "break");
+        yield return new("dungeon-off", "dungeon", "off", Emu: false);
+        yield return new("dungeon-bluestacks", "dungeon", Emulator: "bluestacks", Emu: null);
+        yield return new("black", "black");
+        yield return new("homework", "homework", Ticks: "arena_ticket,bed_cart:auto", Hw: "ready", Tier: "mid");
+        yield return new("homework-confirm", "homework", Hw: "confirm");
+        yield return new("homework-running", "homework", Hw: "running");
+        yield return new("map", "map", MapScreen: "notice");
+        yield return new("chat-first", "chat", Chat: new());
+        yield return new("chat-asked", "chat", Chat: new() { Asked = true, EnterSend = true });
+        yield return new("chat-on", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, Spots = [AirSpot], Last = "21:04:09 · BlueStacks Air · 보냈어요", LastSent = true, Sent = 12, Skipped = 1 });
+        yield return new("chat-count", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, Countdown = 2 });
+        yield return new("chat-long", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, Spots = [new("MuMu", "MuMuPlayer Pro — 소드 x 스태프 아주 긴 창 이름이 붙은 에뮬레이터 · 16:9 화면", true), new("x", "com.example.long · 다시 지정해 주세요", false)], Last = "21:04:09 · MuMuPlayer Pro — 소드 x 스태프 아주 긴 창 이름 · 버튼 모습이 달라서 안 눌렀어요", Skipped = 56, Sent = 1234 });
+        yield return new("chat-dead", "chat", ChatProblem: "채팅 도우미가 꺼졌어요 · 앱을 껐다 켜 주세요");
+        yield return new("settings", "settings");
+        yield return new("settings-bluestacks", "settings", Emulator: "bluestacks");
+        yield return new("update-offer", "settings", State: "offer");
+    }
+
+    /// <summary>폭 셋: 가장 좁게(창 최소) · 기본 · 넓게. --only 이름 으로 하나만.</summary>
+    private static int Render(string[] args)
+    {
+        if (args.Length < 2) { Say("usage: --render <폴더> [--only dungeon]"); return 2; }
+        string dir = args[1];
+        string only = args.SkipWhile(a => a != "--only").Skip(1).FirstOrDefault() ?? "";
+        Directory.CreateDirectory(dir);
+        Setup();
+        MainWindow.Clock = () => DemoNow;
+        MainWindow.AskEmulator = false;
+        int made = 0;
+        foreach (var shot in Shots())
+        {
+            if (only.Length > 0 && shot.Name != only) continue;
+            foreach (var (w, h) in new[] { (880, 600), (1080, 820), (1440, 900) })
+            {
+                string path = Path.Combine(dir, $"{shot.Name}-{w}.png");
+                string title = RenderOne(shot, w, h, path);
+                Say($"{Path.GetFileName(path)} title=[{title}]");
+                made++;
+            }
+        }
+        Say($"made {made}");
+        return made > 0 ? 0 : 1;
+    }
+
+    private static string RenderOne(Shot shot, int width, int height, string path)
+    {
+        string temp = Path.Combine(Path.GetTempPath(), "sxs-render-" + Guid.NewGuid().ToString("N"));
+        var store = new SettingsStore(Path.Combine(temp, "settings.json"));
+        var settings = new AppSettings { LastRunVersion = DemoUpdater.Version, CheckUpdatesOnStart = false, Emulator = new() { Kind = shot.Emulator } };
+        if (shot.Ticks.Length > 0)
+            HomeworkTodo.Save(Path.Combine(temp, HomeworkTodo.FileName), new HomeworkToday(Ledger.GameDay(DemoNow, 8),
+                shot.Ticks.Split(',').Select((t, i) => new HomeworkTick(t.Split(':')[0], DemoNow.AddMinutes(-7 * i), 99, t.EndsWith(":auto", StringComparison.Ordinal))).ToList()));
+        var files = GameFiles.Load(AppInfo.DataDir);
+        if (shot.Hw.Length > 0 && files.Homework is { } table)
+            settings = settings with { Homework = HomeworkPlan.SetAutoBuy(table, settings.Homework, "arena_ticket", true) };
+        using var hold = new ManualResetEventSlim();
+        var host = DemoHost(shot.Macro, files, hold, shot.Macro == "idle" ? "" : shot.MapScreen, shot.Hw.Length > 0 ? shot.Hw : "done");
+        var flow = new UpdateFlow(new DemoUpdater(shot.State));
+        var people = DemoPeople(Path.Combine(temp, "people"));
+        var chat = new NoChat(shot.Chat, shot.ChatProblem);
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat) { Width = width, Height = height };
+        window.Show();
+        switch (shot.Page)
+        {
+            case "black": window.ShowBlackPage(); break;
+            case "map": window.ShowMapPage(host.Running ? null : shot.MapScreen); break;
+            case "homework": window.ShowHomeworkPage(shot.Tier); break;
+            case "settings": window.ShowSettingsPage(); break;
+            case "chat": window.Press("chat"); break;
+        }
+        if (shot.Hw is "confirm" or "running")
+        {
+            window.Press("hw:go");
+            if (shot.Hw == "running")
+            {
+                window.Press("hw:go");
+                Pump(TimeSpan.FromSeconds(5), () => host.Snapshot().TotalLines >= 2);
+            }
+        }
+        window.ShowEmulatorState(shot.Emu, "");
+        if (shot.State != "start") _ = flow.CheckAsync(manual: true);
+        window.Refresh();
+        Pump(TimeSpan.FromMilliseconds(120), () => false);
+        if (shot.Page == "map") window.ScrollMapToNow();
+        Pump(TimeSpan.FromMilliseconds(80), () => false);
+        using (var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("그림을 못 뽑았어요"))
+            frame.Save(path);
+        string title = window.PageName;
+        hold.Set();
+        host.Idle.Wait(TimeSpan.FromSeconds(5));
+        window.Close();
+        try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        return title;
+    }
+
+    /// <summary>그림 · 단추 시험의 지어낸 「지금」 (일일 숙제 체크 시각 · 게임 날짜).</summary>
+    private static readonly DateTime DemoNow = new(2026, 12, 12, 16, 20, 0);
+
+    /// <summary>
+    /// 그림용 가짜 매크로: 정해 둔 기록 · 상태를 내놓고 그 모습에서 멈춰 있는다 (에뮬레이터는 안 건드린다).
+    /// 숙제 사기도 가짜만 넘긴다 — 창이 진짜 요청을 만들어 넘겨도 에뮬레이터 · 장부는 안 쓴다.
+    /// </summary>
+    /// <param name="hw">가짜 숙제 사기가 끝나는 모습: done · stopped · warn (running · stopping 은 hold 까지 붙잡아 둠).</param>
+    /// <param name="hwHold">주면 숙제 사기가 이것을 기다렸다 끝난다 (단추 시험에서 「사는 중」 을 볼 때).</param>
+    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null)
+    {
+        var start = DateTime.Now.AddMinutes(-83).AddSeconds(-12);
+        var reached = new ManualResetEventSlim();
+        Task<LiveOutcome> Play(LiveRequest r, CancellationToken ct)
+        {
+            DateTime at = start;
+            void Line(string message) => r.Log.Line(at = at.AddSeconds(7), message);
+            RunStatus Status(string name, int cycles, DateTime? until = null) => new(name, "", cycles, 31, true, until, start, DateTime.Now);
+
+            if (macro == "busy")
+            {
+                Line("다른 매크로가 이미 돌고 있어서 시작하지 않아요");
+                reached.Set();
+                return Task.FromResult(new LiveOutcome(LiveResult.Busy, 0, []));
+            }
+            if (macro == "off")
+            {
+                Line("MuMu 플레이어 Pro: 꺼져 있어요 — 시작하지 않아요");
+                reached.Set();
+                return Task.FromResult(new LiveOutcome(LiveResult.NotReady, 0, ["MuMu 플레이어 Pro: 꺼져 있어요"]));
+            }
+            Line("시작해요 (MuMu 플레이어 Pro · 해신궁 유적 · 어려움 · 최대 200바퀴 · 2시간)");
+            Line("저택 → 노트");
+            Line("노트 → 일일 던전");
+            Line("목록 → 해신궁 유적");
+            Line("던전 화면 · 해신궁 유적 · 어려움 → 매칭");
+            Line("매칭 기다리는 중 · 해신궁 유적 · 어려움");
+            Line("매칭 성공 → 수락");
+            Line("전투 준비 → 준비");
+            Line("  준비 눌렀어요 (525,1200 · 120ms)");
+            Line("로비 맵 → 투표");
+            Line("  투표했어요 (513,820 · 130ms)");
+            Line("결과 화면 → 나가기");
+            Line("  따봉 3명 줬어요");
+            Line("한 바퀴 끝 · 27번째");
+            Line("던전 화면 · 해신궁 유적 · 어려움 → 매칭");
+            Line("매칭 기다리는 중 · 해신궁 유적 · 어려움");
+            if (macro == "break")
+            {
+                Line("쉬는 시간 · 4분 37초 쉬어요");
+                r.Log.Status(Status("break", 27, DateTime.Now.AddMinutes(3).AddSeconds(12)));
+            }
+            else if (screen.Length > 0) r.Log.Status(Status("unknown", 27) with { Screen = screen });
+            else r.Log.Status(Status("matching", 27));
+            if (macro == "stopped")
+            {
+                Line("멈춰 달라고 해서 멈춰요");
+                r.Log.Status(Status("stopped", 27));
+                reached.Set();
+                return Task.FromResult(new LiveOutcome(LiveResult.Ran, 27, []));
+            }
+            reached.Set();
+            hold.Wait(ct);
+            return Task.FromResult(new LiveOutcome(LiveResult.Ran, 27, []));
+        }
+
+        Task<HomeworkRun> Buy(HomeworkRequest r, CancellationToken ct)
+        {
+            r.Say("결투장 입장권 구매 · 결투장으로 가요");
+            r.Say("결투장 입장권 구매 · 구매 창을 열었어요 (1/8 · 다음 15 루나)");
+            if (hw == "warn")
+            {
+                r.Say("다른 매크로가 이미 돌고 있어서 시작하지 않아요");
+                return Task.FromResult(new HomeworkRun(HomeworkResult.Busy, null, []));
+            }
+            if (hw is "running" or "stopping") hold.Wait(ct);
+            hwHold?.Wait(ct);
+            if (hw == "stopped")
+            {
+                r.Say("창 대신 모르는 화면이 나와서 멈춰요");
+                var stopped = new BuyOutcome([new ItemOutcome("arena_ticket", ItemState.Stopped, 0, 0, "")], 0, "창 대신 모르는 화면이 나와서 멈춰요");
+                return Task.FromResult(new HomeworkRun(HomeworkResult.Ran, stopped, []));
+            }
+            r.Say("결투장 입장권 구매 · 2번 샀어요 (3/8 · 35 루나)");
+            var bought = new BuyOutcome([new ItemOutcome("arena_ticket", ItemState.Done, 2, 35, "")], 35, "");
+            return Task.FromResult(new HomeworkRun(HomeworkResult.Ran, bought, []));
+        }
+
+        var host = new MacroHost(Play, homework: Buy);
+        if (macro is "idle" or "nodata" || files.Data is null) return host;
+        var emulator = Macros.Emulator(new AppSettings());
+        host.Start(hooks => new LiveRequest
+        {
+            Data = files.Data,
+            Emulator = EmulatorFactory.Create(emulator, new SystemHost()),
+            TakeLock = () => null,
+            Clock = new SystemClock(),
+            Random = new SystemRandom(1),
+            Log = hooks.Log,
+            StopRequested = hooks.StopRequested,
+        });
+        reached.Wait(TimeSpan.FromSeconds(5));
+        if (macro == "stopping") host.Stop();
+        if (macro is "stopped" or "busy" or "off") host.Idle.Wait(TimeSpan.FromSeconds(5));
+        return host;
+    }
+
+    /// <summary>창을 화면에 띄우지 않고 단추를 하나씩 눌러 본다 (윈도우 판 --click-black 과 같은 차례 · 같은 기대 + 맥에만 있는 것).</summary>
+    private static int SelfTest()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-click-" + Guid.NewGuid().ToString("N"));
+        var store = new SettingsStore(Path.Combine(temp, "settings.json"));
+        var settings = new AppSettings { LastRunVersion = DemoUpdater.Version, CheckUpdatesOnStart = false };
+        var now = DemoNow;
+        MainWindow.Clock = () => now;
+        MainWindow.AskEmulator = false;
+        Setup();
+        var files = GameFiles.Load(AppInfo.DataDir);
+        using var hold = new ManualResetEventSlim();
+        using var hwHold = new ManualResetEventSlim();
+        var host = DemoHost("running", files, hold, hwHold: hwHold);
+        var flow = new UpdateFlow(new DemoUpdater("start")) { IsBusy = () => host.Running };
+        var people = DemoPeople(Path.Combine(temp, "people"));
+        var chat = new NoChat();
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat);
+        window.Show();
+        int failed = 0;
+
+        void Step(string what, Action act, params string[] want)
+        {
+            act();
+            Pump(TimeSpan.FromMilliseconds(150), () => false);
+            string now = window.DescribeBlack();
+            var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+            if (missing.Count > 0) failed++;
+            Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+        }
+        void PressPerson(bool seen, string title, string button, bool enabled = true)
+        {
+            var b = window.PersonButton(seen, title);
+            string got = b is null ? "없음" : $"{b.Content} {(b.IsEnabled ? "켜짐" : "꺼짐")}";
+            string want = $"{button} {(enabled ? "켜짐" : "꺼짐")}";
+            if (got != want) { failed++; Say($"FAIL {title} 단추: {got} · 기대: {want}"); return; }
+            if (enabled) b!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        try
+        {
+            Pump(TimeSpan.FromMilliseconds(300), () => false);
+            Step("start", () => { }, "page=dungeon", "row=3명", "rowEnabled=True", "settingsLocked=" + (files.Data is not null));
+            Step("open", () => window.Press("black"), "page=black", "back=True", "title=블랙리스트", "blocked=3명", "rows=3", "seen=9");
+            Step("add-same", () => { window.TypeName("호떡"); window.Press("add"); }, "blocked=3명", "msg=[「호떡」 님은 이미 있어요]");
+            Step("add-empty", () => { window.TypeName("  "); window.Press("add"); }, "blocked=3명", "msg=[이름을 적어 주세요]");
+            Step("enter", () => { window.TypeName("식혜"); window.PressKey(Key.Enter, inNameBox: true); }, "blocked=4명", "rows=4", "name=[]", "msg=[「식혜」 님을 넣었어요]");
+            PressPerson(seen: true, "식혜", "차단됨", enabled: false);         // 이름이 같으면 「차단됨」
+            PressPerson(seen: true, "유자차", "차단");
+            Step("block", () => { }, "blocked=5명", "rows=5");
+            PressPerson(seen: true, "유자차", "차단됨", enabled: false);
+            PressPerson(seen: false, "호떡", "빼기");
+            Step("remove", () => { }, "blocked=4명", "rows=4");
+            Step("back", () => window.Press("back"), "page=dungeon", "back=False", "title=던전", "row=4명");
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("esc", () => window.PressKey(Key.Escape, inNameBox: false), "page=dungeon", "back=False");
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("menu-settings", () => window.Press("settings"), "page=settings", "back=False");
+            Step("menu-dungeon", () => window.Press("dungeon"), "page=dungeon");
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("menu-dungeon-again", () => window.Press("dungeon"), "page=dungeon", "back=False");
+
+            // 일일 숙제: 단계 → 기본 횟수 · 합계 / 손으로 고치면 「직접」 · 되돌리면 그 단계 / 등급 / 길드 끔 / 끝에서 더 안 늘어남 / 저장 (도는 중에도 바꿀 수 있음 — 게임은 안 누름)
+            void Hw(string what, string press, params string[] want)
+            {
+                if (press.Length > 0) window.Press("hw:" + press);
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                string now = window.DescribeHomework();
+                var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+                if (missing.Count > 0) failed++;
+                Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+            }
+            if (files.Homework is not null)
+            {
+                Step("reopen", () => window.Press("black"), "page=black");
+                Step("menu-homework", () => window.Press("homework"), "page=homework", "back=False", "title=일일 숙제");
+                Hw("hw-start", "", "tier=free", "counts=2/2/2/2/2/2/3/0", "total=825", "opt=guild_tool:gold", "guild=True", "dim=0", "freeDim=0", "head=[오늘 0/17 했어요 · 무과금 · 하루 825 루나]",
+                    "todo=0/17", "ticks=[]", "noTick=[guild_tool]", "left=[하루 825 루나 · 남은 것 825 루나]", "free=[0/10 했어요]",
+                    "auto=arena_ticket:False", "card=blocked", "go=시작하기:False", "cardSub=[던전 매크로가 멈춘 뒤에 할 수 있어요]",
+                    "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:off:can:25 루나|guild_donate:off:no:확인 전]", "all=none:can:0/1", "cardTitle=[할 숙제를 골라 주세요]");
+                Hw("hw-mid", "tier:mid", "tier=mid", "counts=4/2/4/4/2/3/3/1", "total=1,895", "opt=guild_tool:top", "sides=[4/2/4/4 · 1,080 루나|250 루나|45 루나|520 루나]", "head=[오늘 0/18 했어요 · 중과금 · 하루 1,895 루나]", "noTick=[]");
+                Hw("hw-plus", "plus:arena_ticket", "tier=custom", "total=1,925", "head=[오늘 0/18 했어요 · 직접 고름 · 하루 1,925 루나]");
+                Hw("hw-minus", "minus:arena_ticket", "tier=mid", "total=1,895");
+                Hw("hw-option", "opt:guild_tool:gold", "tier=custom", "total=1,595", "opt=guild_tool:gold");
+                Hw("hw-guild-off", "guild", "guild=False", "dim=2", "freeDim=1", "total=1,375", "|길드 없음]");
+                Hw("hw-guild-locked-plus", "plus:guild_donate", "counts=4/2/4/4/2/3/3/1", "total=1,375");
+                Hw("hw-max", "plus:dungeon_extra", "counts=4/2/4/4/2/3/3/1");
+                // 대신 하기 고르기: 확인한 숙제(결투장)만 고름 · 확인 전 줄은 못 누름 · 전체 선택도 확인한 것만 · 던전이 도는 중엔 「시작하기」 를 못 누름
+                Hw("hw-pick-unverified", "pick:realm_iron", "auto=arena_ticket:False", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:off:can:45 루나|guild_donate:off:no:확인 전]", "all=none:can:0/1");
+                Hw("hw-pickall", "pickall", "auto=arena_ticket:True", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:on:can:45 루나|guild_donate:off:no:확인 전]", "all=all:can:1/1",
+                    "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
+                Hw("hw-pickall-off", "pickall", "auto=arena_ticket:False", "all=none:can:0/1", "cardTitle=[할 숙제를 골라 주세요]");
+                Hw("hw-auto-on", "pick:arena_ticket", "auto=arena_ticket:True", "all=all:can:1/1", "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
+                Hw("hw-go-blocked", "go", "card=blocked", "cancel=False");
+
+                // 할 일 목록: 체크 · 풀기 · 횟수를 올리면 풀림(내리면 다시) · 길드 없음 줄은 못 누름 · 체크한 숙제는 대신 하기에서 빠짐(고른 채로) · 08시가 지나면 다 풀림
+                Hw("todo-tick", "tick:arena_ticket", "ticks=[arena_ticket]", "todo=1/15", "marks=[arena_ticket=했어요 · 16:20]", "head=[오늘 1/15 했어요 · 직접 고름",
+                    "left=[하루 1,375 루나 · 남은 것 1,330 루나]");
+                Hw("todo-tick-free", "tick:bed_cart", "ticks=[arena_ticket,bed_cart]", "todo=2/15", "free=[1/9 했어요]");
+                Hw("todo-guild-locked", "tick:guild_donate", "ticks=[arena_ticket,bed_cart]", "noTick=[guild_donate,guild_tool,guild_raid]");
+                Hw("todo-auto-skips", "", "card=blocked", "cardTitle=[고른 숙제를 오늘 다 했어요]", "|arena_ticket:on:can:했어요|", "all=all:can:1/1");
+                Hw("todo-raise-unticks", "plus:arena_ticket", "ticks=[bed_cart]", "todo=1/15", "marks=[arena_ticket=3번째까지 했어요 · 16:20|bed_cart=했어요 · 16:20]",
+                    "cardTitle=[고른 숙제 1개 · 최대 75 루나]", "|arena_ticket:on:can:75 루나|");
+                Hw("todo-lower-reticks", "minus:arena_ticket", "ticks=[arena_ticket,bed_cart]", "todo=2/15");
+                Hw("todo-untick", "tick:bed_cart", "ticks=[arena_ticket]", "todo=1/15", "marks=[arena_ticket=했어요 · 16:20]");
+                string todayFile = Path.Combine(temp, HomeworkTodo.FileName);
+                var savedToday = HomeworkTodo.Load(todayFile, now, files.Homework.ResetHour);
+                bool todaySaved = savedToday.Ticks is [{ Id: "arena_ticket", UpTo: 3, Auto: false }] && !File.ReadAllText(Path.Combine(temp, "settings.json")).Contains("ticks", StringComparison.Ordinal);
+                if (!todaySaved) failed++;
+                Say($"{(todaySaved ? "" : "FAIL ")}saved today {savedToday.Day} {string.Join(",", savedToday.Ticks.Select(t => $"{t.Id}:{t.UpTo}"))}");
+                now = new DateTime(2026, 12, 13, 7, 59, 0);
+                window.CheckHomeworkDay();
+                Hw("todo-before-reset", "", "ticks=[arena_ticket]");
+                now = new DateTime(2026, 12, 13, 9, 10, 0);       // 다음 날 08시가 지났다 (창은 켜 둔 채)
+                window.CheckHomeworkDay();
+                Hw("todo-after-reset", "", "ticks=[]", "todo=0/15", "marks=[]", "card=blocked", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
+                var hw = store.Load().Homework;
+                bool hwSaved = !hw.Guild && hw.Options?.GetValueOrDefault("guild_tool") == "gold" && hw.Counts?.GetValueOrDefault("realm_monster") == 4
+                               && hw.AutoBuy is ["arena_ticket"];
+                if (!hwSaved) failed++;
+                Say($"{(hwSaved ? "" : "FAIL ")}saved homework tier={hw.Tier} guild={hw.Guild} tool={hw.Options?.GetValueOrDefault("guild_tool")} auto={string.Join(",", hw.AutoBuy ?? [])}");
+                Step("menu-dungeon-from-homework", () => window.Press("dungeon"), "page=dungeon", "title=던전");
+            }
+
+            // 화면 지도: 도는 중엔 매크로가 본 화면 · 모으기 스위치는 잠김 · 블랙리스트를 연 채로 메뉴를 옮겨도 닫힘
+            void Check(string what, string now, params string[] want)
+            {
+                var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+                if (missing.Count > 0) failed++;
+                Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+            }
+            int screens = files.Atlas?.Screens.Count ?? 0;
+            int zones = files.Atlas is { } atlas ? MapViews.Zones(atlas).Count : 0;
+            Step("reopen", () => window.Press("black"), "page=black");
+            Step("menu-map", () => window.Press("map"), "page=map", "back=False", "title=화면 지도");
+            Check("map-running", window.DescribeMap(), "card=[매칭 기다리는 중]", $"sub=[{MapViews.DungeonScreen}]", "now= ", $"zones={zones} chips={screens}", $"count={screens}곳",
+                "collect=False", "collectEnabled=False", "unknown=모은 화면 0장", "probe=False", "head=지금 게임 화면이 어디인지");
+            window.Press("collect");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
+            Check("map-collect-locked", window.DescribeMap(), "collect=False");
+
+            Emu("emu-locked", "bluestacks", "emu=mumu enabled=False", "name=MuMu 플레이어 Pro");
+            hold.Set();
+            Pump(TimeSpan.FromSeconds(5), () => !host.Running);
+            Pump(TimeSpan.FromMilliseconds(300), () => false);
+
+            // 쓰는 에뮬레이터: 블루스택 에어로 바꾸면 왼쪽 판 이름 · 안내 · 설정 파일 · 매크로 쪽 이름까지
+            Emu("emu-pick", "bluestacks", "emu=bluestacks enabled=True", "name=블루스택 에어", "foot=[블루스택 에어");
+            bool emuSaved = store.Load().Emulator.Kind == "bluestacks";
+            if (!emuSaved) failed++;
+            Say($"{(emuSaved ? "" : "FAIL ")}saved emulator={store.Load().Emulator.Kind}");
+            Emu("emu-back", "mumu", "emu=mumu", "name=MuMu 플레이어 Pro", "foot=[MuMu 플레이어 Pro");
+            void Emu(string what, string pick, params string[] want)
+            {
+                window.Press("settings");
+                window.Press("emu:" + pick);
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check(what, window.DescribeEmulator(), want);
+            }
+
+            // 멈춘 뒤의 화면 지도: 「멈췄어요」 · 스위치가 풀리고 누르면 저장 · 「지금 화면 확인」 답이면 그 조각에 색
+            window.Press("map");
+            Pump(TimeSpan.FromMilliseconds(150), () => false);
+            Check("map-stopped", window.DescribeMap(), "card=[멈췄어요]", "now= ", "collectEnabled=True", "probe=True");
+            window.Press("collect");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
+            Check("map-collect-on", window.DescribeMap(), "collect=True");
+            bool collectSaved = store.Load().Dungeon.CollectUnknown;
+            if (!collectSaved) failed++;
+            Say($"{(collectSaved ? "" : "FAIL ")}saved collect={collectSaved}");
+            if (files.Atlas?.Get("notice") is { } notice)
+            {
+                window.ShowMapPage("notice");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("map-check-notice", window.DescribeMap(), $"card=[{notice.Name}]", $"sub=[{MapViews.ZoneText(notice)}]", "now=notice");
+                window.ShowMapPage("no-such-screen");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("map-check-gone", window.DescribeMap(), "now= ");
+            }
+            window.Press("dungeon");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
+            // 던전 · 난이도 고르기: 뒤 칸 → 앞 칸 → 뒤 칸 (고른 것이 하나로 저장되는지 — 앞뒤 어느 쪽으로 옮겨도)
+            foreach (var d in files.Data is { } all ? new[] { all.Dungeons[^1], all.Dungeons[0], all.Dungeons[^1] } : [])
+            {
+                var f = d.Difficulties[^1];
+                window.Press("set:dungeon:" + d.Id);
+                window.Press("set:difficulty:" + f.Id);
+                Pump(TimeSpan.FromMilliseconds(60), () => false);
+                Check("dungeon-pick", $"{window.DescribeDungeon()} saved={store.Load().Dungeon.DungeonId}/{store.Load().Dungeon.DifficultyId}", $"dungeon={d.Name} · {f.Name} ", $"head=일일 던전 · {d.Name} · {f.Name}", $"saved={d.Id}/{f.Id}");
+            }
+            window.Press("set:hours:4");
+            Check("dungeon-hours", $"{window.DescribeDungeon()} saved={store.Load().Dungeon.MaxHours}", "hours=4", "saved=4");
+            window.Press("set:hours:1");
+            Check("dungeon-hours-back", $"{window.DescribeDungeon()} saved={store.Load().Dungeon.MaxHours}", "hours=1", "saved=1");
+            // 던전 칸: 직접 50바퀴 · 시간 제한 없음 · 스위치 · 저장
+            window.Press("set:hours:0");
+            window.Press("set:cycles:50");
+            foreach (string t in new[] { "breaks", "thumbs", "partner" }) window.Press("set:" + t);
+            Pump(TimeSpan.FromMilliseconds(200), () => false);
+            Check("dungeon-set", window.DescribeDungeon(), "hours=0", "cycles=x50", "breaks=False", "thumbs=False", "partner=False", "claim=False");
+            var saved = store.Load().Dungeon;
+            bool kept = saved.MaxCycles == 50 && saved.MaxHours == 0 && !saved.Breaks && !saved.Partner && !saved.Thumbs;
+            if (!kept) failed++;
+            Say($"{(kept ? "" : "FAIL ")}saved dungeon={saved.DungeonId} difficulty={saved.DifficultyId} cycles={saved.MaxCycles} hours={saved.MaxHours}");
+            if (files.Homework is not null)
+            {
+                window.Press("homework");
+                Hw("hw-guild-on", "guild", "guild=True");
+                Hw("hw-heavy", "tier:heavy", "tier=heavy", "counts=6/6/6/6/2/5/5/1", "total=3,665", "opt=guild_tool:top", "dim=0");
+            }
+
+            // 대신 하기 (던전이 멈춘 뒤 · 옛 판 가져오기는 고른 것을 그대로 둠 · 사기는 가짜)
+            if (files.Homework is not null)
+            {
+                window.Press("homework");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Hw("auto-ready", "", "auto=arena_ticket:True", "card=ready", "cardTitle=[고른 숙제 1개 · 최대 115 루나]", "go=시작하기:True", "cancel=False", "results=0", "locked=False");
+                // 전체 선택 → 풂 → 다시 고름 → 확인 글에는 확인한 숙제(결투장)만 · 루나가 맨 앞
+                Hw("auto-pickall-off", "pickall", "auto=arena_ticket:False", "card=none", "go=시작하기:False", "all=none:can:0/1");
+                Hw("auto-pickall-on", "pickall", "auto=arena_ticket:True", "card=ready", "all=all:can:1/1");
+                Hw("auto-confirm", "go", "card=confirm", "cardTitle=[정말 살까요?]", "go=사기 시작:True", "cancel=True", "pill=확인",
+                    "cardSub=[최대 115 루나 · 결투장 입장권 구매 5번째까지 · 사는 동안 게임 화면을 건드리지 말아 주세요]");
+                Hw("auto-pick-closes", "pick:arena_ticket", "card=none", "cancel=False");       // 고르기를 바꾸면 확인은 닫힘
+                Hw("auto-pick-back", "pick:arena_ticket", "card=ready", "auto=arena_ticket:True");
+                Hw("auto-cancel", "cancel", "card=ready", "cancel=False");
+                Hw("auto-confirm-again", "go", "card=confirm");
+                Hw("auto-edit-closes", "minus:arena_ticket", "card=ready", "cardTitle=[고른 숙제 1개 · 최대 75 루나]");     // 고치면 확인은 닫힘
+                Hw("auto-confirm-esc", "go", "card=confirm");
+                window.PressKey(Key.Escape, inNameBox: false);
+                Hw("auto-esc", "", "card=ready", "cancel=False");
+                Hw("auto-confirm-start", "go", "card=confirm");
+                window.Press("hw:go");      // 사기 시작
+                Pump(TimeSpan.FromSeconds(3), () => host.Snapshot().TotalLines >= 2);
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+                Hw("auto-running", "", "card=running", "pill=사는 중", "go=멈추기:True", "locked=True", "cardSub=[결투장 입장권 구매 · 구매 창을 열었어요 (1/8 · 다음 15 루나)]");
+                Hw("auto-locked-switch", "pick:arena_ticket", "auto=arena_ticket:True", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:on:no:75 루나|guild_donate:off:no:확인 전]", "all=all:no:1/1");      // 사는 동안엔 못 바꿈
+                Hw("auto-locked-all", "pickall", "auto=arena_ticket:True", "all=all:no:1/1");
+                Check("update-waits", $"busy={flow.IsBusy()}", "busy=True");
+                window.Press("dungeon");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("dungeon-while-buying", window.Describe(), "button=멈추기", "pill=숙제 사는 중", "title=일일 숙제를 사는 중이에요");
+                window.Press("homework");
+                hwHold.Set();
+                Pump(TimeSpan.FromSeconds(5), () => !host.Running);
+                Pump(TimeSpan.FromMilliseconds(200), () => false);
+                // 끝까지 산 숙제는 저절로 체크 (대신 산 것) → 더 살 것이 없어 단추는 꺼짐
+                Hw("auto-done", "", "card=done", "pill=끝났어요", "cardTitle=[다 샀어요 · 35 루나 썼어요]", "results=1", "locked=False", "go=시작하기:False",
+                    "ticks=[arena_ticket]", "marks=[arena_ticket=대신 샀어요 · 09:10]", "|arena_ticket:on:can:했어요|");
+                window.Press("dungeon");
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check("dungeon-after-buying", window.Describe(), "button=시작하기", "enabled=True", "pill=멈춰 있어요", "sub=", "cycles=");
+                if (window.Describe().Contains("샀어요", StringComparison.Ordinal)) { failed++; Say("FAIL dungeon-after-buying: 던전 띠에 숙제 결과가 남음"); }
+                window.Press("homework");
+                Hw("auto-after-edit", "plus:arena_ticket", "card=ready", "results=1", "ticks=[]", "marks=[arena_ticket=4번째까지 대신 샀어요 · 09:10]");     // 고치면 제목은 다시 「고른 숙제」 · 아래 줄은 그대로 · 올린 만큼은 다시 삼
+
+                // 08시 전에 시작해 08시를 넘겨 끝난 대신 사기: 산 것은 그 전날 숙제 → 새 날에는 체크하지 않고 체크는 다 풀림
+                now = new DateTime(2026, 12, 14, 7, 58, 0);         // 아직 12-13 게임 날짜
+                hwHold.Reset();
+                Hw("auto-cross-confirm", "go", "card=confirm", "marks=[arena_ticket=4번째까지 대신 샀어요 · 09:10]");
+                window.Press("hw:go");
+                Pump(TimeSpan.FromSeconds(3), () => host.Running);
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+                now = new DateTime(2026, 12, 14, 8, 1, 0);          // 사는 동안 08시를 넘김
+                hwHold.Set();
+                Pump(TimeSpan.FromSeconds(5), () => !host.Running);
+                Pump(TimeSpan.FromMilliseconds(200), () => false);
+                Hw("auto-cross-reset", "", "card=done", "results=1", "ticks=[]", "marks=[]", "todo=0/18", "cardTitle=[다 샀어요 · 35 루나 썼어요]");
+                bool crossSaved = HomeworkTodo.Load(Path.Combine(temp, HomeworkTodo.FileName), now, 8) is { Ticks.Count: 0 } crossDay && crossDay.Day == new DateOnly(2026, 12, 14);
+                if (!crossSaved) failed++;
+                Say($"{(crossSaved ? "" : "FAIL ")}cross-reset no tick on the new day");
+                Hw("auto-off", "pick:arena_ticket", "auto=arena_ticket:False", "card=none", "go=시작하기:False", "cardTitle=[할 숙제를 골라 주세요]");
+            }
+
+            // 채팅: 일꾼 상태 그대로 그리고, 단추는 일꾼에게 시키기만
+            void Chat(string what, string press, params string[] want)
+            {
+                if (press.Length > 0) window.Press("chat:" + press);
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check(what, window.DescribeChat(), want);
+            }
+            window.Press("chat");
+            Chat("chat-start", "", "ax=False screen=False relaunch=False", "enter=False:True", "btn=지정하기:True clear=False", "last=[아직 엔터를 누르지 않았어요]");
+            Chat("chat-ask", "ax", "relaunch=True");
+            Chat("chat-enter", "enter", "enter=True:True", "enterSub=[손쉬운 사용을 허용해야 움직여요]");
+            chat.Set(chat.State with { Accessibility = true, Screen = true });
+            Chat("chat-need-spot", "", "ax=True screen=True relaunch=False", "enterSub=[켜져 있어요 · 발송 버튼을 먼저 지정해 주세요]");
+            Chat("chat-pick", "spot", "spot=[3초 뒤에 지정해요 · 마우스를 발송 버튼 위에 올려 두세요]", "btn=취소:True");
+            Chat("chat-cancel", "spot", "btn=지정하기:True");
+            chat.Set(chat.State with { Spots = [new("블루스택 에어", "블루스택 에어 · 16:9 화면", true)], PickDone = "블루스택 에어 발송 버튼을 지정했어요", Last = "21:04:09 · 블루스택 에어 · 보냈어요", LastSent = true, Sent = 1 });
+            Chat("chat-picked", "", "spot=[블루스택 에어 발송 버튼을 지정했어요]", "btn=다시 지정:True clear=True", "enterSub=[켜져 있어요 · 게임 창에서 엔터를 누르면 보내요]", "count=[보냄 1 · 안 누름 0]");
+            Chat("chat-clear", "clear", "btn=지정하기:True clear=False");
+            string asked = string.Join(",", chat.Asked);
+            bool askedOk = asked == "ax,enter:True,pick,cancel,clear";
+            if (!askedOk) failed++;
+            Say($"{(askedOk ? "" : "FAIL ")}chat asked {asked}");
+            chat.Problem = "맥 도우미 파일을 못 찾았어요 · 앱을 다시 받아 주세요";
+            chat.Set(chat.State);
+            Chat("chat-dead", "", "enter=True:False", "enterSub=[맥 도우미 파일을 못 찾았어요");
+
+            // 장부 자체가 그렇게 바뀌었나
+            string names = string.Join(",", people.Black().Select(p => p.Name.Length > 0 ? p.Name : "(그림만)"));
+            bool ledger = names == "꿀떡,(그림만),식혜,유자차";
+            if (!ledger) failed++;
+            Say($"{(ledger ? "" : "FAIL ")}ledger {names}");
+            Say(failed == 0 ? "result ok" : $"result failed {failed}");
+            return failed == 0 ? 0 : 1;
+        }
+        finally
+        {
+            hold.Set();
+            hwHold.Set();
+            host.Idle.Wait(TimeSpan.FromSeconds(5));
+            window.Close();
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>지어낸 사람들 (진짜 장부는 안 읽는다).</summary>
+    private static PeopleStore DemoPeople(string dir)
+    {
+        var store = new PeopleStore(dir);
+        var at = new DateTime(2026, 12, 11, 9, 40, 0, DateTimeKind.Local);
+        string[][] rounds = [["유자차", "붕어빵", ""], ["호박죽", "군고구마", "꿀떡"], ["단팥빵", "식혜", "약과"]];     // "" = 글자를 못 읽은 사람
+        for (int r = 0; r < rounds.Length; r++)
+            store.AddSeen(rounds[r].Select((name, k) => new MetPerson(k, name, name.Length > 0 ? [name] : [], FakeSig(name.Length > 0 ? name : "떡볶이"))), at.AddMinutes(r * 4));
+        var seen = store.Seen();
+        store.AddFromSeen(seen.First(p => p.Read == "꿀떡"), at);
+        store.AddFromSeen(seen.First(p => p.Read.Length == 0), at);
+        store.AddName("호떡", at);
+        return store;
+    }
+
+    /// <summary>글자 자리에 줄무늬를 그려 이름 그림처럼 (글자 모양은 안 중요하다 — 맞추기 · 그림 칸만 본다).</summary>
+    private static NameSig FakeSig(string text)
+    {
+        int cell = 15, w = Math.Max(1, text.Length) * cell + 4, h = 20;
+        var ink = new bool[w * h];
+        for (int c = 0; c < text.Length; c++)
+            for (int y = 3; y < h - 3; y++)
+                for (int x = 0; x < cell - 3; x++)
+                {
+                    // 글자마다 다른 무늬 (한글 글자 번호의 비트로)
+                    int bit = (y / 3 * 4 + x / 3) % 15;
+                    if ((text[c] >> bit & 1) == 1) ink[y * w + 2 + c * cell + x] = true;
+                }
+        return new NameSig(w, h, ink);
+    }
+
+    /// <summary>창 스레드의 줄 선 일을 돌린다 — 시간이 다 되거나 done 이 참이 될 때까지.</summary>
+    private static void Pump(TimeSpan time, Func<bool> done)
+    {
+        var until = DateTime.UtcNow + time;
+        do
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            if (done()) return;
+            Thread.Sleep(10);
+        }
+        while (DateTime.UtcNow < until);
+    }
+}
+
+/// <summary>그림 · 단추 점검용 (인터넷에 안 나간다).</summary>
+internal sealed class DemoUpdater(string state) : IUpdater
+{
+    public bool CanUpdate => state != "dev";
+    public const string Version = "0.10.0";
+    public string CurrentVersion => Version;
+
+    public Task<UpdateOffer?> CheckAsync(CancellationToken ct) => Task.FromResult<UpdateOffer?>(state == "offer"
+        ? new UpdateOffer("0.10.1", "- 채팅: 창 크기를 바꿔도 발송 버튼을 다시 지정하지 않아요\n- 던전: 블루스택 에어에서도 돌아가요", 61_000_000)
+        : null);
+
+    public Task DownloadAsync(Action<int> progress, CancellationToken ct) => Task.CompletedTask;
+    public void ApplyAndRestart() { }
+}

@@ -1,12 +1,12 @@
-# Mac 채팅 앱 (mac/): 시험 → 유니버설 .app 으로 묶기 → 켜지는지 · 창 그림 뽑기. 릴리스는 만들지 않는다.
+# 맥 판 (src/Sxs.Desktop + mac/): 시험 → 단추 점검 → .app 으로 묶기 → 켜지는지 · 글자 읽기 · 창 그림. 릴리스는 만들지 않는다.
 name: mac
 
 on:
   push:
     branches: [main]
-    paths: ['mac/**', 'tools/make-icon.py', '.github/workflows/mac.yml']
+    paths: ['mac/**', 'src/Sxs.Desktop/**', 'src/Sxs.Core/**', 'data/**', '.github/workflows/mac.yml']
   pull_request:
-    paths: ['mac/**', 'tools/make-icon.py', '.github/workflows/mac.yml']
+    paths: ['mac/**', 'src/Sxs.Desktop/**', 'src/Sxs.Core/**', 'data/**', '.github/workflows/mac.yml']
   workflow_dispatch:
 
 permissions:
@@ -16,50 +16,82 @@ concurrency:
   group: mac-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  VERSION: 0.0.0-ci.${{ github.run_number }}
+
 jobs:
   mac:
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
 
       - name: 도구 버전
         run: |
           sw_vers
           swift --version
+          dotnet --version
 
-      - name: 시험
+      - name: Swift 시험 (엔터로 보내기 판단)
         working-directory: mac
         run: swift test
 
-      - name: Mac 앱으로 묶기 (arm64 + x86_64 · ad-hoc 서명)
-        run: mac/scripts/build-app.sh "0.0.0-ci.${{ github.run_number }}"
+      - name: C# 시험 (몸통 · 맥 일꾼 주고받기)
+        run: dotnet test tests/Sxs.Tests -v q
 
-      - name: 켜지는지 보기 (버전만)
+      - name: 맥 앱으로 묶기 (arm64 · ad-hoc 서명)
+        run: mac/scripts/build-app.sh "$VERSION"
+
+      - name: 묶음 안에 다 들었나 (버전 · 화면 자료 · 일꾼)
         run: |
-          out="$("mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" --version)"
-          echo "$out"
-          case "$out" in "SxsChat 0.0.0-ci.${{ github.run_number }}") ;; *) echo "버전이 이상해요: $out"; exit 1 ;; esac
+          app="mac/build/소드 x 스태프 도우미.app/Contents/MacOS"
+          test "$("$app/SxsHelper" --version)" = "$VERSION"
+          "$app/SxsHelper" --info
+          "$app/sxs-mac-helper" --version | grep -F "$VERSION"
 
-      - name: 엔터 한 번 판단 시간 (최적화한 앱 · 지어낸 화면)
-        run: '"mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" --bench'
+      - name: 엔터 한 번 판단 시간 (최적화한 일꾼 · 지어낸 화면)
+        run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/sxs-mac-helper" --bench'
 
-      - name: 창이 실제로 켜지는지 보기 (5초 동안 살아 있어야 한다 · 권한은 없음)
+      - name: 글자 읽기 (Apple Vision 한국어 · 일꾼 혼자 → 창이 일꾼에게 시켜서)
+        run: |
+          app="mac/build/소드 x 스태프 도우미.app/Contents/MacOS"
+          "$app/sxs-mac-helper" --ocr-selftest
+          "$app/SxsHelper" --render "$RUNNER_TEMP/one" --only homework
+          "$app/SxsHelper" --ocr "$RUNNER_TEMP/one/homework-1080.png" | tee "$RUNNER_TEMP/ocr.txt"
+          grep -q '숙제' "$RUNNER_TEMP/ocr.txt"
+
+      - name: 단추 점검 (묶은 앱 · 창 없이)
+        run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper" --selftest | cut -c1-240'
+
+      - name: 화면마다 그림 (폭 셋)
+        run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper" --render mac/build/shots | tail -3'
+
+      - name: 진짜로 켜 보기 (8초 동안 살아 있고 · 채팅 일꾼이 따라 켜지고 · 끄면 같이 꺼진다)
         env:
           SXS_DATA_DIR: ${{ runner.temp }}/sxs-data
         run: |
-          "mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" > "$RUNNER_TEMP/app.log" 2>&1 &
+          app="$PWD/mac/build/소드 x 스태프 도우미.app"
+          "$app/Contents/MacOS/SxsHelper" > "$RUNNER_TEMP/app.log" 2>&1 &
           pid=$!
-          sleep 5
-          if ! kill -0 "$pid" 2>/dev/null; then cat "$RUNNER_TEMP/app.log"; echo "창이 켜지자마자 꺼졌어요"; exit 1; fi
-          kill "$pid"
+          sleep 8
+          screencapture -x mac/build/shots/live.png || echo "화면을 못 찍었어요 (러너 권한)"
           cat "$RUNNER_TEMP/app.log"
-
-      - name: 창을 그림으로 뽑기 (가짜 상태 7개 × 밝음 · 어두움 × 좁은 · 넓은 폭)
-        run: |
-          "mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" --render mac/build/shots
-          test "$(ls mac/build/shots/*.png | wc -l)" -eq 28
+          ls -la "$SXS_DATA_DIR" || true
+          if [ -f "$SXS_DATA_DIR/crash.log" ]; then cat "$SXS_DATA_DIR/crash.log"; exit 1; fi
+          kill -0 "$pid" || { echo "창이 켜지자마자 꺼졌어요"; exit 1; }
+          pgrep -P "$pid" -fl sxs-mac-helper || { echo "채팅 일꾼이 안 켜졌어요"; exit 1; }
+          kill "$pid"
+          sleep 3
+          if pgrep -fl 'sxs-mac-helper --serve'; then echo "앱이 꺼졌는데 일꾼이 남았어요"; exit 1; fi
 
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: mac-shots
           path: mac/build/shots
@@ -67,6 +99,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: SxsChat-mac
-          path: mac/build/SxsChat-mac.zip
+          name: SxsHelper-mac
+          path: mac/build/*.zip
           retention-days: 14

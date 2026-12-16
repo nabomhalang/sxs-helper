@@ -5,29 +5,33 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>ko</string>
     <key>CFBundleDisplayName</key>
-    <string>소드 x 스태프 채팅</string>
+    <string>소드 x 스태프 도우미</string>
     <key>CFBundleExecutable</key>
-    <string>SxsChat</string>
+    <string>SxsHelper</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>io.github.nabomhalang.sxschat</string>
+    <string>io.github.nabomhalang.sxshelper</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>소드 x 스태프 채팅</string>
+    <string>소드 x 스태프 도우미</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
     <string>__SHORT__</string>
     <key>CFBundleVersion</key>
     <string>__SHORT__</string>
-    <key>SxsChatVersion</key>
+    <key>SxsVersion</key>
     <string>__VERSION__</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
+    <key>LSArchitecturePriority</key>
+    <array>
+        <string>arm64</string>
+    </array>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>

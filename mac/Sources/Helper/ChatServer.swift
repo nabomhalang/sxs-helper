@@ -3,7 +3,7 @@ import Combine
 import SxsChatCore
 
 /// `--serve-chat`: 도우미 앱(C#) 안의 채팅 화면이 쓰는 엔터로 보내기. 창 없이(독에도 안 뜸) 돈다.
-/// 설정은 채팅 앱과 같은 파일(mac-chat.json)이고, 상태가 바뀔 때마다 한 줄로 알린다.
+/// 설정은 mac-chat.json 이고, 상태가 바뀔 때마다 한 줄로 알린다.
 ///   받는 것: {"op":"enter","on":true} · {"op":"pick"} · {"op":"cancel"} · {"op":"clear"} · {"op":"ask","what":"accessibility|screen"}
 ///            {"op":"diag"} · {"op":"state"} · {"op":"quit"}
 ///   내는 것: {"ev":"state",…} · {"ev":"diag","text":…}
@@ -12,7 +12,7 @@ enum ChatServer {
     static func run() -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let server = Server(model: ChatModel.live())
+        let server = Server(model: ChatModel(store: SettingsStore(url: SettingsStore.defaultURL())))
         server.start()
         app.run()
         exit(0)

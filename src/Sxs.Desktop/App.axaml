@@ -1,0 +1,122 @@
+<Application x:Class="Sxs.Desktop.App"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Name="소드 x 스태프 도우미" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <!-- 실행 파일 안에 같이 든 Pretendard (없는 글자는 맥 글꼴로) -->
+      <FontFamily x:Key="UiFont">avares://SxsHelper/Fonts#Pretendard</FontFamily>
+      <!-- 굴리기 막대: 내용 위에 얇고 옅게 (마우스를 올리면 조금 진하게) -->
+      <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#33FFFFFF"/>
+      <SolidColorBrush x:Key="ScrollBarThumbBackgroundColor" Color="#33FFFFFF"/>
+      <SolidColorBrush x:Key="ScrollBarThumbFill" Color="#33FFFFFF"/>
+      <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#59FFFFFF"/>
+      <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#73FFFFFF"/>
+      <SolidColorBrush x:Key="ScrollBarTrackFill" Color="Transparent"/>
+      <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="Transparent"/>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://SxsHelper/Theme.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme/>
+
+    <!-- 글자 (윈도우 판 Theme.xaml 의 글자 꾸밈과 같은 값) -->
+    <Style Selector="TextBlock.BigTitle">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.RowTitle">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.RowSub">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Margin" Value="0,2,0,0"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.RowValue">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontFeatures" Value="+tnum"/>
+    </Style>
+    <Style Selector="TextBlock.Label">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="TextBlock.StatValue">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="Margin" Value="0,3,0,0"/>
+      <Setter Property="FontFeatures" Value="+tnum"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.GroupHead">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="4,0,0,7"/>
+    </Style>
+    <Style Selector="TextBlock.GroupSide">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="Margin" Value="12,0,4,7"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="FontFeatures" Value="+tnum"/>
+    </Style>
+    <Style Selector="TextBlock.Foot">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="LineHeight" Value="16"/>
+    </Style>
+
+    <!-- 묶음 (안쪽 줄들을 담는 둥근 판) · 줄 사이 실선 -->
+    <Style Selector="Border.Group">
+      <Setter Property="Background" Value="{StaticResource Grp}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Ring}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+    </Style>
+    <Style Selector="Border.RowLine">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{StaticResource Hair}"/>
+      <Setter Property="Margin" Value="16,0,0,0"/>
+    </Style>
+    <Style Selector="Border.Row">
+      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="MinHeight" Value="52"/>
+    </Style>
+    <Style Selector="Border.SegBox">
+      <Setter Property="Background" Value="{StaticResource Fill}"/>
+      <Setter Property="CornerRadius" Value="15"/>
+      <Setter Property="Padding" Value="2"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- 길면 도움말 안에서 줄을 바꾼다 -->
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#34343A"/>
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+      <Setter Property="MaxWidth" Value="360"/>
+    </Style>
+  </Application.Styles>
+</Application>

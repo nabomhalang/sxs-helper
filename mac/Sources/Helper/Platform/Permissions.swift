@@ -29,14 +29,4 @@ enum Permissions {
             NSWorkspace.shared.open(url)
         }
     }
-
-    /// 권한은 앱을 다시 열어야 적용되는 일이 많다 → 새로 띄우고 이건 끝낸다.
-    @MainActor
-    static func relaunch() {
-        let config = NSWorkspace.OpenConfiguration()
-        config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
-            DispatchQueue.main.async { NSApp.terminate(nil) }
-        }
-    }
 }
