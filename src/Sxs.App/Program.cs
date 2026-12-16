@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using Sxs.App.Updates;
@@ -40,8 +41,15 @@ internal static class Program
         var people = new PeopleStore(AppPaths.PeopleDir);
         // 채팅 화면: 입력기 스위치 · 엔터로 보내기 (키보드 훅은 「엔터로 보내기」 를 켰을 때만 건다)
         using var chat = new WindowsChat();
-        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted, chat: chat);
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted, chat: chat, map: NewMap);
         return app.Run(window);
+    }
+
+    /// <summary>채집 지도의 웹 화면 (처음 열 때만 만든다).</summary>
+    internal static MapSiteView NewMap()
+    {
+        var web = new WebMap(Path.Combine(AppPaths.DataRoot, "webview"), to => MainWindow.Browse(to));
+        return new MapSiteView(web, web.View);
     }
 
     internal static IUpdater CreateUpdater()

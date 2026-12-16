@@ -105,7 +105,8 @@ internal static class Program
         FrontGame();
         Thread.Sleep(1300);      // 맨 앞 창을 다시 보는 사이
 
-        // 1) 발송 버튼을 아직 지정 안 함 → 붙여 넣기까지만
+        // 1) 발송 버튼을 아직 지정 안 함 → 붙여 넣기까지만 (그 전에 복사해 둔 글이 있다)
+        Ui(() => { Clipboard.SetText("이전에 복사한 글"); return 0; });
         Check("Alt+Enter 로 뜬다", OpenBar(), $"입력칸 {Rect(Bar())} · 게임 {Ui(() => _game.Bounds)} · 맨 앞 {Front()}");
         Check("입력칸이 키보드를 받는다", Wait(1, () => GetForegroundWindow() == Bar()), Front());
         Console.WriteLine("입력기: " + Ime());
@@ -201,7 +202,7 @@ internal static class Program
 
     private static void SendOnce(AutomationElement root, string what, ref bool unicode)
     {
-        Ui(() => { _game.Field.Text = ""; return 0; });
+        Ui(() => { _game.Field.Text = ""; Clipboard.SetText("이전에 복사한 글"); return 0; });
         FrontGame();
         int before = Ui(() => _game.Sent.Count);
         Check($"{what}: 뜬다", OpenBar(), $"입력칸 {Rect(Bar())} · 게임 {Ui(() => _game.Bounds)}");
@@ -440,7 +441,7 @@ internal static class Program
 /// <summary>가짜 게임: 어디나 색이 조금씩 다른 화면(빈 단색이면 자리 비교가 뜻이 없다) 안에 입력칸과 발송 버튼.</summary>
 internal sealed class Game : Form
 {
-    public TextBox Field { get; } = new() { Font = new Font("Segoe UI", 11) };
+    public GuestField Field { get; } = new() { Font = new Font("Segoe UI", 11) };
     public Panel Send { get; } = new();
     public List<string> Sent { get; } = [];
     private readonly Scene _scene = new() { Dock = DockStyle.Fill };
@@ -483,6 +484,30 @@ internal sealed class Game : Form
         Send.SetBounds((int)(w * 0.88), (int)(h * 0.85), (int)(w * 0.08), (int)(h * 0.08));
         Send.Invalidate();
         _scene.Invalidate();
+    }
+
+    /// <summary>
+    /// LD플레이어처럼 클립보드를 다루는 입력칸: 키보드 초점을 받는 순간에만 윈도우 클립보드를 가져가고(조금 늦게 안드로이드에 들어간다),
+    /// Ctrl+V 는 그때 가져간 글을 붙인다. 앱이 게임을 앞으로 보낸 뒤에 복사하면 이전에 복사한 글이 붙는다.
+    /// </summary>
+    public sealed class GuestField : TextBox
+    {
+        private string _guest = "";
+
+        protected override async void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e);
+            string now = Clipboard.GetText();
+            await Task.Delay(150);
+            _guest = now;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData != (Keys.Control | Keys.V)) return base.ProcessCmdKey(ref msg, keyData);
+            SelectedText = _guest;
+            return true;
+        }
     }
 
     private sealed class Scene : Panel

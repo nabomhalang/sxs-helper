@@ -16,6 +16,7 @@ using Sxs.Core;
 using Sxs.Core.Mac;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
+using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
@@ -56,8 +57,9 @@ public partial class MainWindow : Window
 
     /// <param name="chat">채팅 화면이 맥에 닿는 곳 (없으면 아무것도 못 하는 것 — 창 없이 시험할 때)</param>
     internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate,
-        IMacChat? chat = null)
+        IMacChat? chat = null, Func<MapSiteView>? map = null)
     {
+        _newMapSite = map;
         _store = store;
         _chat = chat ?? new NoChat();
         _settings = settings;
@@ -86,6 +88,8 @@ public partial class MainWindow : Window
         CheckBtn.Click += async (_, _) => await CheckAsync(manual: true);
         AutoCheck.Click += (_, _) => Save(_settings with { CheckUpdatesOnStart = AutoCheck.IsChecked == true });
         OpenDataBtn.Click += (_, _) => OpenDataFolder();
+        EmuDirBtn.Click += (_, _) => PickEmuDir();
+        EmuDirAutoBtn.Click += (_, _) => SetEmuDir(null);
         SheetPrimary.Click += async (_, _) =>
         {
             if (_flow.CanReplace) await _flow.AcceptAsync();
@@ -245,8 +249,15 @@ public partial class MainWindow : Window
                 break;
             case "settings": NavSettings.IsChecked = true; break;
             case "map": NavMap.IsChecked = true; break;
+            case "map-site": MapTabSite.IsChecked = true; break;
+            case "map-screens": MapTabScreens.IsChecked = true; break;
+            case "map-reload": MapReloadBtn.RaiseEvent(click); break;
+            case "map-browse": MapBrowseBtn.RaiseEvent(click); break;
             case "homework": NavHomework.IsChecked = true; break;
             case "chat": NavChat.IsChecked = true; break;
+            case var dir when dir.StartsWith("emudir:", StringComparison.Ordinal):
+                if (EmuDirBtn.IsEnabled) SetEmuDir(dir.Length > 7 ? dir[7..] : null);
+                break;
             case var emu when emu.StartsWith("emu:", StringComparison.Ordinal):
                 // 도는 중엔 칸이 잠겨서 사람도 못 누른다
                 if (EmuKindBox.IsEnabled) EmuKindBox.Children.OfType<RadioButton>().First(r => r.Tag as string == emu[4..]).IsChecked = true;
@@ -275,7 +286,7 @@ public partial class MainWindow : Window
 
     /// <summary>쓰는 에뮬레이터 칸들을 한 줄로.</summary>
     internal string DescribeEmulator() =>
-        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} foot=[{Plain(EmuFoot)}] state=[{Plain(LdText)}]";
+        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} dir=[{Plain(EmuDirTitle)}: {Plain(EmuDirText)}] auto={EmuDirAutoBtn.IsVisible} foot=[{Plain(EmuFoot)}] state=[{Plain(LdText)}]";
 
     /// <summary>던전 화면 칸을 누른 것처럼: dungeon:id · difficulty:id · hours:0 · cycles:50 (직접) · breaks · thumbs · partner · claim.</summary>
     private void PressDungeon(string what, RoutedEventArgs click)
@@ -315,6 +326,7 @@ public partial class MainWindow : Window
     internal void ShowMapPage(string? screenId)
     {
         NavMap.IsChecked = true;
+        MapTabScreens.IsChecked = true;
         if (screenId is { Length: > 0 }) _mapCard = MapViews.Checked(new ScreenCheckResult(ProbeResult.Ok, "", "", []) { ScreenId = screenId }, _files.Atlas);
         RenderMacro();
     }
@@ -384,6 +396,7 @@ public partial class MainWindow : Window
         PageSettings.IsVisible = settings;
         BackBtn.IsVisible = _blackOpen;
         UpdateHeader();
+        RenderMapSite();
         if (chat) RenderChat();
         if (map)
         {
@@ -413,8 +426,8 @@ public partial class MainWindow : Window
         }
         else if (NavMap.IsChecked == true)
         {
-            PageTitle.Text = "화면 지도";
-            sub = "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
+            PageTitle.Text = "지도";
+            sub = MapTabSite.IsChecked == true ? $"재료가 다시 나는 자리예요 · {GatherMap.SiteName} 사이트를 그대로 보여 드려요" : "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
         }
         else if (_blackOpen)
         {
@@ -751,18 +764,60 @@ public partial class MainWindow : Window
     {
         if (_filling || _host.Running || id == EmulatorChoice.Id(_settings, HostOs.Mac)) return;
         Save(_settings with { Emulator = _settings.Emulator with { Kind = id } });
+        (_emuDir, _emuDirLooked, _emuWrong) = (null, false, false);
         RenderEmuChoice();
         RenderEmulator(null, "확인하는 중이에요", checking: true);
         CheckEmulator();
         UpdateHeader();
     }
 
-    /// <summary>고른 에뮬레이터에 맞춰: 왼쪽 판 이름 · LD 폴더 줄(LD 일 때만) · 아래 안내.</summary>
+    private EmulatorKind EmuKind => EmulatorChoice.Kind(EmulatorChoice.Id(_settings, HostOs.Mac), HostOs.Mac);
+
+    private async void PickEmuDir()
+    {
+        if (_host.Running) return;
+        var start = await StorageProvider.TryGetFolderFromPathAsync("/Applications");
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = EmulatorFolder.Ask(EmuKind),
+            SuggestedStartLocation = start,
+            FileTypeFilter = [new FilePickerFileType("앱") { Patterns = ["*.app"], AppleUniformTypeIdentifiers = ["com.apple.application-bundle"] }],
+        });
+        if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) SetEmuDir(path);
+    }
+
+    /// <summary>고른 에뮬레이터 앱의 자리를 바꾼다 (null = 저절로 찾기). 그 에뮬레이터가 아니면 안 바꾸고 알려 준다.</summary>
+    internal void SetEmuDir(string? picked)
+    {
+        if (_host.Running) return;
+        var kind = EmuKind;
+        string? dir = picked is null ? null : EmulatorFolder.Fix(new SystemHost(), kind, picked);
+        _emuWrong = picked is not null && dir is null;
+        if (!_emuWrong)
+        {
+            Save(EmulatorFolder.With(_settings, kind, dir));
+            (_emuDir, _emuDirLooked) = (dir, false);
+        }
+        RenderEmuChoice();
+        if (!_emuWrong) CheckEmulator();
+    }
+
+    private string? _emuDir;            // 고른 에뮬레이터 앱의 자리 (저절로 찾은 것 포함 · null 이면 아직 모름)
+    private bool _emuDirLooked;         // 찾아 봤나 (찾아 봤는데 null 이면 못 찾은 것)
+    private bool _emuWrong;             // 방금 고른 것이 그 에뮬레이터가 아니었나
+
+    /// <summary>고른 에뮬레이터에 맞춰: 왼쪽 판 이름 · 앱 자리 줄 · 아래 안내.</summary>
     private void RenderEmuChoice()
     {
-        var kind = EmulatorChoice.Kind(EmulatorChoice.Id(_settings, HostOs.Mac), HostOs.Mac);
+        var kind = EmuKind;
         EmuName.Text = EmulatorChoice.Product(kind);
-        EmuFoot.Text = EmulatorChoice.Setup(kind);
+        EmuDirTitle.Text = EmulatorFolder.Title(kind);
+        string given = EmulatorFolder.Given(_settings, kind);
+        EmuDirText.Text = _emuDir ?? (given.Length > 0 ? given : _emuDirLooked ? "못 찾았어요 · 앱을 골라 주세요" : "저절로 찾아요");
+        Tip(EmuDirText, EmuDirText.Text);
+        EmuDirAutoBtn.IsVisible = given.Length > 0;
+        EmuFoot.Text = _emuWrong ? EmulatorFolder.Wrong(kind) : EmulatorChoice.Setup(kind);
+        EmuFoot.Foreground = Br(_emuWrong ? "Red" : "Muted");
     }
 
     /// <summary>왼쪽 메뉴의 에뮬레이터 상태 줄을 새로 본다 (ldconsole 만 부른다 — 게임 화면은 안 건드린다).</summary>
@@ -777,9 +832,11 @@ public partial class MainWindow : Window
         var settings = _settings;
         bool? running;
         string problem;
+        string? dir = null;
         try
         {
             (running, problem) = await Task.Run(() => Macros.EmulatorStateAsync(settings));
+            dir = await Task.Run(() => EmulatorFolder.Locate(new SystemHost(), Macros.Emulator(settings)));
         }
         catch (Exception e)
         {
@@ -791,8 +848,16 @@ public partial class MainWindow : Window
 
         void Done()
         {
-            RenderEmulator(running, problem);
             _emuChecking = false;
+            // 보는 사이에 다른 에뮬레이터 · 다른 자리로 바꿨으면 옛 답이다 → 다시 본다
+            if (settings.Emulator != _settings.Emulator)
+            {
+                CheckEmulator();
+                return;
+            }
+            RenderEmulator(running, problem);
+            (_emuDir, _emuDirLooked) = (dir, true);
+            RenderEmuChoice();
         }
     }
 
@@ -804,7 +869,7 @@ public partial class MainWindow : Window
             _ when checking => ("확인하는 중이에요", Br("Gray")),
             true => ($"{name} 켜져 있어요", Br("Green")),
             false => (Korean.Josa(name, "이", "가") + " 꺼져 있어요", Br("Orange")),
-            null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 응용 프로그램 폴더에 깔려 있는지 봐 주세요", Br("Gray")),
+            null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 설정에서 앱을 골라 주세요", Br("Gray")),
         };
         Tip(LdText, !checking && problem.Length > 0 ? problem : null);
     }
@@ -1053,6 +1118,7 @@ public partial class MainWindow : Window
             if (_filling) return;
             Save(_settings with { Dungeon = _settings.Dungeon with { CollectUnknown = CollectToggle.IsChecked == true } });
         };
+        InitMapSite();
         UnknownBtn.Click += (_, _) => OpenFolder(AppPaths.UnknownDir);
         MapProbeBtn.Click += async (_, _) => await CheckScreenAsync();
 
@@ -1213,6 +1279,7 @@ public partial class MainWindow : Window
         SettingsPanel.IsEnabled = !s.Running;
         SettingsPanel.Opacity = s.Running ? 0.5 : 1.0;
         EmuKindBox.IsEnabled = !s.Running;
+        EmuDirBtn.IsEnabled = EmuDirAutoBtn.IsEnabled = !s.Running;
         EmuGroup.Opacity = s.Running ? 0.5 : 1.0;
         bool ready = _files.Data is not null && !_checking;
         ProbeBtn.IsEnabled = !s.Running && ready;
@@ -1375,6 +1442,7 @@ public partial class MainWindow : Window
         if (_sheetShown) return;
         _sheetShown = true;
         Sheet.IsVisible = true;
+        RenderMapCover();
         // 알림 창이 떠 있는 동안에는 뒤 화면으로 초점이 안 넘어가게 한다
         KeyboardNavigation.SetTabNavigation(Body, KeyboardNavigationMode.None);
         Body.IsHitTestVisible = false;
@@ -1411,5 +1479,6 @@ public partial class MainWindow : Window
         Body.IsHitTestVisible = true;
         if (CheckBtn.IsEffectivelyVisible) CheckBtn.Focus();
         Sheet.IsVisible = false;
+        RenderMapCover();
     }
 }

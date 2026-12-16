@@ -17,7 +17,7 @@ public sealed record ShopField(Area Area, ShopInk Ink);
 
 /// <summary>
 /// 구매 · 기부 · 임대 창 하나에서 읽는 칸들. 칸 이름은 <see cref="Fields"/> 중 하나 —
-/// count = 「n/N」 · price = 값(숫자만 있는 자리) · free = 「무료」 단추 · luna = 확인 창 글의 「N루나」 · left = 남은 시간.
+/// count = 「n/N」 · reward = 던전 화면의 「수령 횟수: n/2」 · price = 값(숫자만 있는 자리) · free = 「무료」 단추 · luna = 확인 창 글의 「N루나」 · left = 남은 시간.
 /// </summary>
 public sealed record ShopDialog(string Id, string Name, IReadOnlyDictionary<string, ShopField> Read)
 {
@@ -26,8 +26,9 @@ public sealed record ShopDialog(string Id, string Name, IReadOnlyDictionary<stri
     public const string Free = "free";
     public const string Luna = "luna";
     public const string Left = "left";
+    public const string Reward = "reward";
 
-    public static readonly IReadOnlyList<string> Fields = [Count, Price, Free, Luna, Left];
+    public static readonly IReadOnlyList<string> Fields = [Count, Price, Free, Luna, Left, Reward];
 
     public ShopField? Field(string name) => Read.GetValueOrDefault(name);
 }

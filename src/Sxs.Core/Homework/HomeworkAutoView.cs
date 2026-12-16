@@ -11,7 +11,7 @@ public sealed record AutoResultLine(string Name, string Text, bool Warn);
 
 /// <summary>「대신 하기」 카드의 고르는 줄 하나 (대신 하는 흐름이 있는 숙제마다).</summary>
 /// <param name="Picked">고른 숙제인가 (설정에 남음 · 오늘 못 해도 그대로).</param>
-/// <param name="CanPick">고를 수 있나 = 게임에서 끝까지 확인한 흐름인가. 아니면 「확인 전」 으로 흐리게 · 못 누름.</param>
+/// <param name="CanPick">고를 수 있나 = 게임에서 끝까지 확인했거나 시험 중인 흐름인가. 아니면 「확인 전」 으로 흐리게 · 못 누름.</param>
 /// <param name="Ready">오늘 할 수 있나 (확인함 · 길드 · 횟수 1 이상 · 아직 안 함).</param>
 /// <param name="Runs">「시작하기」 를 누르면 이번에 하나 (고름 · 오늘 할 수 있음) — <see cref="HomeworkPlan.AutoRequests"/> 와 같다.</param>
 /// <param name="Detail">오른쪽 글: 할 수 있으면 최대 루나 · 아니면 까닭 (확인 전 · 길드 없음 · 횟수 0 · 했어요).</param>
@@ -52,7 +52,7 @@ public static class HomeworkAutoViews
 
     /// <summary>
     /// 고르는 줄: 대신 하는 흐름이 있는 숙제를 표 순서대로 (확인 전 것도 흐리게 보인다 — 무엇이 곧 되는지).
-    /// 흐름이 없는 숙제(던전 횟수 · 도구 대여 · 루나 안 드는 숙제)는 줄이 없다.
+    /// 흐름이 없는 숙제(도구 대여 · 루나 안 드는 숙제)는 줄이 없다.
     /// </summary>
     public static PickList Picks(HomeworkTable table, HomeworkSettings settings, HomeworkToday? today = null)
     {
@@ -70,6 +70,7 @@ public static class HomeworkAutoViews
                 : !HomeworkPlan.IsOn(item, s) ? ("길드 없음", "「길드에 들어가 있어요」 를 켜면 할 수 있어요")
                 : want == 0 ? ("횟수 0", "왼쪽에서 횟수를 1 이상으로 하면 할 수 있어요")
                 : done ? ("했어요", "오늘 했다고 체크한 숙제예요 · 체크를 풀거나 횟수를 올리면 다시 해요")
+                : item.Buy is { Verified: false } ? ($"시험 중 · {luna}", $"{want}번째까지 · 최대 {luna} · 아직 실제로 사 본 적이 없는 흐름이에요. 숫자가 하나라도 다르면 안 사고 멈추지만, 처음에는 지켜봐 주세요")
                 : (luna, $"{want}번째까지 · 최대 {luna} · 이미 산 만큼은 빼고 사요");
             bool ready = can && HomeworkPlan.IsOn(item, s) && want > 0 && !done;
             rows.Add(new PickRow(item.Id, Label(item), picked, can, ready, picked && ready, detail, tip));
@@ -112,9 +113,13 @@ public static class HomeworkAutoViews
             return Card("blocked", ViewTone.Stop, "멈춰 있어요", requests.Count > 0 ? readyTitle : noneTitle, "던전 매크로가 멈춘 뒤에 할 수 있어요");
         if (confirming is { Count: > 0 })
             // 루나는 맨 앞 (설명이 길어 잘려도 얼마인지는 보이게)
+        {
+            bool trial = confirming.Any(r => table.Item(r.Item)?.Buy is { Verified: false });
             return Card("confirm", ViewTone.Warn, "확인", "정말 살까요?",
-                $"최대 {HomeworkPlan.Luna(Cost(table, s, confirming))} · {List(table, confirming)} · 사는 동안 게임 화면을 건드리지 말아 주세요",
+                $"최대 {HomeworkPlan.Luna(Cost(table, s, confirming))} · {List(table, confirming)} · 사는 동안 게임 화면을 건드리지 말아 주세요"
+                + (trial ? " · 시험 중인 숙제가 있으니 지켜봐 주세요" : ""),
                 Start, enabled: true, cancel: true);
+        }
         if (fresh && last is not null) return Finished(last, requests.Count > 0, Card);
         if (requests.Count == 0) return Card("none", ViewTone.Stop, "멈춰 있어요", noneTitle, noneSub);
         return Card("ready", ViewTone.Stop, "멈춰 있어요", readyTitle, "정한 횟수까지 · 이미 산 만큼은 빼고 사요", enabled: true);

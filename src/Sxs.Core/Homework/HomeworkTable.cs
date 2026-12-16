@@ -14,6 +14,9 @@ public enum BuyKind
     /// <summary>수량을 맞추고 합계가 적힌 단추를 한 번 (재료 비경 · 아레나 티켓).</summary>
     Buy,
 
+    /// <summary>수량 막대(− · +)를 맞추고 단추 한 번 · 산 만큼 늘었는지는 여는 화면의 횟수로 (일일 던전 보상 횟수).</summary>
+    Slide,
+
     /// <summary>한 번씩 누름 · 루나가 드는 번째엔 확인 창 (길드 기부).</summary>
     Donate,
 }
@@ -23,12 +26,25 @@ public enum BuyKind
 /// 창은 지도의 Screen → Dialog 길로 열고 Dialog 의 나가는 법으로 닫는다.
 /// </summary>
 /// <param name="Read">data/shop.toml 의 읽을 칸 id.</param>
-/// <param name="Plus">수량 「+」 (Buy 만).</param>
+/// <param name="Plus">수량 「+」 (Buy · Slide).</param>
 /// <param name="Confirm">확인 창 (지도의 팝업 · Donate 만) · ConfirmRead = 그 창의 읽을 칸 · ConfirmOk = 「확인」 자리.</param>
-/// <param name="Verified">실제 게임에서 끝까지 본 흐름인가. 아니면 창에서 켤 수 없다.</param>
+/// <param name="Verified">실제 게임에서 끝까지 본 흐름인가.</param>
 public sealed record HomeworkBuy(
     BuyKind Kind, string Screen, string Dialog, string Read, (int X, int Y)? Plus, (int X, int Y) Button,
-    string? Confirm, string? ConfirmRead, (int X, int Y)? ConfirmOk, bool Verified);
+    string? Confirm, string? ConfirmRead, (int X, int Y)? ConfirmOk, bool Verified)
+{
+    /// <summary>끝까지 본 것은 아니지만 창에서 고를 수 있나 (「시험 중」). 숫자가 하나라도 생각과 다르면 안 사고 멈추는 것은 같다.</summary>
+    public bool Trial { get; init; }
+
+    /// <summary>창에서 고를 수 있나.</summary>
+    public bool Open => Verified || Trial;
+
+    /// <summary>수량 「−」 (Slide 만).</summary>
+    public (int X, int Y)? Minus { get; init; }
+
+    /// <summary>여는 화면에서 남은 횟수를 읽을 칸 id (data/shop.toml · Slide 만).</summary>
+    public string? Room { get; init; }
+}
 
 /// <summary>루나가 드는 숙제 하나.</summary>
 /// <param name="Prices">그날 n번째에 드는 루나 (등급이 있는 숙제는 빈 목록 — 등급마다 따로).</param>
@@ -163,8 +179,9 @@ public sealed class HomeworkTable
         var kind = b.Text("kind") switch
         {
             "buy" => BuyKind.Buy,
+            "slide" => BuyKind.Slide,
             "donate" => BuyKind.Donate,
-            var other => throw new GameDataException($"{b.Where} 의 kind = \"{other}\" 를 모르겠어요 (되는 것: buy · donate)."),
+            var other => throw new GameDataException($"{b.Where} 의 kind = \"{other}\" 를 모르겠어요 (되는 것: buy · slide · donate)."),
         };
         static (int X, int Y) Point(int[] p) => (p[0], p[1]);
         static (int X, int Y)? Maybe(int[]? p) => p is null ? null : Point(p);
@@ -172,11 +189,15 @@ public sealed class HomeworkTable
         string? confirm = b.Has("confirm") ? b.Text("confirm") : null;
         string? confirmRead = b.Has("confirm_read") ? b.Text("confirm_read") : null;
         var confirmOk = Maybe(b.Numbers("confirm_ok", 2));
+        var minus = Maybe(b.Numbers("minus", 2));
+        string? room = b.Has("room") ? b.Text("room") : null;
+        if (kind == BuyKind.Slide && (plus is null || minus is null || room is null))
+            throw new GameDataException($"{b.Where}: kind = \"slide\" 에는 plus · minus · room 이 다 있어야 해요.");
         if (kind == BuyKind.Buy && plus is null) throw new GameDataException($"{b.Where}: kind = \"buy\" 에는 plus(수량 「+」 자리)가 있어야 해요.");
         if (kind == BuyKind.Donate && (confirm is null || confirmRead is null || confirmOk is null))
             throw new GameDataException($"{b.Where}: kind = \"donate\" 에는 confirm · confirm_read · confirm_ok 가 다 있어야 해요.");
         return new HomeworkBuy(kind, b.Text("screen"), b.Text("dialog"), b.Text("read"), plus, Point(b.NeedNumbers("button", 2)),
-            confirm, confirmRead, confirmOk, b.Flag("verified"));
+            confirm, confirmRead, confirmOk, b.Flag("verified")) { Trial = b.Flag("trial"), Minus = minus, Room = room };
     }
 
     private static int[] Prices(TomlNode node)

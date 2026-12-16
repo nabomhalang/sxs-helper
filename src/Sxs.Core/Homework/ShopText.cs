@@ -37,6 +37,17 @@ public static partial class ShopText
     }
 
     /// <summary>
+    /// 던전 화면의 「일일 보상 수령 횟수: 4/2」 → 4 (남은 횟수). 산 만큼 2 를 넘으므로 <see cref="Count"/> 와 달리 n 이 더 커도 된다 (한 자리까지).
+    /// 나머지 규칙은 같다: 이름표 끝 「횟수」 가 같이 읽혀야 하고 글 안의 숫자는 n/2 뿐.
+    /// </summary>
+    public static int? Reward(string text)
+    {
+        string s = Squash(text);
+        var matches = RewardPattern().Matches(s);
+        return matches.Count == 1 && s.Count(char.IsAsciiDigit) == 2 ? Parse(matches[0].Groups["n"].Value) : null;
+    }
+
+    /// <summary>
     /// 단추 알약처럼 **숫자만 있는** 자리: 「150」 · 「1,080」 → 값 (1 ~ 99,999). 숫자 말고 다른 글자가 끼면 null.
     /// </summary>
     public static int? Amount(string text)
@@ -133,6 +144,9 @@ public static partial class ShopText
 
     [GeneratedRegex(@"(?:구매|횟수)[:.;]?(?<n>\d{1,2})/(?<limit>\d{1,2})")]
     private static partial Regex CountPattern();
+
+    [GeneratedRegex(@"횟수[:.;]?(?<n>\d)/2")]
+    private static partial Regex RewardPattern();
 
     [GeneratedRegex(@"^(?:\d{1,3}(?:,\d{3})+|\d+)$")]
     private static partial Regex AmountPattern();

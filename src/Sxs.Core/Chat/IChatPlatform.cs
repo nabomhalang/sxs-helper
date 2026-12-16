@@ -53,6 +53,12 @@ public interface IChatPlatform
     /// <summary>게임 창을 다시 맨 앞으로 (입력칸을 닫기 직전에 — 우리가 맨 앞일 때만 윈도우가 들어준다).</summary>
     void FocusGame(BarGame game);
 
-    /// <summary>글을 클립보드로 옮기고 게임에 Ctrl+V → 자리를 지정해 뒀으면 발송 버튼까지. 예외를 안 던진다.</summary>
-    Task<SendNote> SendTextAsync(BarGame game, string text, SendSpot? spot);
+    /// <summary>
+    /// 글을 클립보드로 옮긴다. 게임을 앞으로 보내기 <b>전에</b> 부른다: LD플레이어는 창이 키보드 초점을 받는 순간에만
+    /// 클립보드를 가져가서, 그 뒤에 쓰면 이전에 복사한 글이 붙는다.
+    /// </summary>
+    Task<bool> CopyAsync(string text);
+
+    /// <summary>클립보드에 든 글을 게임에 Ctrl+V → 자리를 지정해 뒀으면 발송 버튼까지. 예외를 안 던진다.</summary>
+    Task<SendNote> PasteAsync(BarGame game, SendSpot? spot);
 }

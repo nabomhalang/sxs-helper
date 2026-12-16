@@ -16,7 +16,7 @@ public interface IShopTextReader
 /// 창 하나에서 읽은 값들. 못 읽었거나 그 창에 없는 칸은 null.
 /// Price 는 값 알약(「구매 150」)이나 「무료 기부」(0) — 둘 다 읽히면(어긋남) null.
 /// </summary>
-public sealed record ShopRead(ShopCount? Count, int? Price, int? Luna, TimeSpan? Left)
+public sealed record ShopRead(ShopCount? Count, int? Price, int? Luna, TimeSpan? Left, int? Reward = null)
 {
     /// <summary>한 줄로 (못 읽은 칸은 「?」 · 그 창에 없는 칸은 안 적음).</summary>
     public string Describe(ShopDialog dialog)
@@ -30,6 +30,7 @@ public sealed record ShopRead(ShopCount? Count, int? Price, int? Luna, TimeSpan?
         Add("price", Price?.ToString(System.Globalization.CultureInfo.InvariantCulture), ShopDialog.Price, ShopDialog.Free);
         Add("luna", Luna?.ToString(System.Globalization.CultureInfo.InvariantCulture), ShopDialog.Luna);
         Add("left", Left is { } left ? $"{left.Days}d{left.Hours:00}:{left.Minutes:00}:{left.Seconds:00}" : null, ShopDialog.Left);
+        Add("reward", Reward?.ToString(System.Globalization.CultureInfo.InvariantCulture), ShopDialog.Reward);
         return string.Join(" ", parts);
     }
 }
@@ -59,6 +60,7 @@ public static class ShopReading
         }
         var luna = ShopText.Agree(Texts(ShopDialog.Luna).Select(ShopText.Luna));
         var left = ShopText.Agree(Texts(ShopDialog.Left).Select(ShopText.Left));
-        return new ShopRead(count, price, luna, left);
+        var reward = ShopText.Agree(Texts(ShopDialog.Reward).Select(ShopText.Reward));
+        return new ShopRead(count, price, luna, left, reward);
     }
 }

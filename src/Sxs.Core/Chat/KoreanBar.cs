@@ -13,8 +13,8 @@ public static class KoreanBarPlan
     public const int Width = 480;
     public const int Height = 52;
 
-    /// <summary>입력칸이 닫히고 게임 창이 다시 키보드를 받을 시간 (ms).</summary>
-    public const int FocusMs = 250;
+    /// <summary>입력칸이 닫히고 게임 창이 다시 키보드를 받아서, 에뮬레이터가 클립보드를 안드로이드로 옮길 시간 (ms).</summary>
+    public const int FocusMs = 300;
 
     /// <summary>붙여 넣은 글이 게임 입력칸에 들어갈 시간 (ms).</summary>
     public const int PasteMs = 450;

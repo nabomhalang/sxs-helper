@@ -14,6 +14,7 @@ using Sxs.Core;
 using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
+using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
@@ -55,8 +56,9 @@ public partial class MainWindow : Window
     /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
     /// <param name="chat">채팅 화면이 윈도우에 닿는 곳 (없으면 아무것도 못 하는 것 — 창 없이 시험할 때)</param>
     internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate, bool bringToFront = false,
-        IChatPlatform? chat = null)
+        IChatPlatform? chat = null, Func<MapSiteView>? map = null)
     {
+        _newMapSite = map;
         _store = store;
         _chat = chat ?? new NoChat();
         _settings = settings;
@@ -247,8 +249,15 @@ public partial class MainWindow : Window
                 break;
             case "settings": NavSettings.IsChecked = true; break;
             case "map": NavMap.IsChecked = true; break;
+            case "map-site": MapTabSite.IsChecked = true; break;
+            case "map-screens": MapTabScreens.IsChecked = true; break;
+            case "map-reload": MapReloadBtn.RaiseEvent(click); break;
+            case "map-browse": MapBrowseBtn.RaiseEvent(click); break;
             case "homework": NavHomework.IsChecked = true; break;
             case "chat": NavChat.IsChecked = true; break;
+            case var dir when dir.StartsWith("emudir:", StringComparison.Ordinal):
+                if (EmuDirBtn.IsEnabled) SetEmuDir(dir.Length > 7 ? dir[7..] : null);
+                break;
             case var emu when emu.StartsWith("emu:", StringComparison.Ordinal):
                 // 도는 중엔 칸이 잠겨서 사람도 못 누른다
                 if (EmuKindBox.IsEnabled) EmuKindBox.Children.OfType<RadioButton>().First(r => r.Tag as string == emu[4..]).IsChecked = true;
@@ -280,13 +289,14 @@ public partial class MainWindow : Window
     internal void ShowMapPage(string? screenId)
     {
         NavMap.IsChecked = true;
+        MapTabScreens.IsChecked = true;
         if (screenId is { Length: > 0 }) _mapCard = MapViews.Checked(new ScreenCheckResult(ProbeResult.Ok, "", "", []) { ScreenId = screenId }, _files.Atlas);
         RenderMacro();
     }
 
     /// <summary>옛 판에서 가져오기 줄과 던전 화면 칸을 한 줄로.</summary>
     internal string DescribeEmulator() =>
-        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} folder={LdDirRow.Visibility == Visibility.Visible} foot=[{Korean.Plain(LdDirFoot.Text)}]";
+        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} folder={EmuDirRow.Visibility == Visibility.Visible} dir=[{EmuDirTitle.Text}: {EmuDirText.Text}] auto={EmuDirAutoBtn.Visibility == Visibility.Visible} foot=[{Korean.Plain(EmuFoot.Text)}]";
 
     internal string DescribeImport() =>
         $"import={ImportBtn.IsEnabled} dungeon={PickedLabel()} hours={Picked(HoursBox)} cycles={(CX.IsChecked == true ? "x" + CustomCycles.Text : Picked(CyclesBox))} " +
@@ -372,6 +382,7 @@ public partial class MainWindow : Window
         PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         BackBtn.Visibility = _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         UpdateHeader();
+        RenderMapSite();
         if (chat) RenderChat();
         if (map)
         {
@@ -401,8 +412,8 @@ public partial class MainWindow : Window
         }
         else if (NavMap.IsChecked == true)
         {
-            PageTitle.Text = "화면 지도";
-            sub = "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
+            PageTitle.Text = "지도";
+            sub = MapTabSite.IsChecked == true ? $"재료가 다시 나는 자리예요 · {GatherMap.SiteName} 사이트를 그대로 보여 드려요" : "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
         }
         else if (_blackOpen)
         {
@@ -486,8 +497,6 @@ public partial class MainWindow : Window
     private void InitDungeon()
     {
         FillDungeonControls();
-        LdDirText.Text = _settings.LdDirOrDefault;
-        LdDirText.ToolTip = _settings.LdDirOrDefault;
         string emu = EmulatorChoice.Id(_settings, HostOs.Windows);
         foreach (RadioButton r in EmuKindBox.Children)
         {
@@ -516,7 +525,8 @@ public partial class MainWindow : Window
 
         StartBtn.Click += (_, _) => StartOrStop();
         ProbeBtn.Click += async (_, _) => await CheckScreenAsync();
-        LdDirBtn.Click += (_, _) => PickLdDir();
+        EmuDirBtn.Click += (_, _) => PickEmuDir();
+        EmuDirAutoBtn.Click += (_, _) => SetEmuDir(null);
     }
 
     /// <summary>던전 화면의 칸을 지금 설정 값으로 채운다 (처음 · 옛 판 설정을 가져온 뒤). 채우는 동안은 저장하지 않는다.</summary>
@@ -717,26 +727,30 @@ public partial class MainWindow : Window
         CheckEmulator();
     }
 
-    private void PickLdDir()
+    private EmulatorKind EmuKind => EmulatorChoice.Kind(EmulatorChoice.Id(_settings, HostOs.Windows), HostOs.Windows);
+
+    private void PickEmuDir()
     {
         if (_host.Running) return;
-        string current = _settings.LdDirOrDefault;
-        var dialog = new OpenFolderDialog { Title = "LD플레이어 9 가 깔린 폴더를 골라 주세요" };
-        if (Directory.Exists(current)) dialog.InitialDirectory = current;
-        if (dialog.ShowDialog(this) != true) return;
-        string dir = dialog.FolderName;
-        if (!File.Exists(Path.Combine(dir, "ld.exe")))
+        var dialog = new OpenFolderDialog { Title = EmulatorFolder.Ask(EmuKind) };
+        if (Directory.Exists(EmuDirText.Text)) dialog.InitialDirectory = EmuDirText.Text;
+        if (dialog.ShowDialog(this) == true) SetEmuDir(dialog.FolderName);
+    }
+
+    /// <summary>고른 에뮬레이터가 깔린 곳을 바꾼다 (null = 저절로 찾기). 그 에뮬레이터가 없는 폴더면 안 바꾸고 알려 준다.</summary>
+    internal void SetEmuDir(string? picked)
+    {
+        if (_host.Running) return;
+        var kind = EmuKind;
+        string? dir = picked is null ? null : EmulatorFolder.Fix(new SystemHost(), kind, picked);
+        _emuWrong = picked is not null && dir is null;
+        if (!_emuWrong)
         {
-            LdDirFoot.Text = "고른 폴더에 ld.exe 가 없어요. LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)를 골라 주세요.";
-            LdDirFoot.Foreground = (Brush)FindResource("Red");
-            return;
+            Save(EmulatorFolder.With(_settings, kind, dir));
+            (_emuDir, _emuDirLooked) = (dir, false);
         }
-        LdDirFoot.Text = "LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)예요. 다른 곳에 깔았으면 여기서 골라 주세요.";
-        LdDirFoot.Foreground = (Brush)FindResource("Muted");
-        Save(_settings with { LdDir = string.Equals(dir, AppSettings.DefaultLdDir, StringComparison.OrdinalIgnoreCase) ? null : dir });
-        LdDirText.Text = _settings.LdDirOrDefault;
-        LdDirText.ToolTip = _settings.LdDirOrDefault;
-        CheckEmulator();
+        RenderEmuChoice();
+        if (!_emuWrong) CheckEmulator();
     }
 
     /// <summary>설정 → 쓰는 에뮬레이터를 바꿨다: 저장하고 왼쪽 판 · 설정 칸을 그 에뮬레이터로.</summary>
@@ -744,22 +758,29 @@ public partial class MainWindow : Window
     {
         if (_filling || _host.Running || id == EmulatorChoice.Id(_settings, HostOs.Windows)) return;
         Save(_settings with { Emulator = _settings.Emulator with { Kind = id } });
+        (_emuDir, _emuDirLooked, _emuWrong) = (null, false, false);
         RenderEmuChoice();
         RenderEmulator(null, "확인하는 중이에요", checking: true);
         CheckEmulator();
         UpdateHeader();
     }
 
-    /// <summary>고른 에뮬레이터에 맞춰: 왼쪽 판 이름 · LD 폴더 줄(LD 일 때만) · 아래 안내.</summary>
+    private string? _emuDir;            // 고른 에뮬레이터가 깔린 곳 (저절로 찾은 것 포함 · null 이면 아직 모름)
+    private bool _emuDirLooked;         // 찾아 봤나 (찾아 봤는데 null 이면 못 찾은 것)
+    private bool _emuWrong;             // 방금 고른 폴더에 그 에뮬레이터가 없었나
+
+    /// <summary>고른 에뮬레이터에 맞춰: 왼쪽 판 이름 · 깔린 곳 줄 · 아래 안내.</summary>
     private void RenderEmuChoice()
     {
-        var kind = EmulatorChoice.Kind(EmulatorChoice.Id(_settings, HostOs.Windows), HostOs.Windows);
+        var kind = EmuKind;
         EmuName.Text = EmulatorChoice.Product(kind);
-        LdDirRow.Visibility = kind == EmulatorKind.Ld ? Visibility.Visible : Visibility.Collapsed;
-        LdDirFoot.Text = kind == EmulatorKind.Ld
-            ? "LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)예요. 다른 곳에 깔았으면 여기서 골라 주세요."
-            : EmulatorChoice.Setup(kind);
-        LdDirFoot.Foreground = (Brush)FindResource("Muted");
+        EmuDirTitle.Text = EmulatorFolder.Title(kind);
+        string given = EmulatorFolder.Given(_settings, kind);
+        EmuDirText.Text = _emuDir ?? (given.Length > 0 ? given : _emuDirLooked ? "못 찾았어요 · 깔린 폴더를 골라 주세요" : "저절로 찾아요");
+        EmuDirText.ToolTip = EmuDirText.Text;
+        EmuDirAutoBtn.Visibility = given.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmuFoot.Text = _emuWrong ? EmulatorFolder.Wrong(kind) : EmulatorChoice.Setup(kind);
+        EmuFoot.Foreground = (Brush)FindResource(_emuWrong ? "Red" : "Muted");
     }
 
     /// <summary>왼쪽 메뉴의 에뮬레이터 상태 줄을 새로 본다 (ldconsole 만 부른다 — 게임 화면은 안 건드린다).</summary>
@@ -774,9 +795,11 @@ public partial class MainWindow : Window
         var settings = _settings;
         bool? running;
         string problem;
+        string? dir = null;
         try
         {
             (running, problem) = await Task.Run(() => Macros.EmulatorStateAsync(settings));
+            dir = await Task.Run(() => EmulatorFolder.Locate(new SystemHost(), Macros.Emulator(settings)));
         }
         catch (Exception e)
         {
@@ -788,21 +811,28 @@ public partial class MainWindow : Window
 
         void Done()
         {
-            RenderEmulator(running, problem);
             _emuChecking = false;
+            // 보는 사이에 다른 에뮬레이터 · 다른 폴더로 바꿨으면 옛 답이다 → 다시 본다
+            if (settings.Emulator != _settings.Emulator || settings.LdDir != _settings.LdDir)
+            {
+                CheckEmulator();
+                return;
+            }
+            RenderEmulator(running, problem);
+            (_emuDir, _emuDirLooked) = (dir, true);
+            RenderEmuChoice();
         }
     }
 
     private void RenderEmulator(bool? running, string problem, bool checking = false)
     {
         string name = Macros.EmulatorName(_settings);
-        bool ld = EmulatorChoice.Id(_settings, HostOs.Windows) == EmulatorChoice.Ld;
         (LdText.Text, LdDot.Fill) = running switch
         {
             _ when checking => ("확인하는 중이에요", (Brush)FindResource("Gray")),
             true => ($"{name} 켜져 있어요", (Brush)FindResource("Green")),
             false => (Korean.Josa(name, "이", "가") + " 꺼져 있어요", (Brush)FindResource("Orange")),
-            null => (Korean.Josa(name, "을", "를") + (ld ? " 못 찾았어요 · 설정에서 폴더를 골라 주세요" : " 못 찾았어요 · 깔려 있는지 봐 주세요"), (Brush)FindResource("Gray")),
+            null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 설정에서 폴더를 골라 주세요", (Brush)FindResource("Gray")),
         };
         LdText.ToolTip = !checking && problem.Length > 0 ? problem : null;
     }
@@ -1051,6 +1081,7 @@ public partial class MainWindow : Window
             if (_filling) return;
             Save(_settings with { Dungeon = _settings.Dungeon with { CollectUnknown = CollectToggle.IsChecked == true } });
         };
+        InitMapSite();
         UnknownBtn.Click += (_, _) => OpenFolder(AppPaths.UnknownDir);
         MapProbeBtn.Click += async (_, _) => await CheckScreenAsync();
 
@@ -1211,6 +1242,7 @@ public partial class MainWindow : Window
                 if (emu != emuBefore)
                 {
                     foreach (RadioButton r in EmuKindBox.Children) r.IsChecked = (string)r.Tag == emu;     // 이미 저장한 값이라 PickEmulator 는 아무것도 안 한다
+                    (_emuDir, _emuDirLooked, _emuWrong) = (null, false, false);
                     RenderEmuChoice();
                     RenderEmulator(null, "확인하는 중이에요", checking: true);
                     CheckEmulator();
@@ -1305,7 +1337,7 @@ public partial class MainWindow : Window
         // 도는 중엔 못 바꾸는 칸: 잠그고, 잠겼다는 게 보이게 묶음째 흐리게 한다
         SettingsPanel.IsEnabled = !s.Running;
         SettingsPanel.Opacity = s.Running ? 0.5 : 1.0;
-        LdDirBtn.IsEnabled = !s.Running;
+        EmuDirBtn.IsEnabled = EmuDirAutoBtn.IsEnabled = !s.Running;
         EmuKindBox.IsEnabled = !s.Running;
         EmuGroup.Opacity = s.Running ? 0.5 : 1.0;
         ImportBtn.IsEnabled = !s.Running;

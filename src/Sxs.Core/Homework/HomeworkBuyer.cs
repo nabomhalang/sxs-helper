@@ -1,5 +1,6 @@
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
+using Sxs.Core.Vision;
 
 namespace Sxs.Core.Homework;
 
@@ -54,7 +55,7 @@ public sealed record BuyerParts
     public Func<bool> StopRequested { get; init; } = () => false;
     public BuyMode Mode { get; init; } = BuyMode.Open;
 
-    /// <summary>실제 게임에서 아직 끝까지 안 본 흐름(verified = false)도 할지. **창(앱)은 늘 false** — 만드는 사람 도구에서 자기야가 볼 때만.</summary>
+    /// <summary>실제 게임에서 아직 끝까지 안 봤고 시험 중도 아닌 흐름도 할지. **창(앱)은 늘 false** — 만드는 사람 도구에서 자기야가 볼 때만.</summary>
     public bool AllowUnverified { get; init; }
 }
 
@@ -117,6 +118,7 @@ public sealed class HomeworkBuyer(BuyerParts parts)
             if (shop.Dialog(b.Read) is not { } read) problems.Add($"{at}: shop.toml 에 {b.Read} 가 없어요");
             else if (read.Field(ShopDialog.Count) is null || (read.Field(ShopDialog.Price) is null && read.Field(ShopDialog.Free) is null))
                 problems.Add($"{at}: shop.toml 의 {b.Read} 에 count 와 price 가 있어야 해요");
+            if (b.Kind == BuyKind.Slide && shop.Dialog(b.Room!)?.Field(ShopDialog.Reward) is null) problems.Add($"{at}: shop.toml 의 {b.Room} 에 reward 가 있어야 해요");
             if (b.Kind == BuyKind.Donate)
             {
                 if (atlas.Get(b.Confirm!) is not { IsPopup: true, Back: { } cb }) problems.Add($"{at}: 확인 창 {b.Confirm} 이 지도에 닫는 법이 있는 팝업으로 없어요");
@@ -163,9 +165,12 @@ public sealed class HomeworkBuyer(BuyerParts parts)
             _p.Say($"{item.Name} — 오늘 {request.Want}번까지");
             try
             {
-                var outcome = buy.Kind == BuyKind.Donate
-                    ? await DonateAsync(item, buy, request.Want, ct)
-                    : await BuyAsync(item, buy, request.Want, ct);
+                var outcome = buy.Kind switch
+                {
+                    BuyKind.Donate => await DonateAsync(item, buy, request.Want, ct),
+                    BuyKind.Slide => await SlideAsync(item, buy, request.Want, ct),
+                    _ => await BuyAsync(item, buy, request.Want, ct),
+                };
                 _p.Say($"  → {outcome.Note}");
                 outcomes.Add(outcome);
             }
@@ -189,7 +194,7 @@ public sealed class HomeworkBuyer(BuyerParts parts)
     {
         if (_p.Table.Item(request.Item) is not { } item) return "숙제 표에 없는 숙제예요";
         if (item.Buy is not { } buy) return "대신 살 수 없는 숙제예요";
-        if (!buy.Verified && !_p.AllowUnverified) return "실제 게임에서 아직 확인하지 않은 흐름이라 안 해요";
+        if (!buy.Open && !_p.AllowUnverified) return "실제 게임에서 아직 확인하지 않은 흐름이라 안 해요";
         if (request.Want <= 0 || request.Want > item.Prices.Count) return $"고른 횟수({request.Want})가 1 ~ {item.Prices.Count} 가 아니에요";
         return null;
     }
@@ -265,6 +270,85 @@ public sealed class HomeworkBuyer(BuyerParts parts)
                 throw new StopRun($"산 뒤 다시 열어 보니 횟수가 {seen?.ToString() ?? "?"} 이에요 (생각 {n + k}) — 멈춰요");
             }
         }
+    }
+
+    // ── 일일 던전 보상 횟수: 수량 막대를 맞추고 단추 한 번 · 산 뒤에는 던전 화면의 횟수로 확인 ──
+
+    private async Task<ItemOutcome> SlideAsync(HomeworkItem item, HomeworkBuy buy, int want, CancellationToken ct)
+    {
+        var shop = _p.Shop.Dialog(buy.Read)!;
+        var room = _p.Shop.Dialog(buy.Room!)!;
+        var ladder = item.Prices;
+        ItemOutcome NotOpened(string why) => new(item.Id, ItemState.Skipped, 0, 0, why + " — 그 숙제는 그만했어요");
+
+        await ReachAsync(buy, ct);
+        // 여는 단추(⊕)는 늘 있지 않다: 받을 횟수를 다 쓴 날에는 안 보인다
+        if (!await MarkShownAsync(buy, ct)) return NotOpened("던전 화면에 횟수 「+」 가 안 보여요 (오늘 받을 횟수를 이미 다 썼을 때 그래요)");
+        if ((await ReadAsync(buy.Screen, room, ct, r => r.Reward is not null))?.Reward is not { } before) return NotOpened("던전 화면의 「일일 보상 수령 횟수」 를 못 읽었어요");
+        if (!await TryOpenAsync(buy, ct)) return NotOpened("「+」 를 눌러도 구매 창이 안 열려요 (오늘 살 수 있는 만큼 이미 샀을 수 있어요)");
+
+        await StopIfAskedAsync(buy, ct);
+        var r = await ReadAsync(buy.Dialog, shop, ct, CountRead);
+        if (r?.Count is not { } count) return await SkipAsync(item, buy, "창의 「n/N」 을 못 읽었어요", ct);
+        if (count.Limit != item.Limit) return await SkipAsync(item, buy, $"창의 하루 최대({count.Limit})가 표({item.Limit})와 달라요", ct);
+        int n = count.Done, k = want - n;
+        if (k <= 0) return await FinishAsync(item, buy, count, ct);
+        await CheckLedgerAsync(item, buy, n, ct);
+        if (r.Price is null) r = await ReadAsync(buy.Dialog, shop, ct);
+        if (r?.Count != count || r.Price is not { } price) return await SkipAsync(item, buy, $"창의 값을 못 읽었어요 ({count})", ct);
+        // 막대가 몇 개에 놓인 채로 열리는지는 값으로 안다 (값 사다리의 합은 개수마다 다르다)
+        int at = Enumerable.Range(1, ladder.Count - n).FirstOrDefault(q => Cost(ladder, n, q) == price);
+        if (at == 0) return await SkipAsync(item, buy, $"값이 표와 달라요 ({count} · 창 {price} · 표 {ladder[n]}부터)", ct);
+        int total = Cost(ladder, n, k);
+        if (_p.Mode == BuyMode.Open)
+        {
+            await CloseAsync(buy.Dialog, ct);
+            return new ItemOutcome(item.Id, ItemState.Opened, 0, 0, $"{count} · 창 값 {price} · 살 것 {k}번 = {total} 루나 (열어 보기만 했어요)");
+        }
+        if (total > MaxTotal || _spent + total > _cap) return await SkipAsync(item, buy, $"이번 실행의 루나 상한({_cap})에 닿았어요", ct);
+
+        var (x, y) = (k > at ? buy.Plus : buy.Minus)!.Value;
+        for (int i = 0; i < Math.Abs(k - at); i++)
+        {
+            await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 300, 650)), ct);
+            await Nav.TapAsync(x, y, 6, 6, ct);
+        }
+        if (k != at)
+        {
+            _p.Say($"  수량 「{(k > at ? "+" : "−")}」 {Math.Abs(k - at)}번");
+            await Pause(600, ct);
+        }
+        var check = await ReadAsync(buy.Dialog, shop, ct);
+        if (check?.Count != count || check.Price != total)
+            return await SkipAsync(item, buy, $"수량을 맞춘 뒤 합계가 생각과 달라요 (창 {check?.Price?.ToString() ?? "?"} · 생각 {k}번 = {total})", ct);
+
+        await TapBuyAsync(item, buy, buy.Button, 12, 8, n, k, total, $"구매 {k}번 · {total} 루나", ct);
+        var after = await Nav.WaitAsync(8000, buy.Dialog, ct);
+        if (after.Screen?.Id != buy.Screen) throw new StopRun(Unexpected("산 뒤", after.Screen, buy.Screen));
+
+        int? seen = null;
+        for (int i = 0; i < 3 && seen != before + k; i++)
+        {
+            await Pause(700, ct);
+            seen = (await ReadAsync(buy.Screen, room, ct, r => r.Reward is not null))?.Reward;
+        }
+        bool ok = seen == before + k;
+        _p.Ledger.Append(new LedgerEntry(_day, _p.Clock.Now, item.Id, Ledger.Check, ok ? n + k : -1, 0, 0));
+        if (!ok) throw new StopRun($"산 뒤 받을 횟수가 {seen?.ToString() ?? "?"} 이에요 (생각 {before + k}) — 멈춰요");
+        return new ItemOutcome(item.Id, ItemState.Done, _bought, _luna, $"{_bought}번 · {_luna} 루나 샀어요 (받을 횟수 {before} → {seen})");
+    }
+
+    /// <summary>여는 단추 그림이 보이나 (지도의 marks · 없는 길이면 늘 보이는 것으로). 바뀌는 도중일 수 있어 몇 번 본다.</summary>
+    private async Task<bool> MarkShownAsync(HomeworkBuy buy, CancellationToken ct)
+    {
+        if (Map.Get(buy.Screen)!.Marks.GetValueOrDefault(buy.Dialog) is not { } mark) return true;
+        for (int i = 0; i < 3; i++)
+        {
+            if (i > 0) await Pause(600, ct);
+            var look = await Nav.LookAsync(ct);
+            if (look.Screen?.Id == buy.Screen && Matcher.Diff(look.Frame!, mark.Picture, mark.X, mark.Y) <= Atlas.Threshold) return true;
+        }
+        return false;
     }
 
     // ── 길드 기부: 한 번씩 · 루나가 드는 번째엔 확인 창 ──
@@ -403,8 +487,14 @@ public sealed class HomeworkBuyer(BuyerParts parts)
     /// <summary>그 화면까지 가서(가만히 있는지 두 번 봄) 창을 여는 자리를 누르고, 그 창이 뜰 때까지 기다린다.</summary>
     private async Task OpenAsync(HomeworkBuy buy, CancellationToken ct)
     {
+        await ReachAsync(buy, ct);
+        if (!await TryOpenAsync(buy, ct)) throw new StopRun($"눌러도 {Map.Get(buy.Dialog)!.Name} 창이 안 열렸어요 — 멈춰요");
+    }
+
+    /// <summary>그 화면까지 가서 가만히 있는지 두 번 본다.</summary>
+    private async Task ReachAsync(HomeworkBuy buy, CancellationToken ct)
+    {
         var screen = Map.Get(buy.Screen)!;
-        var dialog = Map.Get(buy.Dialog)!;
         for (int attempt = 0; ; attempt++)
         {
             var go = await Nav.GoAsync(buy.Screen, ct);
@@ -415,13 +505,21 @@ public sealed class HomeworkBuyer(BuyerParts parts)
             if (a.Screen?.Id == buy.Screen && b.Screen?.Id == buy.Screen) break;
             if (attempt >= 1) throw new StopRun($"{screen.Name} 화면이 가만히 있지 않아요 — 멈춰요");
         }
+    }
+
+    /// <summary>창을 여는 자리를 누른다. 눌러도 그 화면 그대로면 false · 다른 화면이 나오면 멈춘다.</summary>
+    private async Task<bool> TryOpenAsync(HomeworkBuy buy, CancellationToken ct)
+    {
+        var screen = Map.Get(buy.Screen)!;
+        var dialog = Map.Get(buy.Dialog)!;
         var open = screen.Links.First(l => l.To == buy.Dialog).Tap!.Value;
         await Pause(700, ct);
         if ((await Nav.LookAsync(ct)).Screen?.Id != buy.Screen) throw new StopRun($"창을 열기 직전에 {screen.Name} 화면이 아니에요 — 멈춰요");
         _p.Say($"  {dialog.Name} 창 열기 ({await Nav.TapAsync(open.X, open.Y, 6, 6, ct)})");
         var look = await Nav.WaitAsync(6000, buy.Screen, ct);
-        if (look.Screen?.Id == buy.Dialog) return;
-        throw new StopRun(look.Screen?.Id == buy.Screen ? $"눌러도 {dialog.Name} 창이 안 열렸어요 — 멈춰요" : Unexpected("창을 연 뒤", look.Screen, buy.Dialog));
+        if (look.Screen?.Id == buy.Dialog) return true;
+        if (look.Screen?.Id == buy.Screen) return false;
+        throw new StopRun(Unexpected("창을 연 뒤", look.Screen, buy.Dialog));
     }
 
     /// <summary>창 닫기 (지도의 나가는 법). 그 창이 안 보이면 아무것도 안 누르고 멈춘다.</summary>

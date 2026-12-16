@@ -104,7 +104,7 @@ public sealed partial class WindowsChat
     public static void MakeToolWindow(IntPtr window) =>
         SetWindowLongPtr(window, GwlExStyle, new IntPtr(GetWindowLongPtr(window, GwlExStyle).ToInt64() | WsExToolWindow));
 
-    public async Task<SendNote> SendTextAsync(BarGame game, string text, SendSpot? spot)
+    public async Task<SendNote> PasteAsync(BarGame game, SendSpot? spot)
     {
         SendNote Done(SendVerdict verdict, double diff = 0) => new(game.EmulatorId, verdict, diff, DateTimeOffset.Now, ByBar: true);
         // 엔터로 보내기가 지금 누르는 중이면 끝날 때까지
@@ -115,7 +115,6 @@ public sealed partial class WindowsChat
         }
         try
         {
-            if (!await CopyTextAsync(text).ConfigureAwait(false)) return Done(SendVerdict.Error);
             await Task.Delay(KoreanBarPlan.FocusMs).ConfigureAwait(false);
             // 아직 누르고 있는 키와 섞이면 Ctrl+V 가 다른 단축키가 된다
             for (int i = 0; i < 40 && Array.Exists(HeldKeys, k => GetAsyncKeyState(k) < 0); i++) await Task.Delay(25).ConfigureAwait(false);
@@ -157,7 +156,7 @@ public sealed partial class WindowsChat
     }
 
     /// <summary>클립보드에 글을 쓴다. 다른 프로그램이 잡고 있으면 조금씩 기다려 본다 (모두 1초).</summary>
-    private static async Task<bool> CopyTextAsync(string text)
+    public async Task<bool> CopyAsync(string text)
     {
         for (int i = 0; i < 20; i++)
         {

@@ -145,12 +145,15 @@ public partial class MainWindow
         _barSending = true;
         _barDraft = text;
         var game = _barGame;
-        // 입력칸을 숨기기 전에 게임을 앞으로 (먼저 숨기면 윈도우가 우리 다른 창을 게임 앞에 세운다)
-        _chat.FocusGame(game);
-        _bar?.Dismiss();
         try
         {
-            var note = await _chat.SendTextAsync(game, text, _settings.Chat.Spots.TryGetValue(game.EmulatorId, out var spot) ? spot : null);
+            // 클립보드 먼저 → 게임 앞으로 (LD플레이어는 앞으로 나오는 순간의 클립보드를 붙인다 · 거꾸로 하면 이전에 복사한 글이 붙었다)
+            bool copied = await _chat.CopyAsync(text);
+            // 입력칸을 숨기기 전에 게임을 앞으로 (먼저 숨기면 윈도우가 우리 다른 창을 게임 앞에 세운다)
+            _chat.FocusGame(game);
+            _bar?.Dismiss();
+            var spot = _settings.Chat.Spots.GetValueOrDefault(game.EmulatorId);
+            var note = copied ? await _chat.PasteAsync(game, spot) : new SendNote(game.EmulatorId, SendVerdict.Error, 0, DateTimeOffset.Now, ByBar: true);
             if (KoreanBarPlan.Landed(note.Verdict)) _barDraft = "";
             OnSendNote(note);
         }

@@ -10,14 +10,17 @@
 #     guild          true = 길드가 있어야 하는 숙제 (창의 「길드에 들어가 있어요」 를 끄면 빠짐)
 #     unsure         게임 화면으로 아직 다 확인 못 한 값이면 그 까닭 (창에 「확인 전」 으로 보임)
 #     [paid.buy]     대신 사는 흐름 (없으면 대신 못 삼). 자리는 900 x 1600 화면 기준 · 화면 id 는 atlas/*.toml
-#       kind           buy = 수량을 맞추고 합계 단추 한 번 · donate = 한 번씩 (루나가 드는 번째엔 확인 창)
+#       kind           buy = 수량을 맞추고 합계 단추 한 번 · slide = 수량 막대 (던전 보상 횟수) · donate = 한 번씩 (루나가 드는 번째엔 확인 창)
 #       screen         창을 여는 화면 · 지도의 그 화면 → dialog 길(links)로 연다
 #       dialog         여는 창 (지도의 팝업 · 닫는 법도 지도의 back)
 #       read           data/shop.toml 의 읽을 칸 (n/N · 값)
-#       plus           수량 「+」 (kind = buy)
+#       plus           수량 「+」 (kind = buy · slide)
 #       button         사는 단추 (합계 · 「무료 기부」 · 「기부 N」)
 #       confirm · confirm_read · confirm_ok   확인 창 (지도의 팝업) · 읽을 칸 · 「확인」 자리 (kind = donate)
-#       verified       실제 게임에서 끝까지 본 흐름인가. false 면 창의 「대신 하기」 에서 고를 수 없다 (만드는 사람 도구에서만)
+#       room           산 만큼 늘었는지 여는 화면에서 본다 (kind = slide): data/shop.toml 의 읽을 칸(reward)
+#       minus          수량 「−」 (kind = slide)
+#       verified       실제 게임에서 끝까지 본 흐름인가
+#       trial          끝까지 본 것은 아니지만 고를 수 있다 (창에 「시험 중」 으로 보임). 둘 다 없으면 못 고른다 (만드는 사람 도구에서만)
 #   [[free]]     루나가 안 드는 숙제 (단계와 무관 · 창에서 손으로 체크만) · id 는 오늘 한 것 기록의 열쇠라 바꾸지 않는다
 
 reset_hour = 8
@@ -61,7 +64,7 @@ dialog = "buy_iron"
 read = "buy"
 plus = [670, 874]
 button = [612, 1042]
-verified = false
+trial = true         # 12-11 실제 게임에서 창 열기 · 읽기 · 닫기까지 봄 · 사는 것은 아직 (결투장과 같은 창)
 
 [[paid]]
 id = "realm_gold"
@@ -79,7 +82,7 @@ dialog = "buy_gold"
 read = "buy"
 plus = [670, 874]
 button = [612, 1042]
-verified = false
+trial = true         # 12-11 실제 게임에서 창 열기 · 읽기 · 닫기까지 봄 · 사는 것은 아직 (결투장과 같은 창)
 
 [[paid]]
 id = "realm_monster"
@@ -97,7 +100,7 @@ dialog = "buy_monster"
 read = "buy"
 plus = [670, 874]
 button = [612, 1042]
-verified = false
+trial = true         # 12-11 실제 게임에서 창 열기 · 읽기 · 닫기까지 봄 · 사는 것은 아직 (결투장과 같은 창)
 
 [[paid]]
 id = "realm_sand"
@@ -115,7 +118,7 @@ dialog = "buy_sand"
 read = "buy"
 plus = [670, 874]
 button = [612, 1042]
-verified = false
+trial = true         # 12-11 실제 게임에서 창 열기 · 읽기 · 닫기까지 봄 · 사는 것은 아직 (결투장과 같은 창)
 
 # 일일 던전: 무료 보상 2회를 다 쓴 뒤 하루 2회까지 추가 구매 (100 → 150)
 [[paid]]
@@ -125,6 +128,17 @@ name = "보상 횟수 추가"
 sub = "무료 2회 다 쓴 뒤 · 하루 2회까지"
 prices = [100, 150]
 preset = { free = 2, light = 2, mid = 2, heavy = 2 }
+
+[paid.buy]
+kind = "slide"
+screen = "dungeon_room"
+room = "dungeon_room"
+dialog = "buy_dungeon"
+read = "dungeon_buy"
+minus = [153, 803]
+plus = [746, 803]
+button = [614, 930]
+trial = true         # 12-10 손으로 산 녹화에 맞춰 만듦 · 이 앱이 실제로 사 본 적은 아직 없음
 
 # 결투장(아레나): 하루 8장까지 · 보유 20장 · 월요일 아침 초기화. 2장 = 싼 구간(10 + 15)
 [[paid]]
@@ -165,7 +179,7 @@ button = [450, 1177]
 confirm = "donate_confirm"
 confirm_read = "donate_confirm"
 confirm_ok = [615, 920]   # 「이번 접속 중에 그만보기」 는 안 누름
-verified = false     # 12-11 실제 게임: 루나 기부(100 · 확인 창까지)는 됨 · 무료 기부는 아직 실제로 못 봄
+trial = true         # 12-11 실제 게임: 루나 기부(100 · 확인 창까지)는 됨 · 무료 기부는 아직 실제로 못 봄
 
 # 길드 생산 시설의 「자동 수집 도구」 대여 (하루치 · 시설마다 따로 · 빌리면 남은 시간에 하루가 더해짐)
 [[paid]]

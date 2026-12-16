@@ -25,13 +25,14 @@ public class HomeworkSessionTests
         public bool Busy { get; init; }
         public int LockAsked { get; private set; }
         public int LedgerMade { get; private set; }
+        public HomeworkTable Table { get; init; } = ShopGame.Table;
         public MemoryLedger Ledger { get; } = new();
         public List<string> Said { get; } = [];
 
         public Task<HomeworkRun> Run(IReadOnlyList<BuyRequest> items, bool press = true, bool reader = true, bool atlas = true, bool data = true,
             bool unverified = false) => HomeworkSession.RunAsync(new HomeworkRequest
             {
-                Table = ShopGame.Table,
+                Table = Table,
                 Atlas = atlas ? AtlasGame.Map : null,
                 AtlasProblem = atlas ? "" : "atlas 폴더가 없어요",
                 Shop = data ? ShopGame.Shop : null,
@@ -76,7 +77,7 @@ public class HomeworkSessionTests
     [Fact]
     public async Task 창에서는_확인_전_흐름을_사지_않는다()
     {
-        var rig = new Rig(new ShopGame("home"));
+        var rig = new Rig(new ShopGame("home")) { Table = HomeworkTables.Locked };
         var run = await rig.Run([new BuyRequest("realm_iron", 4), new BuyRequest("arena_ticket", 1)]);
         Assert.Equal(HomeworkResult.Ran, run.Result);
         Assert.Equal([(ItemState.Skipped, 0), (ItemState.Done, 1)], run.Outcome!.Items.Select(i => (i.State, i.Bought)));

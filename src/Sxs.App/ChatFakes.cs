@@ -17,7 +17,8 @@ internal sealed class NoChat : IChatPlatform
     public void StopBarKey() { }
     public (WindowBox Game, WindowBox Work) BarPlace(BarGame game) => default;
     public void FocusGame(BarGame game) { }
-    public Task<SendNote> SendTextAsync(BarGame game, string text, SendSpot? spot) => Task.FromResult(new SendNote(game.EmulatorId, SendVerdict.Error, 0, DateTimeOffset.Now, ByBar: true));
+    public Task<bool> CopyAsync(string text) => Task.FromResult(false);
+    public Task<SendNote> PasteAsync(BarGame game, SendSpot? spot) => Task.FromResult(new SendNote(game.EmulatorId, SendVerdict.Error, 0, DateTimeOffset.Now, ByBar: true));
 }
 
 /// <summary>
@@ -72,9 +73,15 @@ internal sealed class DemoChat(bool oldIme, DateTimeOffset boot, int build = 263
     public void FocusGame(BarGame game) => Asked.Add("focus");
 
     /// <summary>클립보드 · 키보드를 건드리지 않고 시킨 일만 적는다. 끝은 <see cref="FinishSend"/> 가 낸다.</summary>
-    public Task<SendNote> SendTextAsync(BarGame game, string text, SendSpot? spot)
+    public Task<bool> CopyAsync(string text)
     {
-        Asked.Add($"send:{text}:{(spot is null ? "자리없음" : "자리있음")}");
+        Asked.Add("copy:" + text);
+        return Task.FromResult(true);
+    }
+
+    public Task<SendNote> PasteAsync(BarGame game, SendSpot? spot)
+    {
+        Asked.Add($"paste:{(spot is null ? "자리없음" : "자리있음")}");
         _sending = new TaskCompletionSource<SendNote>();
         return _sending.Task;
     }

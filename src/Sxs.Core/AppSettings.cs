@@ -31,6 +31,9 @@ public sealed record AppSettings
     /// <summary>쓸 에뮬레이터 (설정 화면 · 비어 있으면 윈도우 LD · 맥 MuMu).</summary>
     public Emulators.EmulatorSettings Emulator { get; init; } = new();
 
+    /// <summary>채집 지도에서 마지막에 보던 왕국 (사이트의 번호 · 없으면 첫 왕국).</summary>
+    public int? GatherKingdom { get; init; }
+
     /// <summary>LD플레이어가 깔린 폴더 (ld.exe 가 있는 곳). 비어 있으면 기본 자리(<see cref="DefaultLdDir"/>).</summary>
     public string? LdDir { get; init; }
 

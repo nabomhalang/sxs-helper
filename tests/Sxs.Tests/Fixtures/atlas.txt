@@ -4,70 +4,74 @@
 # 지도 자료를 일부러 고쳤으면 바뀐 줄을 눈으로 본 뒤 다시 뽑는다: sxs-cli atlas --data data --routes all
 ATLAS 0 | arena_reward | 방어 보상 | zone=popup | zonename=창 (팝업) | layer=popup | need=arena_reward.png@320,430:200x50 | back=key:4>arena | links= | note=아레나에 들어가면 먼저 뜰 때 있음
 ATLAS 1 | buy_arena | 아레나 티켓 구매 | zone=note | zonename=노트 | layer=popup | need=buy_arena.png@300,422:300x36 | back=tap:284,1042>arena | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만 · 「최대」(726,874) 안 누름
-ATLAS 2 | buy_gold | 금광 곡괭이 구매 | zone=note | zonename=노트 | layer=popup | need=buy_gold.png@300,422:300x36 | back=tap:284,1042>realm_gold | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
-ATLAS 3 | buy_iron | 철광 망치 구매 | zone=note | zonename=노트 | layer=popup | need=buy_iron.png@300,422:300x36 | back=tap:284,1042>realm_iron | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
-ATLAS 4 | buy_monster | 낡은 격투 글러브 구매 | zone=note | zonename=노트 | layer=popup | need=buy_monster.png@300,422:300x36 | back=tap:284,1042>realm_monster | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
-ATLAS 5 | buy_sand | 사광 삽 구매 | zone=note | zonename=노트 | layer=popup | need=buy_sand.png@300,422:300x36 | back=tap:284,1042>realm_sand | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
-ATLAS 6 | donate_confirm | 추가 기부 확인 | zone=guild | zonename=길드 | layer=popup | need=donate_confirm.png@270,808:360x48 | back=tap:290,920>guild_donate | links= | note=「확인」(615,920)은 일일 숙제 사기에서만 · 「이번 접속 중에 그만보기」 안 누름
-ATLAS 7 | exit_confirm | 게임 종료 확인 | zone=popup | zonename=창 (팝업) | layer=popup | need=exit_confirm.png@289,710:310x38 | back=tap:290,920>home | links= | note=「확인」(615,920) 절대 안 누름 — 뒤로 키를 연달아 누르면 뜸
-ATLAS 8 | guild_donate | 길드 기부 | zone=guild | zonename=길드 | layer=popup | need=guild_donate.png@385,822:130x48 | back=tap:300,1420>guild_hall | links= | note=창 아래 어두운 곳을 눌러 닫음 · 위쪽 기부 기록에 길드원 이름이 보임 · 「무료 기부」 · 「기부 N」 단추(450,1177)는 일일 숙제 사기에서만
-ATLAS 9 | guild_more | 더 많은 기능 | zone=popup | zonename=창 (팝업) | layer=popup | need=guild_more.png@327,654:230x48 | back=key:4>guild_hall | links= | note=「길드 탈퇴」 · 「신고」 절대 안 누름
-ATLAS 10 | notice | 공지 | zone=popup | zonename=창 (팝업) | layer=popup | need=notice.png@386,99:100x50 | back=key:4>menu | links= | note=접속 때 뜨는 창과 같을 듯 (가설)
-ATLAS 11 | profile | 내 정보 | zone=popup | zonename=창 (팝업) | layer=popup | need=profile.png@91,229:80x40 | back=key:4>home | links= | note=「요리」 · 「일괄 치유」 안 누름
-ATLAS 12 | settings | 설정 | zone=popup | zonename=창 (팝업) | layer=popup | need=settings.png@407,373:90x55 | back=key:4>menu | links= | note=스위치 안 건드림
-ATLAS 13 | user | 사용자 | zone=popup | zonename=창 (팝업) | layer=popup | need=user.png@389,357:130x50 | back=key:4>menu | links= | note=
-ATLAS 14 | daily_event | 일일 이벤트 | zone=note | zonename=노트 | layer=screen | need=daily_event.png@70,50:120x40;daily_event_2.png@130,40:120x40 | back=tap:60,1522>note | links=beast_trial:540,300 | note=
-ATLAS 15 | material | 재료 비경 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;material_list.png@45,565:215x50 | back=key:4>note | links=realm_gold:670,430;realm_iron:230,430;realm_monster:230,1060;realm_sand:670,1060 | note=네 곳 목록
-ATLAS 16 | realm_gold | 황금 광굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_gold.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_gold:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름 · 위 「+」 셋 중 금화 545,66 · **루나 704,66 = 루나 상점** 은 안 누름
-ATLAS 17 | realm_iron | 철석 광굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_iron.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_iron:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름
-ATLAS 18 | realm_monster | 몬스터 동굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_monster.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_monster:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름
-ATLAS 19 | realm_sand | 사석 광굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_sand.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_sand:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름
-ATLAS 20 | alchemy | 연금로 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=alchemy.png@50,40:120x40 | back=tap:60,1522>home | links= | note=저택 안(세 번 밀기) 솥 (750,1090)
-ATLAS 21 | arena | 아레나 | zone=note | zonename=노트 | layer=screen | need=arena.png@90,40:120x40 | back=tap:60,1522>contest | links=buy_arena:734,66 | note=빨간 칼 = 도전 → 안 누름 · 위 오른쪽 「+」 = 티켓 구매 창
-ATLAS 22 | beast_trial | 신수 시련 | zone=note | zonename=노트 | layer=screen | need=beast_trial.png@110,40:120x40 | back=tap:60,1522>daily_event | links= | note=「맵으로 이동」 · 「매칭」 안 누름
-ATLAS 23 | char_class | 클래스 | zone=character | zonename=캐릭터 | layer=screen | need=char_class.png@470,1500:120x40 | back=tap:60,1522>character | links= | note=
-ATLAS 24 | char_costume | 코스튬 | zone=character | zonename=캐릭터 | layer=screen | need=char_costume.png@640,1500:120x40 | back=tap:60,1522>character | links= | note=「레벨업」 안 누름
-ATLAS 25 | char_pet | 판타몬 목록 | zone=character | zonename=캐릭터 | layer=screen | need=char_pet.png@180,40:120x40 | back=tap:60,1522>character | links= | note=
-ATLAS 26 | char_skill | 스킬 | zone=character | zonename=캐릭터 | layer=screen | need=char_skill.png@160,950:120x60 | back=tap:60,1522>character | links= | note=「전투 스킬」 탭일 때만 알아봄
-ATLAS 27 | character | 캐릭터 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=character.png@55,1550:105x36 | back= | links=char_class:455,935;char_costume:820,175;char_pet:600,935;char_skill:275,935;guild:630,1530;home:450,1530;note:270,1530;world:810,1530 | note=
-ATLAS 28 | codex | 도감 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=codex.png@50,50:120x40 | back=key:4>menu | links= | note=
-ATLAS 29 | constellation | 운명 성좌 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=constellation.png@50,50:120x40 | back=tap:60,1522>home | links= | note=저택 안 망원경 (120,330)
-ATLAS 30 | contest | 경기 | zone=note | zonename=노트 | layer=screen | need=contest.png@40,40:120x40 | back=tap:60,1522>note | links=arena:590,330 | note=
-ATLAS 31 | decorate | 꾸미기 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=decorate.png@85,1085:300x38 | back=key:4>home | links= | note=물건 누르면 놓임 → 안 누름 · 조각이 반투명 띠 위라 밤에 맞는지 아직 모름(가설)
-ATLAS 32 | dimension | 차원 연결 | zone=social | zonename=친구 · 우편 | layer=screen | need=dimension.png@50,50:120x40 | back=key:4>menu | links= | note=메뉴의 「계약」
-ATLAS 33 | event_list | 전체 이벤트 | zone=event | zonename=이벤트 | layer=screen | need=event_list.png@40,40:120x40 | back=key:4>home | links= | note=
-ATLAS 34 | friend | 친구 | zone=social | zonename=친구 · 우편 | layer=screen | need=friend.png@730,1500:120x40 | back=key:4>menu | links= | note=하트 · 가운데 둥근 버튼 안 누름
-ATLAS 35 | guild | 길드 | zone=guild | zonename=길드 | layer=screen | need=guild.png@592,1564:60x30 | back= | links=character:90,1530;guild_coop:230,1080;guild_event:700,1110;guild_hall:370,600;guild_library:820,620;home:450,1530;note:270,1530;world:810,1530 | note=맨 위 공지 글이 흐름 · 낮밤
-ATLAS 36 | guild_coop | 닭장 | zone=guild | zonename=길드 | layer=screen | need=guild_coop.png@62,41:110x45 | back=tap:60,1522>guild | links= | note=「사육 시작」 안 누름
-ATLAS 37 | guild_event | 길드 이벤트 | zone=guild | zonename=길드 | layer=screen | need=guild_event.png@60,40:120x40 | back=tap:60,1522>guild | links=guild_raid:450,680 | note=
-ATLAS 38 | guild_hall | 길드 (정보) | zone=guild | zonename=길드 | layer=screen | need=guild_hall.png@60,40:120x40 | back=tap:60,1522>guild | links=guild_donate:264,1316;guild_land:540,1522;guild_more:630,1312 | note=「길드 기부」 아이콘 = 기부 창 (여는 것까지만 · 기부는 일일 숙제 사기에서만)
-ATLAS 39 | guild_land | 영지 전체보기 | zone=guild | zonename=길드 | layer=screen | need=guild_land.png@90,40:200x40 | back=tap:60,1522>guild | links= | note=
-ATLAS 40 | guild_library | 도서관 | zone=guild | zonename=길드 | layer=screen | need=guild_library.png@48,45:108x45 | back=tap:60,1522>guild | links= | note=
-ATLAS 41 | guild_raid | 길드 토벌 | zone=guild | zonename=길드 | layer=screen | need=guild_raid.png@66,44:200x50 | back=tap:60,1522>guild_event | links= | note=「도전」 안 누름
-ATLAS 42 | home | 저택 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=home.png@428,1564:60x30 | back= | links=character:90,1530;event_list:830,190;guild:630,1530;menu:830,1258;note:270,1530;profile:60,70;world:810,1530 | note=옆으로 넓은 섬 (비행선 → 마차 · 문 → 저택 안). 저택 안 물건은 밀어야 보임 (Via)
-ATLAS 43 | home_shop | 저택 상점 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=home_shop.png@40,40:120x40 | back=tap:60,1522>home | links= | note=저택을 왼쪽으로 두 번 밀면 마차 (270,1010) · 「새로고침」 · 물건 안 누름
-ATLAS 44 | inventory | 아이템 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=inventory.png@80,40:120x40 | back=tap:60,1522>home | links= | note=저택 안 상자 (150,1095)
-ATLAS 45 | map_explore | 맵 탐색 | zone=note | zonename=노트 | layer=screen | need=map_explore.png@60,40:120x40 | back=key:4>note | links= | note=「이동」 안 누름
-ATLAS 46 | menu | 메뉴 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=menu.png@260,1170:200x40 | back=tap:60,1522>home | links=codex:450,1210;decorate:770,1210;dimension:610,1370;friend:130,1210;notice:130,1370;photo:610,1210;quest_daily:250,1030;rank:290,1210;settings:450,1370;shop:650,1030;user:290,1370 | note=「녹화」(770,1370) 는 안 눌러 봄
-ATLAS 47 | note | 노트 | zone=note | zonename=노트 | layer=screen | need=note.png@248,1564:60x30 | back= | links=character:90,1530;contest:260,990;daily_event:710,820;guild:630,1530;home:450,1530;map_explore:260,750;material:260,1280;stairs:710,400;weekly_event:710,1230;world:810,1530 | note=「일일 던전」 카드 (260,400) 는 v4 던전 흐름
-ATLAS 48 | partner | 파트너 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=partner.png@40,40:120x40 | back=tap:60,1522>home | links= | note=저택 안 작업대 (520,1085)
-ATLAS 49 | photo | 촬영 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=photo.png@390,1470:120x40 | back=key:4>exit_confirm | links= | note=뒤로 키를 누르면 종료 확인 창이 바로 뜸 (12-10 조사) → 취소하면 저택
-ATLAS 50 | quest_achieve | 업적 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_achieve.png@40,50:120x40 | back=tap:90,1522>menu | links=quest_daily:260,1522;quest_guide:670,1522;quest_request:535,1522;quest_weekly:400,1522 | note=
-ATLAS 51 | quest_daily | 일일 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_daily.png@70,50:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_guide:670,1522;quest_request:535,1522;quest_weekly:400,1522 | note=아홉 개 · 아래로 밀어야 다 보임 · 오전 8시 갱신
-ATLAS 52 | quest_guide | 가이드 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_guide.png@160,40:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_daily:260,1522;quest_request:535,1522;quest_weekly:400,1522 | note=「이동」 안 누름
-ATLAS 53 | quest_request | 의뢰 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_request.png@110,40:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_daily:260,1522;quest_guide:670,1522;quest_weekly:400,1522 | note=「제출」 · 「이동」 안 누름
-ATLAS 54 | quest_weekly | 주간 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_weekly.png@60,40:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_daily:260,1522;quest_guide:670,1522;quest_request:535,1522 | note=월요일 8시 갱신
-ATLAS 55 | rank | 랭킹 | zone=social | zonename=친구 · 우편 | layer=screen | need=rank.png@45,40:72x45 | back=key:4>menu | links= | note=
-ATLAS 56 | shop | 상점 | zone=shop | zonename=상점 | layer=screen | need=shop.png@50,40:200x40 | back=tap:60,1522>menu | links=shop_charge:765,1522;shop_month:540,1522 | note=결제 화면 · 위층만
-ATLAS 57 | shop_charge | 쿠폰 | zone=shop | zonename=상점 | layer=screen | need=shop_charge.png@66,45:110x45 | back=tap:60,1522>menu | links=shop:310,1522;shop_month:540,1522 | note=결제 화면
-ATLAS 58 | shop_month | 월간권 | zone=shop | zonename=상점 | layer=screen | need=shop_month.png@80,40:120x40 | back=tap:60,1522>menu | links=shop:310,1522;shop_charge:765,1522 | note=결제 화면
-ATLAS 59 | shop_trade | 상회 | zone=shop | zonename=상점 | layer=screen | need=shop_trade.png@90,40:120x40 | back=tap:90,1524>home | links= | note=들어가는 길 아직 모름
-ATLAS 60 | stairs | 환상계단 | zone=note | zonename=노트 | layer=screen | need=stairs.png@80,40:120x40 | back=key:4>note | links= | note=층 칸 = 도전 → 안 누름
-ATLAS 61 | visit | 친구 (저택 방문) | zone=social | zonename=친구 · 우편 | layer=screen | need=visit.png@630,1500:120x40 | back=tap:60,1522>home | links= | note=저택 문 (440,1085) · 「이동」 안 누름
-ATLAS 62 | weekly_event | 주간 이벤트 | zone=note | zonename=노트 | layer=screen | need=weekly_event.png@60,40:120x40 | back=tap:60,1522>note | links= | note=
-ATLAS 63 | world | 월드 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=world.png@764,1564:60x30 | back= | links=character:90,1530;guild:630,1530;home:450,1530;note:270,1530 | note=섬을 누르면 이동 → 지도에 안 넣음
+ATLAS 2 | buy_dungeon | 던전 보상 횟수 구매 | zone=note | zonename=노트 | layer=popup | need=buy_dungeon.png@266,644:280x36 | back=tap:285,930>dungeon_room | links= | note=「구매」(614,930) · 「−」(153,803) · 「+」(746,803) 는 일일 숙제 사기에서만
+ATLAS 3 | buy_gold | 금광 곡괭이 구매 | zone=note | zonename=노트 | layer=popup | need=buy_gold.png@300,422:300x36 | back=tap:284,1042>realm_gold | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
+ATLAS 4 | buy_iron | 철광 망치 구매 | zone=note | zonename=노트 | layer=popup | need=buy_iron.png@300,422:300x36 | back=tap:284,1042>realm_iron | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
+ATLAS 5 | buy_monster | 낡은 격투 글러브 구매 | zone=note | zonename=노트 | layer=popup | need=buy_monster.png@300,422:300x36 | back=tap:284,1042>realm_monster | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
+ATLAS 6 | buy_sand | 사광 삽 구매 | zone=note | zonename=노트 | layer=popup | need=buy_sand.png@300,422:300x36 | back=tap:284,1042>realm_sand | links= | note=「구매」(612,1042) · 수량 「+」(670,874) 는 일일 숙제 사기에서만
+ATLAS 7 | donate_confirm | 추가 기부 확인 | zone=guild | zonename=길드 | layer=popup | need=donate_confirm.png@270,808:360x48 | back=tap:290,920>guild_donate | links= | note=「확인」(615,920)은 일일 숙제 사기에서만 · 「이번 접속 중에 그만보기」 안 누름
+ATLAS 8 | exit_confirm | 게임 종료 확인 | zone=popup | zonename=창 (팝업) | layer=popup | need=exit_confirm.png@289,710:310x38 | back=tap:290,920>home | links= | note=「확인」(615,920) 절대 안 누름 — 뒤로 키를 연달아 누르면 뜸
+ATLAS 9 | guild_donate | 길드 기부 | zone=guild | zonename=길드 | layer=popup | need=guild_donate.png@385,822:130x48 | back=tap:300,1420>guild_hall | links= | note=창 아래 어두운 곳을 눌러 닫음 · 위쪽 기부 기록에 길드원 이름이 보임 · 「무료 기부」 · 「기부 N」 단추(450,1177)는 일일 숙제 사기에서만
+ATLAS 10 | guild_more | 더 많은 기능 | zone=popup | zonename=창 (팝업) | layer=popup | need=guild_more.png@327,654:230x48 | back=key:4>guild_hall | links= | note=「길드 탈퇴」 · 「신고」 절대 안 누름
+ATLAS 11 | notice | 공지 | zone=popup | zonename=창 (팝업) | layer=popup | need=notice.png@386,99:100x50 | back=key:4>menu | links= | note=접속 때 뜨는 창과 같을 듯 (가설)
+ATLAS 12 | profile | 내 정보 | zone=popup | zonename=창 (팝업) | layer=popup | need=profile.png@91,229:80x40 | back=key:4>home | links= | note=「요리」 · 「일괄 치유」 안 누름
+ATLAS 13 | settings | 설정 | zone=popup | zonename=창 (팝업) | layer=popup | need=settings.png@407,373:90x55 | back=key:4>menu | links= | note=스위치 안 건드림
+ATLAS 14 | user | 사용자 | zone=popup | zonename=창 (팝업) | layer=popup | need=user.png@389,357:130x50 | back=key:4>menu | links= | note=
+ATLAS 15 | daily_event | 일일 이벤트 | zone=note | zonename=노트 | layer=screen | need=daily_event.png@70,50:120x40;daily_event_2.png@130,40:120x40 | back=tap:60,1522>note | links=beast_trial:540,300 | note=
+ATLAS 16 | dungeon_list | 일일 던전 목록 | zone=note | zonename=노트 | layer=screen | need=dungeon_title.png@40,40:160x50;dungeon_tab.png@330,1500:72x40 | back=tap:60,1522>note | links=dungeon_room:450,790 | note=카드는 어느 것이든 보상 횟수가 같이 세어진다 → 가운데 카드로
+ATLAS 17 | dungeon_room | 던전 화면 | zone=note | zonename=노트 | layer=screen | need=dungeon_title.png@40,40:160x50;dungeon_match.png@480,1345:390x55 | back=tap:60,1522>dungeon_list | links=buy_dungeon:644,1291 | note=「일일 보상 수령 횟수: n/2 ⊕」 의 ⊕ = 횟수 구매 창. 다 쓴 날은 ⊕ 가 없다 · 「매칭」 안 누름
+ATLAS 18 | material | 재료 비경 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;material_list.png@45,565:215x50 | back=key:4>note | links=realm_gold:670,430;realm_iron:230,430;realm_monster:230,1060;realm_sand:670,1060 | note=네 곳 목록
+ATLAS 19 | realm_gold | 황금 광굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_gold.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_gold:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름 · 위 「+」 셋 중 금화 545,66 · **루나 704,66 = 루나 상점** 은 안 누름
+ATLAS 20 | realm_iron | 철석 광굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_iron.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_iron:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름
+ATLAS 21 | realm_monster | 몬스터 동굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_monster.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_monster:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름
+ATLAS 22 | realm_sand | 사석 광굴 | zone=note | zonename=노트 | layer=screen | need=material.png@90,40:120x40;realm_sand.png@252,1508:28x30 | back=tap:60,1522>material | links=buy_sand:862,66 | note=아래 탭 첫 글자로 네 곳을 가름 · 가운데 아래 둥근 도구 버튼(450,1150) · 「랭킹」 · 「선물」 탭 안 누름
+ATLAS 23 | alchemy | 연금로 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=alchemy.png@50,40:120x40 | back=tap:60,1522>home | links= | note=저택 안(세 번 밀기) 솥 (750,1090)
+ATLAS 24 | arena | 아레나 | zone=note | zonename=노트 | layer=screen | need=arena.png@90,40:120x40 | back=tap:60,1522>contest | links=buy_arena:734,66 | note=빨간 칼 = 도전 → 안 누름 · 위 오른쪽 「+」 = 티켓 구매 창
+ATLAS 25 | beast_trial | 신수 시련 | zone=note | zonename=노트 | layer=screen | need=beast_trial.png@110,40:120x40 | back=tap:60,1522>daily_event | links= | note=「맵으로 이동」 · 「매칭」 안 누름
+ATLAS 26 | char_class | 클래스 | zone=character | zonename=캐릭터 | layer=screen | need=char_class.png@470,1500:120x40 | back=tap:60,1522>character | links= | note=
+ATLAS 27 | char_costume | 코스튬 | zone=character | zonename=캐릭터 | layer=screen | need=char_costume.png@640,1500:120x40 | back=tap:60,1522>character | links= | note=「레벨업」 안 누름
+ATLAS 28 | char_pet | 판타몬 목록 | zone=character | zonename=캐릭터 | layer=screen | need=char_pet.png@180,40:120x40 | back=tap:60,1522>character | links= | note=
+ATLAS 29 | char_skill | 스킬 | zone=character | zonename=캐릭터 | layer=screen | need=char_skill.png@160,950:120x60 | back=tap:60,1522>character | links= | note=「전투 스킬」 탭일 때만 알아봄
+ATLAS 30 | character | 캐릭터 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=character.png@55,1550:105x36 | back= | links=char_class:455,935;char_costume:820,175;char_pet:600,935;char_skill:275,935;guild:630,1530;home:450,1530;note:270,1530;world:810,1530 | note=
+ATLAS 31 | codex | 도감 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=codex.png@50,50:120x40 | back=key:4>menu | links= | note=
+ATLAS 32 | constellation | 운명 성좌 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=constellation.png@50,50:120x40 | back=tap:60,1522>home | links= | note=저택 안 망원경 (120,330)
+ATLAS 33 | contest | 경기 | zone=note | zonename=노트 | layer=screen | need=contest.png@40,40:120x40 | back=tap:60,1522>note | links=arena:590,330 | note=
+ATLAS 34 | decorate | 꾸미기 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=decorate.png@85,1085:300x38 | back=key:4>home | links= | note=물건 누르면 놓임 → 안 누름 · 조각이 반투명 띠 위라 밤에 맞는지 아직 모름(가설)
+ATLAS 35 | dimension | 차원 연결 | zone=social | zonename=친구 · 우편 | layer=screen | need=dimension.png@50,50:120x40 | back=key:4>menu | links= | note=메뉴의 「계약」
+ATLAS 36 | event_list | 전체 이벤트 | zone=event | zonename=이벤트 | layer=screen | need=event_list.png@40,40:120x40 | back=key:4>home | links= | note=
+ATLAS 37 | friend | 친구 | zone=social | zonename=친구 · 우편 | layer=screen | need=friend.png@730,1500:120x40 | back=key:4>menu | links= | note=하트 · 가운데 둥근 버튼 안 누름
+ATLAS 38 | guild | 길드 | zone=guild | zonename=길드 | layer=screen | need=guild.png@592,1564:60x30 | back= | links=character:90,1530;guild_coop:230,1080;guild_event:700,1110;guild_hall:370,600;guild_library:820,620;home:450,1530;note:270,1530;world:810,1530 | note=맨 위 공지 글이 흐름 · 낮밤
+ATLAS 39 | guild_coop | 닭장 | zone=guild | zonename=길드 | layer=screen | need=guild_coop.png@62,41:110x45 | back=tap:60,1522>guild | links= | note=「사육 시작」 안 누름
+ATLAS 40 | guild_event | 길드 이벤트 | zone=guild | zonename=길드 | layer=screen | need=guild_event.png@60,40:120x40 | back=tap:60,1522>guild | links=guild_raid:450,680 | note=
+ATLAS 41 | guild_hall | 길드 (정보) | zone=guild | zonename=길드 | layer=screen | need=guild_hall.png@60,40:120x40 | back=tap:60,1522>guild | links=guild_donate:264,1316;guild_land:540,1522;guild_more:630,1312 | note=「길드 기부」 아이콘 = 기부 창 (여는 것까지만 · 기부는 일일 숙제 사기에서만)
+ATLAS 42 | guild_land | 영지 전체보기 | zone=guild | zonename=길드 | layer=screen | need=guild_land.png@90,40:200x40 | back=tap:60,1522>guild | links= | note=
+ATLAS 43 | guild_library | 도서관 | zone=guild | zonename=길드 | layer=screen | need=guild_library.png@48,45:108x45 | back=tap:60,1522>guild | links= | note=
+ATLAS 44 | guild_raid | 길드 토벌 | zone=guild | zonename=길드 | layer=screen | need=guild_raid.png@66,44:200x50 | back=tap:60,1522>guild_event | links= | note=「도전」 안 누름
+ATLAS 45 | home | 저택 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=home.png@428,1564:60x30 | back= | links=character:90,1530;event_list:830,190;guild:630,1530;menu:830,1258;note:270,1530;profile:60,70;world:810,1530 | note=옆으로 넓은 섬 (비행선 → 마차 · 문 → 저택 안). 저택 안 물건은 밀어야 보임 (Via)
+ATLAS 46 | home_shop | 저택 상점 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=home_shop.png@40,40:120x40 | back=tap:60,1522>home | links= | note=저택을 왼쪽으로 두 번 밀면 마차 (270,1010) · 「새로고침」 · 물건 안 누름
+ATLAS 47 | inventory | 아이템 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=inventory.png@80,40:120x40 | back=tap:60,1522>home | links= | note=저택 안 상자 (150,1095)
+ATLAS 48 | map_explore | 맵 탐색 | zone=note | zonename=노트 | layer=screen | need=map_explore.png@60,40:120x40 | back=key:4>note | links= | note=「이동」 안 누름
+ATLAS 49 | menu | 메뉴 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=menu.png@260,1170:200x40 | back=tap:60,1522>home | links=codex:450,1210;decorate:770,1210;dimension:610,1370;friend:130,1210;notice:130,1370;photo:610,1210;quest_daily:250,1030;rank:290,1210;settings:450,1370;shop:650,1030;user:290,1370 | note=「녹화」(770,1370) 는 안 눌러 봄
+ATLAS 50 | note | 노트 | zone=note | zonename=노트 | layer=screen | need=note.png@248,1564:60x30 | back= | links=character:90,1530;contest:260,990;daily_event:710,820;dungeon_list:260,400;guild:630,1530;home:450,1530;map_explore:260,750;material:260,1280;stairs:710,400;weekly_event:710,1230;world:810,1530 | note=「일일 던전」 카드 (260,400) → 목록. 던전 한 판은 screens.toml 이 맡고, 지도는 보상 횟수를 사러 들어가는 길만
+ATLAS 51 | partner | 파트너 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=partner.png@40,40:120x40 | back=tap:60,1522>home | links= | note=저택 안 작업대 (520,1085)
+ATLAS 52 | photo | 촬영 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=photo.png@390,1470:120x40 | back=key:4>exit_confirm | links= | note=뒤로 키를 누르면 종료 확인 창이 바로 뜸 (12-10 조사) → 취소하면 저택
+ATLAS 53 | quest_achieve | 업적 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_achieve.png@40,50:120x40 | back=tap:90,1522>menu | links=quest_daily:260,1522;quest_guide:670,1522;quest_request:535,1522;quest_weekly:400,1522 | note=
+ATLAS 54 | quest_daily | 일일 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_daily.png@70,50:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_guide:670,1522;quest_request:535,1522;quest_weekly:400,1522 | note=아홉 개 · 아래로 밀어야 다 보임 · 오전 8시 갱신
+ATLAS 55 | quest_guide | 가이드 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_guide.png@160,40:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_daily:260,1522;quest_request:535,1522;quest_weekly:400,1522 | note=「이동」 안 누름
+ATLAS 56 | quest_request | 의뢰 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_request.png@110,40:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_daily:260,1522;quest_guide:670,1522;quest_weekly:400,1522 | note=「제출」 · 「이동」 안 누름
+ATLAS 57 | quest_weekly | 주간 퀘스트 | zone=quest | zonename=퀘스트 | layer=screen | need=quest_weekly.png@60,40:120x40 | back=tap:90,1522>menu | links=quest_achieve:805,1522;quest_daily:260,1522;quest_guide:670,1522;quest_request:535,1522 | note=월요일 8시 갱신
+ATLAS 58 | rank | 랭킹 | zone=social | zonename=친구 · 우편 | layer=screen | need=rank.png@45,40:72x45 | back=key:4>menu | links= | note=
+ATLAS 59 | shop | 상점 | zone=shop | zonename=상점 | layer=screen | need=shop.png@50,40:200x40 | back=tap:60,1522>menu | links=shop_charge:765,1522;shop_month:540,1522 | note=결제 화면 · 위층만
+ATLAS 60 | shop_charge | 쿠폰 | zone=shop | zonename=상점 | layer=screen | need=shop_charge.png@66,45:110x45 | back=tap:60,1522>menu | links=shop:310,1522;shop_month:540,1522 | note=결제 화면
+ATLAS 61 | shop_month | 월간권 | zone=shop | zonename=상점 | layer=screen | need=shop_month.png@80,40:120x40 | back=tap:60,1522>menu | links=shop:310,1522;shop_charge:765,1522 | note=결제 화면
+ATLAS 62 | shop_trade | 상회 | zone=shop | zonename=상점 | layer=screen | need=shop_trade.png@90,40:120x40 | back=tap:90,1524>home | links= | note=들어가는 길 아직 모름
+ATLAS 63 | stairs | 환상계단 | zone=note | zonename=노트 | layer=screen | need=stairs.png@80,40:120x40 | back=key:4>note | links= | note=층 칸 = 도전 → 안 누름
+ATLAS 64 | visit | 친구 (저택 방문) | zone=social | zonename=친구 · 우편 | layer=screen | need=visit.png@630,1500:120x40 | back=tap:60,1522>home | links= | note=저택 문 (440,1085) · 「이동」 안 누름
+ATLAS 65 | weekly_event | 주간 이벤트 | zone=note | zonename=노트 | layer=screen | need=weekly_event.png@60,40:120x40 | back=tap:60,1522>note | links= | note=
+ATLAS 66 | world | 월드 | zone=home | zonename=저택 · 메뉴 | layer=screen | need=world.png@764,1564:60x30 | back= | links=character:90,1530;guild:630,1530;home:450,1530;note:270,1530 | note=섬을 누르면 이동 → 지도에 안 넣음
 ROUTE arena_reward arena_reward =
 ROUTE arena_reward buy_arena key:4>arena;tap:734,66>buy_arena
+ROUTE arena_reward buy_dungeon key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE arena_reward buy_gold key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE arena_reward buy_iron key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE arena_reward buy_monster key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -81,6 +85,8 @@ ROUTE arena_reward profile key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:
 ROUTE arena_reward settings key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE arena_reward user key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE arena_reward daily_event key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:710,820>daily_event
+ROUTE arena_reward dungeon_list key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list
+ROUTE arena_reward dungeon_room key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE arena_reward material key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material
 ROUTE arena_reward realm_gold key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE arena_reward realm_iron key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -132,6 +138,7 @@ ROUTE arena_reward weekly_event key:4>arena;tap:60,1522>contest;tap:60,1522>note
 ROUTE arena_reward world key:4>arena;tap:60,1522>contest;tap:60,1522>note;tap:810,1530>world
 ROUTE buy_arena arena_reward -
 ROUTE buy_arena buy_arena =
+ROUTE buy_arena buy_dungeon tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE buy_arena buy_gold tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE buy_arena buy_iron tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE buy_arena buy_monster tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -145,6 +152,8 @@ ROUTE buy_arena profile tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;
 ROUTE buy_arena settings tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE buy_arena user tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE buy_arena daily_event tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:710,820>daily_event
+ROUTE buy_arena dungeon_list tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list
+ROUTE buy_arena dungeon_room tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE buy_arena material tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material
 ROUTE buy_arena realm_gold tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE buy_arena realm_iron tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -194,8 +203,76 @@ ROUTE buy_arena stairs tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;t
 ROUTE buy_arena visit -
 ROUTE buy_arena weekly_event tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:710,1230>weekly_event
 ROUTE buy_arena world tap:284,1042>arena;tap:60,1522>contest;tap:60,1522>note;tap:810,1530>world
+ROUTE buy_dungeon arena_reward -
+ROUTE buy_dungeon buy_arena tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE buy_dungeon buy_dungeon =
+ROUTE buy_dungeon buy_gold tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
+ROUTE buy_dungeon buy_iron tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
+ROUTE buy_dungeon buy_monster tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
+ROUTE buy_dungeon buy_sand tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,1060>realm_sand;tap:862,66>buy_sand
+ROUTE buy_dungeon donate_confirm -
+ROUTE buy_dungeon exit_confirm tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1210>photo;key:4>exit_confirm
+ROUTE buy_dungeon guild_donate tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:264,1316>guild_donate
+ROUTE buy_dungeon guild_more tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:630,1312>guild_more
+ROUTE buy_dungeon notice tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:130,1370>notice
+ROUTE buy_dungeon profile tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:60,70>profile
+ROUTE buy_dungeon settings tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
+ROUTE buy_dungeon user tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
+ROUTE buy_dungeon daily_event tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,820>daily_event
+ROUTE buy_dungeon dungeon_list tap:285,930>dungeon_room;tap:60,1522>dungeon_list
+ROUTE buy_dungeon dungeon_room tap:285,930>dungeon_room
+ROUTE buy_dungeon material tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material
+ROUTE buy_dungeon realm_gold tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
+ROUTE buy_dungeon realm_iron tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
+ROUTE buy_dungeon realm_monster tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster
+ROUTE buy_dungeon realm_sand tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,1060>realm_sand
+ROUTE buy_dungeon alchemy -
+ROUTE buy_dungeon arena tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,990>contest;tap:590,330>arena
+ROUTE buy_dungeon beast_trial tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,820>daily_event;tap:540,300>beast_trial
+ROUTE buy_dungeon char_class tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:455,935>char_class
+ROUTE buy_dungeon char_costume tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:820,175>char_costume
+ROUTE buy_dungeon char_pet tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:600,935>char_pet
+ROUTE buy_dungeon char_skill tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:275,935>char_skill
+ROUTE buy_dungeon character tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character
+ROUTE buy_dungeon codex tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1210>codex
+ROUTE buy_dungeon constellation -
+ROUTE buy_dungeon contest tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,990>contest
+ROUTE buy_dungeon decorate tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:770,1210>decorate
+ROUTE buy_dungeon dimension tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1370>dimension
+ROUTE buy_dungeon event_list tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,190>event_list
+ROUTE buy_dungeon friend tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:130,1210>friend
+ROUTE buy_dungeon guild tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild
+ROUTE buy_dungeon guild_coop tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:230,1080>guild_coop
+ROUTE buy_dungeon guild_event tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:700,1110>guild_event
+ROUTE buy_dungeon guild_hall tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall
+ROUTE buy_dungeon guild_land tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:540,1522>guild_land
+ROUTE buy_dungeon guild_library tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:820,620>guild_library
+ROUTE buy_dungeon guild_raid tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:700,1110>guild_event;tap:450,680>guild_raid
+ROUTE buy_dungeon home tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home
+ROUTE buy_dungeon home_shop -
+ROUTE buy_dungeon inventory -
+ROUTE buy_dungeon map_explore tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,750>map_explore
+ROUTE buy_dungeon menu tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu
+ROUTE buy_dungeon note tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note
+ROUTE buy_dungeon partner -
+ROUTE buy_dungeon photo tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1210>photo
+ROUTE buy_dungeon quest_achieve tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:805,1522>quest_achieve
+ROUTE buy_dungeon quest_daily tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily
+ROUTE buy_dungeon quest_guide tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:670,1522>quest_guide
+ROUTE buy_dungeon quest_request tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:535,1522>quest_request
+ROUTE buy_dungeon quest_weekly tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:400,1522>quest_weekly
+ROUTE buy_dungeon rank tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1210>rank
+ROUTE buy_dungeon shop tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop
+ROUTE buy_dungeon shop_charge tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop;tap:765,1522>shop_charge
+ROUTE buy_dungeon shop_month tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop;tap:540,1522>shop_month
+ROUTE buy_dungeon shop_trade -
+ROUTE buy_dungeon stairs tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,400>stairs
+ROUTE buy_dungeon visit -
+ROUTE buy_dungeon weekly_event tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,1230>weekly_event
+ROUTE buy_dungeon world tap:285,930>dungeon_room;tap:60,1522>dungeon_list;tap:60,1522>note;tap:810,1530>world
 ROUTE buy_gold arena_reward -
 ROUTE buy_gold buy_arena tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE buy_gold buy_dungeon tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE buy_gold buy_gold =
 ROUTE buy_gold buy_iron tap:284,1042>realm_gold;tap:60,1522>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE buy_gold buy_monster tap:284,1042>realm_gold;tap:60,1522>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -209,6 +286,8 @@ ROUTE buy_gold profile tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;t
 ROUTE buy_gold settings tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE buy_gold user tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE buy_gold daily_event tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE buy_gold dungeon_list tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE buy_gold dungeon_room tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE buy_gold material tap:284,1042>realm_gold;tap:60,1522>material
 ROUTE buy_gold realm_gold tap:284,1042>realm_gold
 ROUTE buy_gold realm_iron tap:284,1042>realm_gold;tap:60,1522>material;tap:230,430>realm_iron
@@ -260,6 +339,7 @@ ROUTE buy_gold weekly_event tap:284,1042>realm_gold;tap:60,1522>material;key:4>n
 ROUTE buy_gold world tap:284,1042>realm_gold;tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE buy_iron arena_reward -
 ROUTE buy_iron buy_arena tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE buy_iron buy_dungeon tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE buy_iron buy_gold tap:284,1042>realm_iron;tap:60,1522>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE buy_iron buy_iron =
 ROUTE buy_iron buy_monster tap:284,1042>realm_iron;tap:60,1522>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -273,6 +353,8 @@ ROUTE buy_iron profile tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;t
 ROUTE buy_iron settings tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE buy_iron user tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE buy_iron daily_event tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE buy_iron dungeon_list tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE buy_iron dungeon_room tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE buy_iron material tap:284,1042>realm_iron;tap:60,1522>material
 ROUTE buy_iron realm_gold tap:284,1042>realm_iron;tap:60,1522>material;tap:670,430>realm_gold
 ROUTE buy_iron realm_iron tap:284,1042>realm_iron
@@ -324,6 +406,7 @@ ROUTE buy_iron weekly_event tap:284,1042>realm_iron;tap:60,1522>material;key:4>n
 ROUTE buy_iron world tap:284,1042>realm_iron;tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE buy_monster arena_reward -
 ROUTE buy_monster buy_arena tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE buy_monster buy_dungeon tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE buy_monster buy_gold tap:284,1042>realm_monster;tap:60,1522>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE buy_monster buy_iron tap:284,1042>realm_monster;tap:60,1522>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE buy_monster buy_monster =
@@ -337,6 +420,8 @@ ROUTE buy_monster profile tap:284,1042>realm_monster;tap:60,1522>material;key:4>
 ROUTE buy_monster settings tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE buy_monster user tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE buy_monster daily_event tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE buy_monster dungeon_list tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE buy_monster dungeon_room tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE buy_monster material tap:284,1042>realm_monster;tap:60,1522>material
 ROUTE buy_monster realm_gold tap:284,1042>realm_monster;tap:60,1522>material;tap:670,430>realm_gold
 ROUTE buy_monster realm_iron tap:284,1042>realm_monster;tap:60,1522>material;tap:230,430>realm_iron
@@ -388,6 +473,7 @@ ROUTE buy_monster weekly_event tap:284,1042>realm_monster;tap:60,1522>material;k
 ROUTE buy_monster world tap:284,1042>realm_monster;tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE buy_sand arena_reward -
 ROUTE buy_sand buy_arena tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE buy_sand buy_dungeon tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE buy_sand buy_gold tap:284,1042>realm_sand;tap:60,1522>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE buy_sand buy_iron tap:284,1042>realm_sand;tap:60,1522>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE buy_sand buy_monster tap:284,1042>realm_sand;tap:60,1522>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -401,6 +487,8 @@ ROUTE buy_sand profile tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;t
 ROUTE buy_sand settings tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE buy_sand user tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE buy_sand daily_event tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE buy_sand dungeon_list tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE buy_sand dungeon_room tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE buy_sand material tap:284,1042>realm_sand;tap:60,1522>material
 ROUTE buy_sand realm_gold tap:284,1042>realm_sand;tap:60,1522>material;tap:670,430>realm_gold
 ROUTE buy_sand realm_iron tap:284,1042>realm_sand;tap:60,1522>material;tap:230,430>realm_iron
@@ -452,6 +540,7 @@ ROUTE buy_sand weekly_event tap:284,1042>realm_sand;tap:60,1522>material;key:4>n
 ROUTE buy_sand world tap:284,1042>realm_sand;tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE donate_confirm arena_reward -
 ROUTE donate_confirm buy_arena tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE donate_confirm buy_dungeon tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE donate_confirm buy_gold tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE donate_confirm buy_iron tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE donate_confirm buy_monster tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -465,6 +554,8 @@ ROUTE donate_confirm profile tap:290,920>guild_donate;tap:300,1420>guild_hall;ta
 ROUTE donate_confirm settings tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE donate_confirm user tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE donate_confirm daily_event tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE donate_confirm dungeon_list tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE donate_confirm dungeon_room tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE donate_confirm material tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE donate_confirm realm_gold tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE donate_confirm realm_iron tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -516,6 +607,7 @@ ROUTE donate_confirm weekly_event tap:290,920>guild_donate;tap:300,1420>guild_ha
 ROUTE donate_confirm world tap:290,920>guild_donate;tap:300,1420>guild_hall;tap:60,1522>guild;tap:810,1530>world
 ROUTE exit_confirm arena_reward -
 ROUTE exit_confirm buy_arena tap:290,920>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE exit_confirm buy_dungeon tap:290,920>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE exit_confirm buy_gold tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE exit_confirm buy_iron tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE exit_confirm buy_monster tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -529,6 +621,8 @@ ROUTE exit_confirm profile tap:290,920>home;tap:60,70>profile
 ROUTE exit_confirm settings tap:290,920>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE exit_confirm user tap:290,920>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE exit_confirm daily_event tap:290,920>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE exit_confirm dungeon_list tap:290,920>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE exit_confirm dungeon_room tap:290,920>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE exit_confirm material tap:290,920>home;tap:270,1530>note;tap:260,1280>material
 ROUTE exit_confirm realm_gold tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE exit_confirm realm_iron tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -580,6 +674,7 @@ ROUTE exit_confirm weekly_event tap:290,920>home;tap:270,1530>note;tap:710,1230>
 ROUTE exit_confirm world tap:290,920>home;tap:810,1530>world
 ROUTE guild_donate arena_reward -
 ROUTE guild_donate buy_arena tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_donate buy_dungeon tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_donate buy_gold tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_donate buy_iron tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_donate buy_monster tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -593,6 +688,8 @@ ROUTE guild_donate profile tap:300,1420>guild_hall;tap:60,1522>guild;tap:450,153
 ROUTE guild_donate settings tap:300,1420>guild_hall;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_donate user tap:300,1420>guild_hall;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_donate daily_event tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_donate dungeon_list tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_donate dungeon_room tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_donate material tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_donate realm_gold tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_donate realm_iron tap:300,1420>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -644,6 +741,7 @@ ROUTE guild_donate weekly_event tap:300,1420>guild_hall;tap:60,1522>guild;tap:27
 ROUTE guild_donate world tap:300,1420>guild_hall;tap:60,1522>guild;tap:810,1530>world
 ROUTE guild_more arena_reward -
 ROUTE guild_more buy_arena key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_more buy_dungeon key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_more buy_gold key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_more buy_iron key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_more buy_monster key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -657,6 +755,8 @@ ROUTE guild_more profile key:4>guild_hall;tap:60,1522>guild;tap:450,1530>home;ta
 ROUTE guild_more settings key:4>guild_hall;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_more user key:4>guild_hall;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_more daily_event key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_more dungeon_list key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_more dungeon_room key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_more material key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_more realm_gold key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_more realm_iron key:4>guild_hall;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -708,6 +808,7 @@ ROUTE guild_more weekly_event key:4>guild_hall;tap:60,1522>guild;tap:270,1530>no
 ROUTE guild_more world key:4>guild_hall;tap:60,1522>guild;tap:810,1530>world
 ROUTE notice arena_reward -
 ROUTE notice buy_arena key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE notice buy_dungeon key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE notice buy_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE notice buy_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE notice buy_monster key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -721,6 +822,8 @@ ROUTE notice profile key:4>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE notice settings key:4>menu;tap:450,1370>settings
 ROUTE notice user key:4>menu;tap:290,1370>user
 ROUTE notice daily_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE notice dungeon_list key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE notice dungeon_room key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE notice material key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE notice realm_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE notice realm_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -772,6 +875,7 @@ ROUTE notice weekly_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,
 ROUTE notice world key:4>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE profile arena_reward -
 ROUTE profile buy_arena key:4>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE profile buy_dungeon key:4>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE profile buy_gold key:4>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE profile buy_iron key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE profile buy_monster key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -785,6 +889,8 @@ ROUTE profile profile =
 ROUTE profile settings key:4>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE profile user key:4>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE profile daily_event key:4>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE profile dungeon_list key:4>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE profile dungeon_room key:4>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE profile material key:4>home;tap:270,1530>note;tap:260,1280>material
 ROUTE profile realm_gold key:4>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE profile realm_iron key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -836,6 +942,7 @@ ROUTE profile weekly_event key:4>home;tap:270,1530>note;tap:710,1230>weekly_even
 ROUTE profile world key:4>home;tap:810,1530>world
 ROUTE settings arena_reward -
 ROUTE settings buy_arena key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE settings buy_dungeon key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE settings buy_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE settings buy_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE settings buy_monster key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -849,6 +956,8 @@ ROUTE settings profile key:4>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE settings settings =
 ROUTE settings user key:4>menu;tap:290,1370>user
 ROUTE settings daily_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE settings dungeon_list key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE settings dungeon_room key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE settings material key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE settings realm_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE settings realm_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -900,6 +1009,7 @@ ROUTE settings weekly_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:71
 ROUTE settings world key:4>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE user arena_reward -
 ROUTE user buy_arena key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE user buy_dungeon key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE user buy_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE user buy_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE user buy_monster key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -913,6 +1023,8 @@ ROUTE user profile key:4>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE user settings key:4>menu;tap:450,1370>settings
 ROUTE user user =
 ROUTE user daily_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE user dungeon_list key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE user dungeon_room key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE user material key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE user realm_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE user realm_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -964,6 +1076,7 @@ ROUTE user weekly_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,12
 ROUTE user world key:4>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE daily_event arena_reward -
 ROUTE daily_event buy_arena tap:60,1522>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE daily_event buy_dungeon tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE daily_event buy_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE daily_event buy_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE daily_event buy_monster tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -977,6 +1090,8 @@ ROUTE daily_event profile tap:60,1522>note;tap:450,1530>home;tap:60,70>profile
 ROUTE daily_event settings tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE daily_event user tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE daily_event daily_event =
+ROUTE daily_event dungeon_list tap:60,1522>note;tap:260,400>dungeon_list
+ROUTE daily_event dungeon_room tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE daily_event material tap:60,1522>note;tap:260,1280>material
 ROUTE daily_event realm_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE daily_event realm_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1026,8 +1141,143 @@ ROUTE daily_event stairs tap:60,1522>note;tap:710,400>stairs
 ROUTE daily_event visit -
 ROUTE daily_event weekly_event tap:60,1522>note;tap:710,1230>weekly_event
 ROUTE daily_event world tap:60,1522>note;tap:810,1530>world
+ROUTE dungeon_list arena_reward -
+ROUTE dungeon_list buy_arena tap:60,1522>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE dungeon_list buy_dungeon tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
+ROUTE dungeon_list buy_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
+ROUTE dungeon_list buy_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
+ROUTE dungeon_list buy_monster tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
+ROUTE dungeon_list buy_sand tap:60,1522>note;tap:260,1280>material;tap:670,1060>realm_sand;tap:862,66>buy_sand
+ROUTE dungeon_list donate_confirm -
+ROUTE dungeon_list exit_confirm tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1210>photo;key:4>exit_confirm
+ROUTE dungeon_list guild_donate tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:264,1316>guild_donate
+ROUTE dungeon_list guild_more tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:630,1312>guild_more
+ROUTE dungeon_list notice tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:130,1370>notice
+ROUTE dungeon_list profile tap:60,1522>note;tap:450,1530>home;tap:60,70>profile
+ROUTE dungeon_list settings tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
+ROUTE dungeon_list user tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
+ROUTE dungeon_list daily_event tap:60,1522>note;tap:710,820>daily_event
+ROUTE dungeon_list dungeon_list =
+ROUTE dungeon_list dungeon_room tap:450,790>dungeon_room
+ROUTE dungeon_list material tap:60,1522>note;tap:260,1280>material
+ROUTE dungeon_list realm_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
+ROUTE dungeon_list realm_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
+ROUTE dungeon_list realm_monster tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster
+ROUTE dungeon_list realm_sand tap:60,1522>note;tap:260,1280>material;tap:670,1060>realm_sand
+ROUTE dungeon_list alchemy -
+ROUTE dungeon_list arena tap:60,1522>note;tap:260,990>contest;tap:590,330>arena
+ROUTE dungeon_list beast_trial tap:60,1522>note;tap:710,820>daily_event;tap:540,300>beast_trial
+ROUTE dungeon_list char_class tap:60,1522>note;tap:90,1530>character;tap:455,935>char_class
+ROUTE dungeon_list char_costume tap:60,1522>note;tap:90,1530>character;tap:820,175>char_costume
+ROUTE dungeon_list char_pet tap:60,1522>note;tap:90,1530>character;tap:600,935>char_pet
+ROUTE dungeon_list char_skill tap:60,1522>note;tap:90,1530>character;tap:275,935>char_skill
+ROUTE dungeon_list character tap:60,1522>note;tap:90,1530>character
+ROUTE dungeon_list codex tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1210>codex
+ROUTE dungeon_list constellation -
+ROUTE dungeon_list contest tap:60,1522>note;tap:260,990>contest
+ROUTE dungeon_list decorate tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:770,1210>decorate
+ROUTE dungeon_list dimension tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1370>dimension
+ROUTE dungeon_list event_list tap:60,1522>note;tap:450,1530>home;tap:830,190>event_list
+ROUTE dungeon_list friend tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:130,1210>friend
+ROUTE dungeon_list guild tap:60,1522>note;tap:630,1530>guild
+ROUTE dungeon_list guild_coop tap:60,1522>note;tap:630,1530>guild;tap:230,1080>guild_coop
+ROUTE dungeon_list guild_event tap:60,1522>note;tap:630,1530>guild;tap:700,1110>guild_event
+ROUTE dungeon_list guild_hall tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall
+ROUTE dungeon_list guild_land tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:540,1522>guild_land
+ROUTE dungeon_list guild_library tap:60,1522>note;tap:630,1530>guild;tap:820,620>guild_library
+ROUTE dungeon_list guild_raid tap:60,1522>note;tap:630,1530>guild;tap:700,1110>guild_event;tap:450,680>guild_raid
+ROUTE dungeon_list home tap:60,1522>note;tap:450,1530>home
+ROUTE dungeon_list home_shop -
+ROUTE dungeon_list inventory -
+ROUTE dungeon_list map_explore tap:60,1522>note;tap:260,750>map_explore
+ROUTE dungeon_list menu tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu
+ROUTE dungeon_list note tap:60,1522>note
+ROUTE dungeon_list partner -
+ROUTE dungeon_list photo tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1210>photo
+ROUTE dungeon_list quest_achieve tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:805,1522>quest_achieve
+ROUTE dungeon_list quest_daily tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily
+ROUTE dungeon_list quest_guide tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:670,1522>quest_guide
+ROUTE dungeon_list quest_request tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:535,1522>quest_request
+ROUTE dungeon_list quest_weekly tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:400,1522>quest_weekly
+ROUTE dungeon_list rank tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1210>rank
+ROUTE dungeon_list shop tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop
+ROUTE dungeon_list shop_charge tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop;tap:765,1522>shop_charge
+ROUTE dungeon_list shop_month tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop;tap:540,1522>shop_month
+ROUTE dungeon_list shop_trade -
+ROUTE dungeon_list stairs tap:60,1522>note;tap:710,400>stairs
+ROUTE dungeon_list visit -
+ROUTE dungeon_list weekly_event tap:60,1522>note;tap:710,1230>weekly_event
+ROUTE dungeon_list world tap:60,1522>note;tap:810,1530>world
+ROUTE dungeon_room arena_reward -
+ROUTE dungeon_room buy_arena tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE dungeon_room buy_dungeon tap:644,1291>buy_dungeon
+ROUTE dungeon_room buy_gold tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
+ROUTE dungeon_room buy_iron tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
+ROUTE dungeon_room buy_monster tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
+ROUTE dungeon_room buy_sand tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,1060>realm_sand;tap:862,66>buy_sand
+ROUTE dungeon_room donate_confirm -
+ROUTE dungeon_room exit_confirm tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1210>photo;key:4>exit_confirm
+ROUTE dungeon_room guild_donate tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:264,1316>guild_donate
+ROUTE dungeon_room guild_more tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:630,1312>guild_more
+ROUTE dungeon_room notice tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:130,1370>notice
+ROUTE dungeon_room profile tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:60,70>profile
+ROUTE dungeon_room settings tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
+ROUTE dungeon_room user tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
+ROUTE dungeon_room daily_event tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,820>daily_event
+ROUTE dungeon_room dungeon_list tap:60,1522>dungeon_list
+ROUTE dungeon_room dungeon_room =
+ROUTE dungeon_room material tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material
+ROUTE dungeon_room realm_gold tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
+ROUTE dungeon_room realm_iron tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
+ROUTE dungeon_room realm_monster tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster
+ROUTE dungeon_room realm_sand tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,1280>material;tap:670,1060>realm_sand
+ROUTE dungeon_room alchemy -
+ROUTE dungeon_room arena tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,990>contest;tap:590,330>arena
+ROUTE dungeon_room beast_trial tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,820>daily_event;tap:540,300>beast_trial
+ROUTE dungeon_room char_class tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:455,935>char_class
+ROUTE dungeon_room char_costume tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:820,175>char_costume
+ROUTE dungeon_room char_pet tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:600,935>char_pet
+ROUTE dungeon_room char_skill tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character;tap:275,935>char_skill
+ROUTE dungeon_room character tap:60,1522>dungeon_list;tap:60,1522>note;tap:90,1530>character
+ROUTE dungeon_room codex tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1210>codex
+ROUTE dungeon_room constellation -
+ROUTE dungeon_room contest tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,990>contest
+ROUTE dungeon_room decorate tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:770,1210>decorate
+ROUTE dungeon_room dimension tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1370>dimension
+ROUTE dungeon_room event_list tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,190>event_list
+ROUTE dungeon_room friend tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:130,1210>friend
+ROUTE dungeon_room guild tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild
+ROUTE dungeon_room guild_coop tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:230,1080>guild_coop
+ROUTE dungeon_room guild_event tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:700,1110>guild_event
+ROUTE dungeon_room guild_hall tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall
+ROUTE dungeon_room guild_land tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:370,600>guild_hall;tap:540,1522>guild_land
+ROUTE dungeon_room guild_library tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:820,620>guild_library
+ROUTE dungeon_room guild_raid tap:60,1522>dungeon_list;tap:60,1522>note;tap:630,1530>guild;tap:700,1110>guild_event;tap:450,680>guild_raid
+ROUTE dungeon_room home tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home
+ROUTE dungeon_room home_shop -
+ROUTE dungeon_room inventory -
+ROUTE dungeon_room map_explore tap:60,1522>dungeon_list;tap:60,1522>note;tap:260,750>map_explore
+ROUTE dungeon_room menu tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu
+ROUTE dungeon_room note tap:60,1522>dungeon_list;tap:60,1522>note
+ROUTE dungeon_room partner -
+ROUTE dungeon_room photo tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:610,1210>photo
+ROUTE dungeon_room quest_achieve tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:805,1522>quest_achieve
+ROUTE dungeon_room quest_daily tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily
+ROUTE dungeon_room quest_guide tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:670,1522>quest_guide
+ROUTE dungeon_room quest_request tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:535,1522>quest_request
+ROUTE dungeon_room quest_weekly tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:250,1030>quest_daily;tap:400,1522>quest_weekly
+ROUTE dungeon_room rank tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1210>rank
+ROUTE dungeon_room shop tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop
+ROUTE dungeon_room shop_charge tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop;tap:765,1522>shop_charge
+ROUTE dungeon_room shop_month tap:60,1522>dungeon_list;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:650,1030>shop;tap:540,1522>shop_month
+ROUTE dungeon_room shop_trade -
+ROUTE dungeon_room stairs tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,400>stairs
+ROUTE dungeon_room visit -
+ROUTE dungeon_room weekly_event tap:60,1522>dungeon_list;tap:60,1522>note;tap:710,1230>weekly_event
+ROUTE dungeon_room world tap:60,1522>dungeon_list;tap:60,1522>note;tap:810,1530>world
 ROUTE material arena_reward -
 ROUTE material buy_arena key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE material buy_dungeon key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE material buy_gold tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE material buy_iron tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE material buy_monster tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1041,6 +1291,8 @@ ROUTE material profile key:4>note;tap:450,1530>home;tap:60,70>profile
 ROUTE material settings key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE material user key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE material daily_event key:4>note;tap:710,820>daily_event
+ROUTE material dungeon_list key:4>note;tap:260,400>dungeon_list
+ROUTE material dungeon_room key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE material material =
 ROUTE material realm_gold tap:670,430>realm_gold
 ROUTE material realm_iron tap:230,430>realm_iron
@@ -1092,6 +1344,7 @@ ROUTE material weekly_event key:4>note;tap:710,1230>weekly_event
 ROUTE material world key:4>note;tap:810,1530>world
 ROUTE realm_gold arena_reward -
 ROUTE realm_gold buy_arena tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE realm_gold buy_dungeon tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE realm_gold buy_gold tap:862,66>buy_gold
 ROUTE realm_gold buy_iron tap:60,1522>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE realm_gold buy_monster tap:60,1522>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1105,6 +1358,8 @@ ROUTE realm_gold profile tap:60,1522>material;key:4>note;tap:450,1530>home;tap:6
 ROUTE realm_gold settings tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE realm_gold user tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE realm_gold daily_event tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE realm_gold dungeon_list tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE realm_gold dungeon_room tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE realm_gold material tap:60,1522>material
 ROUTE realm_gold realm_gold =
 ROUTE realm_gold realm_iron tap:60,1522>material;tap:230,430>realm_iron
@@ -1156,6 +1411,7 @@ ROUTE realm_gold weekly_event tap:60,1522>material;key:4>note;tap:710,1230>weekl
 ROUTE realm_gold world tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE realm_iron arena_reward -
 ROUTE realm_iron buy_arena tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE realm_iron buy_dungeon tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE realm_iron buy_gold tap:60,1522>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE realm_iron buy_iron tap:862,66>buy_iron
 ROUTE realm_iron buy_monster tap:60,1522>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1169,6 +1425,8 @@ ROUTE realm_iron profile tap:60,1522>material;key:4>note;tap:450,1530>home;tap:6
 ROUTE realm_iron settings tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE realm_iron user tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE realm_iron daily_event tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE realm_iron dungeon_list tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE realm_iron dungeon_room tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE realm_iron material tap:60,1522>material
 ROUTE realm_iron realm_gold tap:60,1522>material;tap:670,430>realm_gold
 ROUTE realm_iron realm_iron =
@@ -1220,6 +1478,7 @@ ROUTE realm_iron weekly_event tap:60,1522>material;key:4>note;tap:710,1230>weekl
 ROUTE realm_iron world tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE realm_monster arena_reward -
 ROUTE realm_monster buy_arena tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE realm_monster buy_dungeon tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE realm_monster buy_gold tap:60,1522>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE realm_monster buy_iron tap:60,1522>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE realm_monster buy_monster tap:862,66>buy_monster
@@ -1233,6 +1492,8 @@ ROUTE realm_monster profile tap:60,1522>material;key:4>note;tap:450,1530>home;ta
 ROUTE realm_monster settings tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE realm_monster user tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE realm_monster daily_event tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE realm_monster dungeon_list tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE realm_monster dungeon_room tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE realm_monster material tap:60,1522>material
 ROUTE realm_monster realm_gold tap:60,1522>material;tap:670,430>realm_gold
 ROUTE realm_monster realm_iron tap:60,1522>material;tap:230,430>realm_iron
@@ -1284,6 +1545,7 @@ ROUTE realm_monster weekly_event tap:60,1522>material;key:4>note;tap:710,1230>we
 ROUTE realm_monster world tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE realm_sand arena_reward -
 ROUTE realm_sand buy_arena tap:60,1522>material;key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE realm_sand buy_dungeon tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE realm_sand buy_gold tap:60,1522>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE realm_sand buy_iron tap:60,1522>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE realm_sand buy_monster tap:60,1522>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1297,6 +1559,8 @@ ROUTE realm_sand profile tap:60,1522>material;key:4>note;tap:450,1530>home;tap:6
 ROUTE realm_sand settings tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE realm_sand user tap:60,1522>material;key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE realm_sand daily_event tap:60,1522>material;key:4>note;tap:710,820>daily_event
+ROUTE realm_sand dungeon_list tap:60,1522>material;key:4>note;tap:260,400>dungeon_list
+ROUTE realm_sand dungeon_room tap:60,1522>material;key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE realm_sand material tap:60,1522>material
 ROUTE realm_sand realm_gold tap:60,1522>material;tap:670,430>realm_gold
 ROUTE realm_sand realm_iron tap:60,1522>material;tap:230,430>realm_iron
@@ -1348,6 +1612,7 @@ ROUTE realm_sand weekly_event tap:60,1522>material;key:4>note;tap:710,1230>weekl
 ROUTE realm_sand world tap:60,1522>material;key:4>note;tap:810,1530>world
 ROUTE alchemy arena_reward -
 ROUTE alchemy buy_arena tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE alchemy buy_dungeon tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE alchemy buy_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE alchemy buy_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE alchemy buy_monster tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1361,6 +1626,8 @@ ROUTE alchemy profile tap:60,1522>home;tap:60,70>profile
 ROUTE alchemy settings tap:60,1522>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE alchemy user tap:60,1522>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE alchemy daily_event tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE alchemy dungeon_list tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE alchemy dungeon_room tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE alchemy material tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE alchemy realm_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE alchemy realm_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1412,6 +1679,7 @@ ROUTE alchemy weekly_event tap:60,1522>home;tap:270,1530>note;tap:710,1230>weekl
 ROUTE alchemy world tap:60,1522>home;tap:810,1530>world
 ROUTE arena arena_reward -
 ROUTE arena buy_arena tap:734,66>buy_arena
+ROUTE arena buy_dungeon tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE arena buy_gold tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE arena buy_iron tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE arena buy_monster tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1425,6 +1693,8 @@ ROUTE arena profile tap:60,1522>contest;tap:60,1522>note;tap:450,1530>home;tap:6
 ROUTE arena settings tap:60,1522>contest;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE arena user tap:60,1522>contest;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE arena daily_event tap:60,1522>contest;tap:60,1522>note;tap:710,820>daily_event
+ROUTE arena dungeon_list tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list
+ROUTE arena dungeon_room tap:60,1522>contest;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE arena material tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material
 ROUTE arena realm_gold tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE arena realm_iron tap:60,1522>contest;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1476,6 +1746,7 @@ ROUTE arena weekly_event tap:60,1522>contest;tap:60,1522>note;tap:710,1230>weekl
 ROUTE arena world tap:60,1522>contest;tap:60,1522>note;tap:810,1530>world
 ROUTE beast_trial arena_reward -
 ROUTE beast_trial buy_arena tap:60,1522>daily_event;tap:60,1522>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE beast_trial buy_dungeon tap:60,1522>daily_event;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE beast_trial buy_gold tap:60,1522>daily_event;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE beast_trial buy_iron tap:60,1522>daily_event;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE beast_trial buy_monster tap:60,1522>daily_event;tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1489,6 +1760,8 @@ ROUTE beast_trial profile tap:60,1522>daily_event;tap:60,1522>note;tap:450,1530>
 ROUTE beast_trial settings tap:60,1522>daily_event;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE beast_trial user tap:60,1522>daily_event;tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE beast_trial daily_event tap:60,1522>daily_event
+ROUTE beast_trial dungeon_list tap:60,1522>daily_event;tap:60,1522>note;tap:260,400>dungeon_list
+ROUTE beast_trial dungeon_room tap:60,1522>daily_event;tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE beast_trial material tap:60,1522>daily_event;tap:60,1522>note;tap:260,1280>material
 ROUTE beast_trial realm_gold tap:60,1522>daily_event;tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE beast_trial realm_iron tap:60,1522>daily_event;tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1540,6 +1813,7 @@ ROUTE beast_trial weekly_event tap:60,1522>daily_event;tap:60,1522>note;tap:710,
 ROUTE beast_trial world tap:60,1522>daily_event;tap:60,1522>note;tap:810,1530>world
 ROUTE char_class arena_reward -
 ROUTE char_class buy_arena tap:60,1522>character;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE char_class buy_dungeon tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE char_class buy_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE char_class buy_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE char_class buy_monster tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1553,6 +1827,8 @@ ROUTE char_class profile tap:60,1522>character;tap:450,1530>home;tap:60,70>profi
 ROUTE char_class settings tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE char_class user tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE char_class daily_event tap:60,1522>character;tap:270,1530>note;tap:710,820>daily_event
+ROUTE char_class dungeon_list tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE char_class dungeon_room tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE char_class material tap:60,1522>character;tap:270,1530>note;tap:260,1280>material
 ROUTE char_class realm_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE char_class realm_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1604,6 +1880,7 @@ ROUTE char_class weekly_event tap:60,1522>character;tap:270,1530>note;tap:710,12
 ROUTE char_class world tap:60,1522>character;tap:810,1530>world
 ROUTE char_costume arena_reward -
 ROUTE char_costume buy_arena tap:60,1522>character;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE char_costume buy_dungeon tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE char_costume buy_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE char_costume buy_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE char_costume buy_monster tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1617,6 +1894,8 @@ ROUTE char_costume profile tap:60,1522>character;tap:450,1530>home;tap:60,70>pro
 ROUTE char_costume settings tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE char_costume user tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE char_costume daily_event tap:60,1522>character;tap:270,1530>note;tap:710,820>daily_event
+ROUTE char_costume dungeon_list tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE char_costume dungeon_room tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE char_costume material tap:60,1522>character;tap:270,1530>note;tap:260,1280>material
 ROUTE char_costume realm_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE char_costume realm_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1668,6 +1947,7 @@ ROUTE char_costume weekly_event tap:60,1522>character;tap:270,1530>note;tap:710,
 ROUTE char_costume world tap:60,1522>character;tap:810,1530>world
 ROUTE char_pet arena_reward -
 ROUTE char_pet buy_arena tap:60,1522>character;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE char_pet buy_dungeon tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE char_pet buy_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE char_pet buy_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE char_pet buy_monster tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1681,6 +1961,8 @@ ROUTE char_pet profile tap:60,1522>character;tap:450,1530>home;tap:60,70>profile
 ROUTE char_pet settings tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE char_pet user tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE char_pet daily_event tap:60,1522>character;tap:270,1530>note;tap:710,820>daily_event
+ROUTE char_pet dungeon_list tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE char_pet dungeon_room tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE char_pet material tap:60,1522>character;tap:270,1530>note;tap:260,1280>material
 ROUTE char_pet realm_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE char_pet realm_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1732,6 +2014,7 @@ ROUTE char_pet weekly_event tap:60,1522>character;tap:270,1530>note;tap:710,1230
 ROUTE char_pet world tap:60,1522>character;tap:810,1530>world
 ROUTE char_skill arena_reward -
 ROUTE char_skill buy_arena tap:60,1522>character;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE char_skill buy_dungeon tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE char_skill buy_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE char_skill buy_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE char_skill buy_monster tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1745,6 +2028,8 @@ ROUTE char_skill profile tap:60,1522>character;tap:450,1530>home;tap:60,70>profi
 ROUTE char_skill settings tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE char_skill user tap:60,1522>character;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE char_skill daily_event tap:60,1522>character;tap:270,1530>note;tap:710,820>daily_event
+ROUTE char_skill dungeon_list tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE char_skill dungeon_room tap:60,1522>character;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE char_skill material tap:60,1522>character;tap:270,1530>note;tap:260,1280>material
 ROUTE char_skill realm_gold tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE char_skill realm_iron tap:60,1522>character;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1796,6 +2081,7 @@ ROUTE char_skill weekly_event tap:60,1522>character;tap:270,1530>note;tap:710,12
 ROUTE char_skill world tap:60,1522>character;tap:810,1530>world
 ROUTE character arena_reward -
 ROUTE character buy_arena tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE character buy_dungeon tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE character buy_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE character buy_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE character buy_monster tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1809,6 +2095,8 @@ ROUTE character profile tap:450,1530>home;tap:60,70>profile
 ROUTE character settings tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE character user tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE character daily_event tap:270,1530>note;tap:710,820>daily_event
+ROUTE character dungeon_list tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE character dungeon_room tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE character material tap:270,1530>note;tap:260,1280>material
 ROUTE character realm_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE character realm_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1860,6 +2148,7 @@ ROUTE character weekly_event tap:270,1530>note;tap:710,1230>weekly_event
 ROUTE character world tap:810,1530>world
 ROUTE codex arena_reward -
 ROUTE codex buy_arena key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE codex buy_dungeon key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE codex buy_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE codex buy_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE codex buy_monster key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1873,6 +2162,8 @@ ROUTE codex profile key:4>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE codex settings key:4>menu;tap:450,1370>settings
 ROUTE codex user key:4>menu;tap:290,1370>user
 ROUTE codex daily_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE codex dungeon_list key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE codex dungeon_room key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE codex material key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE codex realm_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE codex realm_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1924,6 +2215,7 @@ ROUTE codex weekly_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,1
 ROUTE codex world key:4>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE constellation arena_reward -
 ROUTE constellation buy_arena tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE constellation buy_dungeon tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE constellation buy_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE constellation buy_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE constellation buy_monster tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -1937,6 +2229,8 @@ ROUTE constellation profile tap:60,1522>home;tap:60,70>profile
 ROUTE constellation settings tap:60,1522>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE constellation user tap:60,1522>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE constellation daily_event tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE constellation dungeon_list tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE constellation dungeon_room tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE constellation material tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE constellation realm_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE constellation realm_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -1988,6 +2282,7 @@ ROUTE constellation weekly_event tap:60,1522>home;tap:270,1530>note;tap:710,1230
 ROUTE constellation world tap:60,1522>home;tap:810,1530>world
 ROUTE contest arena_reward -
 ROUTE contest buy_arena tap:590,330>arena;tap:734,66>buy_arena
+ROUTE contest buy_dungeon tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE contest buy_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE contest buy_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE contest buy_monster tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2001,6 +2296,8 @@ ROUTE contest profile tap:60,1522>note;tap:450,1530>home;tap:60,70>profile
 ROUTE contest settings tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE contest user tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE contest daily_event tap:60,1522>note;tap:710,820>daily_event
+ROUTE contest dungeon_list tap:60,1522>note;tap:260,400>dungeon_list
+ROUTE contest dungeon_room tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE contest material tap:60,1522>note;tap:260,1280>material
 ROUTE contest realm_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE contest realm_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2052,6 +2349,7 @@ ROUTE contest weekly_event tap:60,1522>note;tap:710,1230>weekly_event
 ROUTE contest world tap:60,1522>note;tap:810,1530>world
 ROUTE decorate arena_reward -
 ROUTE decorate buy_arena key:4>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE decorate buy_dungeon key:4>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE decorate buy_gold key:4>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE decorate buy_iron key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE decorate buy_monster key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2065,6 +2363,8 @@ ROUTE decorate profile key:4>home;tap:60,70>profile
 ROUTE decorate settings key:4>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE decorate user key:4>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE decorate daily_event key:4>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE decorate dungeon_list key:4>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE decorate dungeon_room key:4>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE decorate material key:4>home;tap:270,1530>note;tap:260,1280>material
 ROUTE decorate realm_gold key:4>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE decorate realm_iron key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2116,6 +2416,7 @@ ROUTE decorate weekly_event key:4>home;tap:270,1530>note;tap:710,1230>weekly_eve
 ROUTE decorate world key:4>home;tap:810,1530>world
 ROUTE dimension arena_reward -
 ROUTE dimension buy_arena key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE dimension buy_dungeon key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE dimension buy_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE dimension buy_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE dimension buy_monster key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2129,6 +2430,8 @@ ROUTE dimension profile key:4>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE dimension settings key:4>menu;tap:450,1370>settings
 ROUTE dimension user key:4>menu;tap:290,1370>user
 ROUTE dimension daily_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE dimension dungeon_list key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE dimension dungeon_room key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE dimension material key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE dimension realm_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE dimension realm_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2180,6 +2483,7 @@ ROUTE dimension weekly_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:7
 ROUTE dimension world key:4>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE event_list arena_reward -
 ROUTE event_list buy_arena key:4>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE event_list buy_dungeon key:4>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE event_list buy_gold key:4>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE event_list buy_iron key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE event_list buy_monster key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2193,6 +2497,8 @@ ROUTE event_list profile key:4>home;tap:60,70>profile
 ROUTE event_list settings key:4>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE event_list user key:4>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE event_list daily_event key:4>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE event_list dungeon_list key:4>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE event_list dungeon_room key:4>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE event_list material key:4>home;tap:270,1530>note;tap:260,1280>material
 ROUTE event_list realm_gold key:4>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE event_list realm_iron key:4>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2244,6 +2550,7 @@ ROUTE event_list weekly_event key:4>home;tap:270,1530>note;tap:710,1230>weekly_e
 ROUTE event_list world key:4>home;tap:810,1530>world
 ROUTE friend arena_reward -
 ROUTE friend buy_arena key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE friend buy_dungeon key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE friend buy_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE friend buy_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE friend buy_monster key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2257,6 +2564,8 @@ ROUTE friend profile key:4>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE friend settings key:4>menu;tap:450,1370>settings
 ROUTE friend user key:4>menu;tap:290,1370>user
 ROUTE friend daily_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE friend dungeon_list key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE friend dungeon_room key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE friend material key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE friend realm_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE friend realm_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2308,6 +2617,7 @@ ROUTE friend weekly_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,
 ROUTE friend world key:4>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE guild arena_reward -
 ROUTE guild buy_arena tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild buy_dungeon tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild buy_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild buy_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild buy_monster tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2321,6 +2631,8 @@ ROUTE guild profile tap:450,1530>home;tap:60,70>profile
 ROUTE guild settings tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild user tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild daily_event tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild dungeon_list tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild dungeon_room tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild material tap:270,1530>note;tap:260,1280>material
 ROUTE guild realm_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild realm_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2372,6 +2684,7 @@ ROUTE guild weekly_event tap:270,1530>note;tap:710,1230>weekly_event
 ROUTE guild world tap:810,1530>world
 ROUTE guild_coop arena_reward -
 ROUTE guild_coop buy_arena tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_coop buy_dungeon tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_coop buy_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_coop buy_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_coop buy_monster tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2385,6 +2698,8 @@ ROUTE guild_coop profile tap:60,1522>guild;tap:450,1530>home;tap:60,70>profile
 ROUTE guild_coop settings tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_coop user tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_coop daily_event tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_coop dungeon_list tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_coop dungeon_room tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_coop material tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_coop realm_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_coop realm_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2436,6 +2751,7 @@ ROUTE guild_coop weekly_event tap:60,1522>guild;tap:270,1530>note;tap:710,1230>w
 ROUTE guild_coop world tap:60,1522>guild;tap:810,1530>world
 ROUTE guild_event arena_reward -
 ROUTE guild_event buy_arena tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_event buy_dungeon tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_event buy_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_event buy_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_event buy_monster tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2449,6 +2765,8 @@ ROUTE guild_event profile tap:60,1522>guild;tap:450,1530>home;tap:60,70>profile
 ROUTE guild_event settings tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_event user tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_event daily_event tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_event dungeon_list tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_event dungeon_room tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_event material tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_event realm_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_event realm_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2500,6 +2818,7 @@ ROUTE guild_event weekly_event tap:60,1522>guild;tap:270,1530>note;tap:710,1230>
 ROUTE guild_event world tap:60,1522>guild;tap:810,1530>world
 ROUTE guild_hall arena_reward -
 ROUTE guild_hall buy_arena tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_hall buy_dungeon tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_hall buy_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_hall buy_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_hall buy_monster tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2513,6 +2832,8 @@ ROUTE guild_hall profile tap:60,1522>guild;tap:450,1530>home;tap:60,70>profile
 ROUTE guild_hall settings tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_hall user tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_hall daily_event tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_hall dungeon_list tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_hall dungeon_room tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_hall material tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_hall realm_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_hall realm_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2564,6 +2885,7 @@ ROUTE guild_hall weekly_event tap:60,1522>guild;tap:270,1530>note;tap:710,1230>w
 ROUTE guild_hall world tap:60,1522>guild;tap:810,1530>world
 ROUTE guild_land arena_reward -
 ROUTE guild_land buy_arena tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_land buy_dungeon tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_land buy_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_land buy_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_land buy_monster tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2577,6 +2899,8 @@ ROUTE guild_land profile tap:60,1522>guild;tap:450,1530>home;tap:60,70>profile
 ROUTE guild_land settings tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_land user tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_land daily_event tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_land dungeon_list tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_land dungeon_room tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_land material tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_land realm_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_land realm_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2628,6 +2952,7 @@ ROUTE guild_land weekly_event tap:60,1522>guild;tap:270,1530>note;tap:710,1230>w
 ROUTE guild_land world tap:60,1522>guild;tap:810,1530>world
 ROUTE guild_library arena_reward -
 ROUTE guild_library buy_arena tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_library buy_dungeon tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_library buy_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_library buy_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_library buy_monster tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2641,6 +2966,8 @@ ROUTE guild_library profile tap:60,1522>guild;tap:450,1530>home;tap:60,70>profil
 ROUTE guild_library settings tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_library user tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_library daily_event tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_library dungeon_list tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_library dungeon_room tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_library material tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_library realm_gold tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_library realm_iron tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2692,6 +3019,7 @@ ROUTE guild_library weekly_event tap:60,1522>guild;tap:270,1530>note;tap:710,123
 ROUTE guild_library world tap:60,1522>guild;tap:810,1530>world
 ROUTE guild_raid arena_reward -
 ROUTE guild_raid buy_arena tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE guild_raid buy_dungeon tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE guild_raid buy_gold tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE guild_raid buy_iron tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE guild_raid buy_monster tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2705,6 +3033,8 @@ ROUTE guild_raid profile tap:60,1522>guild_event;tap:60,1522>guild;tap:450,1530>
 ROUTE guild_raid settings tap:60,1522>guild_event;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE guild_raid user tap:60,1522>guild_event;tap:60,1522>guild;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE guild_raid daily_event tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:710,820>daily_event
+ROUTE guild_raid dungeon_list tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE guild_raid dungeon_room tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE guild_raid material tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material
 ROUTE guild_raid realm_gold tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE guild_raid realm_iron tap:60,1522>guild_event;tap:60,1522>guild;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2756,6 +3086,7 @@ ROUTE guild_raid weekly_event tap:60,1522>guild_event;tap:60,1522>guild;tap:270,
 ROUTE guild_raid world tap:60,1522>guild_event;tap:60,1522>guild;tap:810,1530>world
 ROUTE home arena_reward -
 ROUTE home buy_arena tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE home buy_dungeon tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE home buy_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE home buy_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE home buy_monster tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2769,6 +3100,8 @@ ROUTE home profile tap:60,70>profile
 ROUTE home settings tap:830,1258>menu;tap:450,1370>settings
 ROUTE home user tap:830,1258>menu;tap:290,1370>user
 ROUTE home daily_event tap:270,1530>note;tap:710,820>daily_event
+ROUTE home dungeon_list tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE home dungeon_room tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE home material tap:270,1530>note;tap:260,1280>material
 ROUTE home realm_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE home realm_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2820,6 +3153,7 @@ ROUTE home weekly_event tap:270,1530>note;tap:710,1230>weekly_event
 ROUTE home world tap:810,1530>world
 ROUTE home_shop arena_reward -
 ROUTE home_shop buy_arena tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE home_shop buy_dungeon tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE home_shop buy_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE home_shop buy_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE home_shop buy_monster tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2833,6 +3167,8 @@ ROUTE home_shop profile tap:60,1522>home;tap:60,70>profile
 ROUTE home_shop settings tap:60,1522>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE home_shop user tap:60,1522>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE home_shop daily_event tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE home_shop dungeon_list tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE home_shop dungeon_room tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE home_shop material tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE home_shop realm_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE home_shop realm_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2884,6 +3220,7 @@ ROUTE home_shop weekly_event tap:60,1522>home;tap:270,1530>note;tap:710,1230>wee
 ROUTE home_shop world tap:60,1522>home;tap:810,1530>world
 ROUTE inventory arena_reward -
 ROUTE inventory buy_arena tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE inventory buy_dungeon tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE inventory buy_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE inventory buy_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE inventory buy_monster tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2897,6 +3234,8 @@ ROUTE inventory profile tap:60,1522>home;tap:60,70>profile
 ROUTE inventory settings tap:60,1522>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE inventory user tap:60,1522>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE inventory daily_event tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE inventory dungeon_list tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE inventory dungeon_room tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE inventory material tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE inventory realm_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE inventory realm_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -2948,6 +3287,7 @@ ROUTE inventory weekly_event tap:60,1522>home;tap:270,1530>note;tap:710,1230>wee
 ROUTE inventory world tap:60,1522>home;tap:810,1530>world
 ROUTE map_explore arena_reward -
 ROUTE map_explore buy_arena key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE map_explore buy_dungeon key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE map_explore buy_gold key:4>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE map_explore buy_iron key:4>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE map_explore buy_monster key:4>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -2961,6 +3301,8 @@ ROUTE map_explore profile key:4>note;tap:450,1530>home;tap:60,70>profile
 ROUTE map_explore settings key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE map_explore user key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE map_explore daily_event key:4>note;tap:710,820>daily_event
+ROUTE map_explore dungeon_list key:4>note;tap:260,400>dungeon_list
+ROUTE map_explore dungeon_room key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE map_explore material key:4>note;tap:260,1280>material
 ROUTE map_explore realm_gold key:4>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE map_explore realm_iron key:4>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3012,6 +3354,7 @@ ROUTE map_explore weekly_event key:4>note;tap:710,1230>weekly_event
 ROUTE map_explore world key:4>note;tap:810,1530>world
 ROUTE menu arena_reward -
 ROUTE menu buy_arena tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE menu buy_dungeon tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE menu buy_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE menu buy_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE menu buy_monster tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3025,6 +3368,8 @@ ROUTE menu profile tap:60,1522>home;tap:60,70>profile
 ROUTE menu settings tap:450,1370>settings
 ROUTE menu user tap:290,1370>user
 ROUTE menu daily_event tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE menu dungeon_list tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE menu dungeon_room tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE menu material tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE menu realm_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE menu realm_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3076,6 +3421,7 @@ ROUTE menu weekly_event tap:60,1522>home;tap:270,1530>note;tap:710,1230>weekly_e
 ROUTE menu world tap:60,1522>home;tap:810,1530>world
 ROUTE note arena_reward -
 ROUTE note buy_arena tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE note buy_dungeon tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE note buy_gold tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE note buy_iron tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE note buy_monster tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3089,6 +3435,8 @@ ROUTE note profile tap:450,1530>home;tap:60,70>profile
 ROUTE note settings tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE note user tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE note daily_event tap:710,820>daily_event
+ROUTE note dungeon_list tap:260,400>dungeon_list
+ROUTE note dungeon_room tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE note material tap:260,1280>material
 ROUTE note realm_gold tap:260,1280>material;tap:670,430>realm_gold
 ROUTE note realm_iron tap:260,1280>material;tap:230,430>realm_iron
@@ -3140,6 +3488,7 @@ ROUTE note weekly_event tap:710,1230>weekly_event
 ROUTE note world tap:810,1530>world
 ROUTE partner arena_reward -
 ROUTE partner buy_arena tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE partner buy_dungeon tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE partner buy_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE partner buy_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE partner buy_monster tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3153,6 +3502,8 @@ ROUTE partner profile tap:60,1522>home;tap:60,70>profile
 ROUTE partner settings tap:60,1522>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE partner user tap:60,1522>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE partner daily_event tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE partner dungeon_list tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE partner dungeon_room tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE partner material tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE partner realm_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE partner realm_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3204,6 +3555,7 @@ ROUTE partner weekly_event tap:60,1522>home;tap:270,1530>note;tap:710,1230>weekl
 ROUTE partner world tap:60,1522>home;tap:810,1530>world
 ROUTE photo arena_reward -
 ROUTE photo buy_arena key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE photo buy_dungeon key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE photo buy_gold key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE photo buy_iron key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE photo buy_monster key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3217,6 +3569,8 @@ ROUTE photo profile key:4>exit_confirm;tap:290,920>home;tap:60,70>profile
 ROUTE photo settings key:4>exit_confirm;tap:290,920>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE photo user key:4>exit_confirm;tap:290,920>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE photo daily_event key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE photo dungeon_list key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE photo dungeon_room key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE photo material key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,1280>material
 ROUTE photo realm_gold key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE photo realm_iron key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3268,6 +3622,7 @@ ROUTE photo weekly_event key:4>exit_confirm;tap:290,920>home;tap:270,1530>note;t
 ROUTE photo world key:4>exit_confirm;tap:290,920>home;tap:810,1530>world
 ROUTE quest_achieve arena_reward -
 ROUTE quest_achieve buy_arena tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE quest_achieve buy_dungeon tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE quest_achieve buy_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE quest_achieve buy_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE quest_achieve buy_monster tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3281,6 +3636,8 @@ ROUTE quest_achieve profile tap:90,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE quest_achieve settings tap:90,1522>menu;tap:450,1370>settings
 ROUTE quest_achieve user tap:90,1522>menu;tap:290,1370>user
 ROUTE quest_achieve daily_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE quest_achieve dungeon_list tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE quest_achieve dungeon_room tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE quest_achieve material tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE quest_achieve realm_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE quest_achieve realm_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3332,6 +3689,7 @@ ROUTE quest_achieve weekly_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>
 ROUTE quest_achieve world tap:90,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE quest_daily arena_reward -
 ROUTE quest_daily buy_arena tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE quest_daily buy_dungeon tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE quest_daily buy_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE quest_daily buy_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE quest_daily buy_monster tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3345,6 +3703,8 @@ ROUTE quest_daily profile tap:90,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE quest_daily settings tap:90,1522>menu;tap:450,1370>settings
 ROUTE quest_daily user tap:90,1522>menu;tap:290,1370>user
 ROUTE quest_daily daily_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE quest_daily dungeon_list tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE quest_daily dungeon_room tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE quest_daily material tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE quest_daily realm_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE quest_daily realm_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3396,6 +3756,7 @@ ROUTE quest_daily weekly_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>no
 ROUTE quest_daily world tap:90,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE quest_guide arena_reward -
 ROUTE quest_guide buy_arena tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE quest_guide buy_dungeon tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE quest_guide buy_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE quest_guide buy_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE quest_guide buy_monster tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3409,6 +3770,8 @@ ROUTE quest_guide profile tap:90,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE quest_guide settings tap:90,1522>menu;tap:450,1370>settings
 ROUTE quest_guide user tap:90,1522>menu;tap:290,1370>user
 ROUTE quest_guide daily_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE quest_guide dungeon_list tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE quest_guide dungeon_room tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE quest_guide material tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE quest_guide realm_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE quest_guide realm_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3460,6 +3823,7 @@ ROUTE quest_guide weekly_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>no
 ROUTE quest_guide world tap:90,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE quest_request arena_reward -
 ROUTE quest_request buy_arena tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE quest_request buy_dungeon tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE quest_request buy_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE quest_request buy_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE quest_request buy_monster tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3473,6 +3837,8 @@ ROUTE quest_request profile tap:90,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE quest_request settings tap:90,1522>menu;tap:450,1370>settings
 ROUTE quest_request user tap:90,1522>menu;tap:290,1370>user
 ROUTE quest_request daily_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE quest_request dungeon_list tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE quest_request dungeon_room tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE quest_request material tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE quest_request realm_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE quest_request realm_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3524,6 +3890,7 @@ ROUTE quest_request weekly_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>
 ROUTE quest_request world tap:90,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE quest_weekly arena_reward -
 ROUTE quest_weekly buy_arena tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE quest_weekly buy_dungeon tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE quest_weekly buy_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE quest_weekly buy_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE quest_weekly buy_monster tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3537,6 +3904,8 @@ ROUTE quest_weekly profile tap:90,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE quest_weekly settings tap:90,1522>menu;tap:450,1370>settings
 ROUTE quest_weekly user tap:90,1522>menu;tap:290,1370>user
 ROUTE quest_weekly daily_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE quest_weekly dungeon_list tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE quest_weekly dungeon_room tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE quest_weekly material tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE quest_weekly realm_gold tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE quest_weekly realm_iron tap:90,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3588,6 +3957,7 @@ ROUTE quest_weekly weekly_event tap:90,1522>menu;tap:60,1522>home;tap:270,1530>n
 ROUTE quest_weekly world tap:90,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE rank arena_reward -
 ROUTE rank buy_arena key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE rank buy_dungeon key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE rank buy_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE rank buy_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE rank buy_monster key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3601,6 +3971,8 @@ ROUTE rank profile key:4>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE rank settings key:4>menu;tap:450,1370>settings
 ROUTE rank user key:4>menu;tap:290,1370>user
 ROUTE rank daily_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE rank dungeon_list key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE rank dungeon_room key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE rank material key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE rank realm_gold key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE rank realm_iron key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3652,6 +4024,7 @@ ROUTE rank weekly_event key:4>menu;tap:60,1522>home;tap:270,1530>note;tap:710,12
 ROUTE rank world key:4>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE shop arena_reward -
 ROUTE shop buy_arena tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE shop buy_dungeon tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE shop buy_gold tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE shop buy_iron tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE shop buy_monster tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3665,6 +4038,8 @@ ROUTE shop profile tap:60,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE shop settings tap:60,1522>menu;tap:450,1370>settings
 ROUTE shop user tap:60,1522>menu;tap:290,1370>user
 ROUTE shop daily_event tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE shop dungeon_list tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE shop dungeon_room tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE shop material tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE shop realm_gold tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE shop realm_iron tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3716,6 +4091,7 @@ ROUTE shop weekly_event tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:
 ROUTE shop world tap:60,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE shop_charge arena_reward -
 ROUTE shop_charge buy_arena tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE shop_charge buy_dungeon tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE shop_charge buy_gold tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE shop_charge buy_iron tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE shop_charge buy_monster tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3729,6 +4105,8 @@ ROUTE shop_charge profile tap:60,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE shop_charge settings tap:60,1522>menu;tap:450,1370>settings
 ROUTE shop_charge user tap:60,1522>menu;tap:290,1370>user
 ROUTE shop_charge daily_event tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE shop_charge dungeon_list tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE shop_charge dungeon_room tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE shop_charge material tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE shop_charge realm_gold tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE shop_charge realm_iron tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3780,6 +4158,7 @@ ROUTE shop_charge weekly_event tap:60,1522>menu;tap:60,1522>home;tap:270,1530>no
 ROUTE shop_charge world tap:60,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE shop_month arena_reward -
 ROUTE shop_month buy_arena tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE shop_month buy_dungeon tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE shop_month buy_gold tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE shop_month buy_iron tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE shop_month buy_monster tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3793,6 +4172,8 @@ ROUTE shop_month profile tap:60,1522>menu;tap:60,1522>home;tap:60,70>profile
 ROUTE shop_month settings tap:60,1522>menu;tap:450,1370>settings
 ROUTE shop_month user tap:60,1522>menu;tap:290,1370>user
 ROUTE shop_month daily_event tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE shop_month dungeon_list tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE shop_month dungeon_room tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE shop_month material tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE shop_month realm_gold tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE shop_month realm_iron tap:60,1522>menu;tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3844,6 +4225,7 @@ ROUTE shop_month weekly_event tap:60,1522>menu;tap:60,1522>home;tap:270,1530>not
 ROUTE shop_month world tap:60,1522>menu;tap:60,1522>home;tap:810,1530>world
 ROUTE shop_trade arena_reward -
 ROUTE shop_trade buy_arena tap:90,1524>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE shop_trade buy_dungeon tap:90,1524>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE shop_trade buy_gold tap:90,1524>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE shop_trade buy_iron tap:90,1524>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE shop_trade buy_monster tap:90,1524>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3857,6 +4239,8 @@ ROUTE shop_trade profile tap:90,1524>home;tap:60,70>profile
 ROUTE shop_trade settings tap:90,1524>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE shop_trade user tap:90,1524>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE shop_trade daily_event tap:90,1524>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE shop_trade dungeon_list tap:90,1524>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE shop_trade dungeon_room tap:90,1524>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE shop_trade material tap:90,1524>home;tap:270,1530>note;tap:260,1280>material
 ROUTE shop_trade realm_gold tap:90,1524>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE shop_trade realm_iron tap:90,1524>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3908,6 +4292,7 @@ ROUTE shop_trade weekly_event tap:90,1524>home;tap:270,1530>note;tap:710,1230>we
 ROUTE shop_trade world tap:90,1524>home;tap:810,1530>world
 ROUTE stairs arena_reward -
 ROUTE stairs buy_arena key:4>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE stairs buy_dungeon key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE stairs buy_gold key:4>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE stairs buy_iron key:4>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE stairs buy_monster key:4>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3921,6 +4306,8 @@ ROUTE stairs profile key:4>note;tap:450,1530>home;tap:60,70>profile
 ROUTE stairs settings key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE stairs user key:4>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE stairs daily_event key:4>note;tap:710,820>daily_event
+ROUTE stairs dungeon_list key:4>note;tap:260,400>dungeon_list
+ROUTE stairs dungeon_room key:4>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE stairs material key:4>note;tap:260,1280>material
 ROUTE stairs realm_gold key:4>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE stairs realm_iron key:4>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -3972,6 +4359,7 @@ ROUTE stairs weekly_event key:4>note;tap:710,1230>weekly_event
 ROUTE stairs world key:4>note;tap:810,1530>world
 ROUTE visit arena_reward -
 ROUTE visit buy_arena tap:60,1522>home;tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE visit buy_dungeon tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE visit buy_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE visit buy_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE visit buy_monster tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -3985,6 +4373,8 @@ ROUTE visit profile tap:60,1522>home;tap:60,70>profile
 ROUTE visit settings tap:60,1522>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE visit user tap:60,1522>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE visit daily_event tap:60,1522>home;tap:270,1530>note;tap:710,820>daily_event
+ROUTE visit dungeon_list tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE visit dungeon_room tap:60,1522>home;tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE visit material tap:60,1522>home;tap:270,1530>note;tap:260,1280>material
 ROUTE visit realm_gold tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE visit realm_iron tap:60,1522>home;tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -4036,6 +4426,7 @@ ROUTE visit weekly_event tap:60,1522>home;tap:270,1530>note;tap:710,1230>weekly_
 ROUTE visit world tap:60,1522>home;tap:810,1530>world
 ROUTE weekly_event arena_reward -
 ROUTE weekly_event buy_arena tap:60,1522>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE weekly_event buy_dungeon tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE weekly_event buy_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE weekly_event buy_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE weekly_event buy_monster tap:60,1522>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -4049,6 +4440,8 @@ ROUTE weekly_event profile tap:60,1522>note;tap:450,1530>home;tap:60,70>profile
 ROUTE weekly_event settings tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE weekly_event user tap:60,1522>note;tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE weekly_event daily_event tap:60,1522>note;tap:710,820>daily_event
+ROUTE weekly_event dungeon_list tap:60,1522>note;tap:260,400>dungeon_list
+ROUTE weekly_event dungeon_room tap:60,1522>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE weekly_event material tap:60,1522>note;tap:260,1280>material
 ROUTE weekly_event realm_gold tap:60,1522>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE weekly_event realm_iron tap:60,1522>note;tap:260,1280>material;tap:230,430>realm_iron
@@ -4100,6 +4493,7 @@ ROUTE weekly_event weekly_event =
 ROUTE weekly_event world tap:60,1522>note;tap:810,1530>world
 ROUTE world arena_reward -
 ROUTE world buy_arena tap:270,1530>note;tap:260,990>contest;tap:590,330>arena;tap:734,66>buy_arena
+ROUTE world buy_dungeon tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room;tap:644,1291>buy_dungeon
 ROUTE world buy_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold;tap:862,66>buy_gold
 ROUTE world buy_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron;tap:862,66>buy_iron
 ROUTE world buy_monster tap:270,1530>note;tap:260,1280>material;tap:230,1060>realm_monster;tap:862,66>buy_monster
@@ -4113,6 +4507,8 @@ ROUTE world profile tap:450,1530>home;tap:60,70>profile
 ROUTE world settings tap:450,1530>home;tap:830,1258>menu;tap:450,1370>settings
 ROUTE world user tap:450,1530>home;tap:830,1258>menu;tap:290,1370>user
 ROUTE world daily_event tap:270,1530>note;tap:710,820>daily_event
+ROUTE world dungeon_list tap:270,1530>note;tap:260,400>dungeon_list
+ROUTE world dungeon_room tap:270,1530>note;tap:260,400>dungeon_list;tap:450,790>dungeon_room
 ROUTE world material tap:270,1530>note;tap:260,1280>material
 ROUTE world realm_gold tap:270,1530>note;tap:260,1280>material;tap:670,430>realm_gold
 ROUTE world realm_iron tap:270,1530>note;tap:260,1280>material;tap:230,430>realm_iron

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Sxs.Core.Homework;
 using Sxs.Core.Run;
 using Xunit;
@@ -8,27 +7,12 @@ namespace Sxs.Tests;
 /// <summary>「대신 하기」 카드의 고르기 · 전체 선택: 확인한 숙제만 · 고른 것과 사는 목록이 같음 · 전체 선택이 사는 것을 넓히지 않음.</summary>
 public sealed class HomeworkPickTests
 {
-    private static readonly HomeworkTable T = HomeworkTableTests.Real;
+    private static readonly HomeworkTable T = HomeworkTables.Locked;     // 결투장만 고를 수 있는 표
     private static readonly DateTime Now = new(2026, 12, 12, 16, 20, 0);
     private static HomeworkToday Empty => HomeworkTodo.For(null, Now, T.ResetHour);
     private static readonly HomeworkSettings Heavy = HomeworkPlan.ChooseTier(T, new HomeworkSettings(), "heavy");
 
-    /// <summary>시험에만 쓰는 표: 실제 표에서 흐름을 다 「확인함」 으로 바꾼 것 (실제 표 · 앱은 그대로).</summary>
-    private static HomeworkTable AllVerified()
-    {
-        string dir = Path.Combine(Path.GetTempPath(), "sxs-hwv-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            string text = File.ReadAllText(Path.Combine(Paint.DataDir, HomeworkTable.FileName));
-            File.WriteAllText(Path.Combine(dir, HomeworkTable.FileName), Regex.Replace(text, @"verified = false", "verified = true"));
-            return HomeworkTable.Load(dir);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
+    private static HomeworkTable AllVerified() => HomeworkTables.AllVerified;
 
     private static string[] Ids(IEnumerable<BuyRequest> requests) => requests.Select(r => r.Item).ToArray();
 
@@ -36,7 +20,7 @@ public sealed class HomeworkPickTests
     public void 줄은_대신_하는_흐름이_있는_숙제만_표_순서대로_확인_전은_못_고른다()
     {
         var picks = HomeworkAutoViews.Picks(T, Heavy, Empty);
-        Assert.Equal(["realm_iron", "realm_gold", "realm_monster", "realm_sand", "arena_ticket", "guild_donate"], picks.Rows.Select(r => r.Id));
+        Assert.Equal(["realm_iron", "realm_gold", "realm_monster", "realm_sand", "dungeon_extra", "arena_ticket", "guild_donate"], picks.Rows.Select(r => r.Id));
         Assert.Equal(["arena_ticket"], picks.Rows.Where(r => r.CanPick).Select(r => r.Id));
         Assert.All(picks.Rows.Where(r => !r.CanPick), r => Assert.Equal(("확인 전", false, false), (r.Detail, r.Picked, r.Runs)));
         var arena = picks.Rows.Single(r => r.Id == "arena_ticket");
@@ -87,14 +71,14 @@ public sealed class HomeworkPickTests
         var today = HomeworkTodo.Set(t, s, HomeworkTodo.For(null, Now, t.ResetHour), "realm_iron", done: true, Now);
 
         var picks = HomeworkAutoViews.Picks(t, s, today);
-        Assert.Equal((PickAllState.All, 6, 6), (picks.All, picks.Picked, picks.Pickable));
+        Assert.Equal((PickAllState.All, 7, 7), (picks.All, picks.Picked, picks.Pickable));
         Assert.Equal(Ids(HomeworkPlan.AutoRequests(t, s, today)), picks.Rows.Where(r => r.Runs).Select(r => r.Id));
-        Assert.Equal(["realm_gold", "realm_monster", "arena_ticket"], picks.Rows.Where(r => r.Runs).Select(r => r.Id));
-        Assert.Equal(["했어요", "620 루나", "620 루나", "횟수 0", "115 루나", "길드 없음"], picks.Rows.Select(r => r.Detail));
+        Assert.Equal(["realm_gold", "realm_monster", "dungeon_extra", "arena_ticket"], picks.Rows.Where(r => r.Runs).Select(r => r.Id));
+        Assert.Equal(["했어요", "620 루나", "620 루나", "횟수 0", "250 루나", "115 루나", "길드 없음"], picks.Rows.Select(r => r.Detail));
 
         // 하나만 풀면 「일부」
         var some = HomeworkAutoViews.Picks(t, HomeworkPlan.SetAutoBuy(t, s, "realm_gold", false), today);
-        Assert.Equal((PickAllState.Some, 5), (some.All, some.Picked));
+        Assert.Equal((PickAllState.Some, 6), (some.All, some.Picked));
     }
 
     [Fact]
@@ -103,21 +87,38 @@ public sealed class HomeworkPickTests
         var t = AllVerified();
         var s = HomeworkPlan.PickAll(t, HomeworkPlan.ChooseTier(t, new HomeworkSettings(), "heavy"), on: true);
         var requests = HomeworkPlan.AutoRequests(t, s);
-        Assert.Equal(6, requests.Count);
+        Assert.Equal(7, requests.Count);
         var snap = new MacroSnapshot(false, false, null, null, "", [], 0, 1) { Kind = MacroKind.Homework };
         var card = HomeworkAutoViews.Build(t, s, snap, canRun: true, requests, last: null, fresh: false);
         Assert.Equal(("confirm", "정말 살까요?"), (card.State, card.Title));
-        Assert.StartsWith("최대 2,965 루나 · ", card.Sub);     // 620 × 4 + 115 + 370
+        Assert.StartsWith("최대 3,215 루나 · ", card.Sub);     // 620 × 4 + 250 + 115 + 370
         var ready = HomeworkAutoViews.Build(t, s, snap, canRun: true, null, last: null, fresh: false);
-        Assert.Equal("고른 숙제 6개 · 최대 2,965 루나", ready.Title);
+        Assert.Equal("고른 숙제 7개 · 최대 3,215 루나", ready.Title);
     }
 
     [Fact]
     public void 나중에_확인되는_숙제는_고르지_않은_채로_나온다()
     {
-        var picked = HomeworkPlan.PickAll(T, Heavy, on: true);     // 오늘 표: 결투장만
+        var picked = HomeworkPlan.PickAll(T, Heavy, on: true);
         var later = HomeworkAutoViews.Picks(AllVerified(), picked, Empty);
         Assert.Equal(["arena_ticket"], later.Rows.Where(r => r.Picked).Select(r => r.Id));
-        Assert.Equal((PickAllState.Some, 1, 6), (later.All, later.Picked, later.Pickable));
+        Assert.Equal((PickAllState.Some, 1, 7), (later.All, later.Picked, later.Pickable));
+    }
+
+    /// <summary>지금 앱에 들어 있는 표: 흐름이 있는 숙제는 다 고를 수 있고, 사 본 적 없는 것은 「시험 중」 이라고 말한다.</summary>
+    [Fact]
+    public void 실제_표는_흐름이_있는_숙제를_다_고를_수_있고_시험_중이라고_알린다()
+    {
+        var real = HomeworkTableTests.Real;
+        var s = HomeworkPlan.PickAll(real, HomeworkPlan.ChooseTier(real, new HomeworkSettings(), "heavy"), on: true);
+        var picks = HomeworkAutoViews.Picks(real, s, Empty);
+        Assert.Equal((PickAllState.All, 7, 7), (picks.All, picks.Picked, picks.Pickable));
+        Assert.Equal(["arena_ticket"], picks.Rows.Where(r => !r.Detail.StartsWith("시험 중 · ", StringComparison.Ordinal)).Select(r => r.Id));
+        Assert.Contains("지켜봐 주세요", picks.Rows[0].Tip);
+
+        var snap = new MacroSnapshot(false, false, null, null, "", [], 0, 1) { Kind = MacroKind.Homework };
+        AutoCardView Confirm(HomeworkSettings h) => HomeworkAutoViews.Build(real, h, snap, canRun: true, HomeworkPlan.AutoRequests(real, h), last: null, fresh: false);
+        Assert.Contains("시험 중인 숙제", Confirm(s).Sub);
+        Assert.DoesNotContain("시험 중", Confirm(HomeworkPlan.SetAutoBuy(real, HomeworkPlan.PickAll(real, s, on: false), "arena_ticket", true)).Sub);
     }
 }

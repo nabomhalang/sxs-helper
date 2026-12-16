@@ -9,7 +9,7 @@ namespace Sxs.App;
 
 /// <summary>
 /// 게임 위에 뜨는 작은 한글 입력칸. 여기서는 윈도우의 한글 입력기가 그대로 돌아서, 에뮬레이터가 한글을 잘 못 받아도 쓸 수 있다.
-/// 쓴 글을 게임에 넣는 일은 <see cref="IChatPlatform.SendTextAsync"/> 가 한다 — 여기는 쓰고 · 닫는 것만.
+/// 쓴 글을 게임에 넣는 일은 <see cref="IChatPlatform.PasteAsync"/> 가 한다 — 여기는 쓰고 · 닫는 것만.
 /// </summary>
 public partial class KoreanBarWindow : Window
 {

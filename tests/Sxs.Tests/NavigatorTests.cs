@@ -15,6 +15,9 @@ internal sealed class AtlasGame
     public ScriptEmulator Emu { get; } = new();
     public string? Current { get; set; }
 
+    /// <summary>늘 있지는 않은 단추(지도의 marks)를 안 보이게.</summary>
+    public bool HideMarks { get; set; }
+
     /// <summary>눌러도 아무 일도 없음.</summary>
     public bool Stuck { get; set; }
 
@@ -30,7 +33,7 @@ internal sealed class AtlasGame
     public AtlasGame(string? start)
     {
         Current = start;
-        Emu.BeforeCapture = _ => Emu.Now = Draw(Current);
+        Emu.BeforeCapture = _ => Emu.Now = Draw(Current, HideMarks);
         Emu.OnPress = (x, y) =>
         {
             if (Extra?.Invoke(x, y) == true) return;
@@ -48,11 +51,12 @@ internal sealed class AtlasGame
         Moves.Add(Current ?? "?");
     }
 
-    public static Picture Draw(string? id)
+    public static Picture Draw(string? id, bool hideMarks = false)
     {
         var frame = Paint.Blank();
         if (id is null) return frame;
-        foreach (var piece in Map.Get(id)!.Need) frame = frame.With(piece.Picture, piece.X, piece.Y);
+        var screen = Map.Get(id)!;
+        foreach (var piece in screen.Need.Concat(hideMarks ? [] : screen.Marks.Values)) frame = frame.With(piece.Picture, piece.X, piece.Y);
         return frame;
     }
 

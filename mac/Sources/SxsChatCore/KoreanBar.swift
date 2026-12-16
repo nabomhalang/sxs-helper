@@ -6,7 +6,7 @@ import Foundation
 public enum KoreanBarPlan {
     public static let size = CGSize(width: 480, height: 52)
     /// 입력칸이 닫히고 게임 창이 다시 키보드를 받을 시간 (ms).
-    public static let focusMs = 250
+    public static let focusMs = 300
     /// 붙여 넣은 글이 게임 입력칸에 들어갈 시간 (ms).
     public static let pasteMs = 450
     /// 발송 버튼이 아직 다른 모습이면 조금 뒤 다시 본다 (ms · 모두 몇 번).
