@@ -14,6 +14,9 @@ public sealed record ChatSettings
     /// (<see cref="OldIme.RestartPending"/>). 다시 시작한 뒤에는 저절로 「적용됨」 으로 바뀐다.
     /// </summary>
     public DateTimeOffset? ImeChangedBoot { get; init; }
+
+    /// <summary>그 부팅에서 처음 바꾸기 전의 값 (켰다 끄면 부팅 때와 같아서 다시 시작할 일이 없다). 모르면 null.</summary>
+    public bool? ImeBefore { get; init; }
 }
 
 /// <summary>

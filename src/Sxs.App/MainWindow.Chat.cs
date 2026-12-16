@@ -56,9 +56,12 @@ public partial class MainWindow
         _imeError = "";
         try
         {
+            // 이 부팅에서 처음 바꾸는 것이면 바꾸기 전 값을 적어 둔다 (켰다 끄면 부팅 때 값으로 돌아온 것 → 다시 시작할 일 없음)
+            var boot = _chat.BootTime;
+            bool? before = OldIme.SameBoot(_settings.Chat.ImeChangedBoot, boot) ? _settings.Chat.ImeBefore : _chat.ReadOldIme();
             _chat.WriteOldIme(on);
             // 바꾼 때의 부팅 시각을 적어 둔다 — 다시 시작하기 전까지 「다시 시작해야 적용돼요」 를 보여 준다
-            Save(_settings with { Chat = _settings.Chat with { ImeChangedBoot = _chat.BootTime } });
+            Save(_settings with { Chat = _settings.Chat with { ImeChangedBoot = boot, ImeBefore = before } });
         }
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException or InvalidOperationException or NotSupportedException)
         {
@@ -163,7 +166,7 @@ public partial class MainWindow
         bool? ime = _chat.ReadOldIme();
         ImeToggle.IsEnabled = ime is not null;
         ImeToggle.IsChecked = ime == true;
-        bool pending = ime is not null && OldIme.RestartPending(_settings.Chat.ImeChangedBoot, _chat.BootTime);
+        bool pending = ime is not null && OldIme.RestartPending(_settings.Chat.ImeChangedBoot, _chat.BootTime, _settings.Chat.ImeBefore, ime);
         ImeRestartRow.Visibility = ImeRestartLine.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         string imeSub = _imeError.Length > 0 ? _imeError
             : ime is null ? "이 PC에서는 입력기 설정을 읽지 못했어요"

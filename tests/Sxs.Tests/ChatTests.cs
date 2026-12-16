@@ -193,6 +193,18 @@ public sealed class ChatTests : IDisposable
         Assert.False(OldIme.RestartPending(null, boot));                    // 이 앱에서 바꾼 적 없음
     }
 
+    [Fact]
+    public void 부팅_때_값으로_돌아오면_기다림_없음()
+    {
+        var boot = new DateTimeOffset(2026, 12, 16, 18, 29, 0, TimeSpan.FromHours(9));
+        Assert.True(OldIme.RestartPending(boot, boot, before: false, now: true));       // 껐던 것을 켬
+        Assert.False(OldIme.RestartPending(boot, boot, before: false, now: false));     // 켰다가 다시 끔
+        Assert.False(OldIme.RestartPending(boot, boot, before: true, now: true));       // 껐다가 다시 켬 (12-16 자기야 PC 모습)
+        Assert.True(OldIme.RestartPending(boot, boot, before: null, now: true));        // 그 전 값을 모름 → 바뀐 것으로
+        Assert.True(OldIme.RestartPending(boot, boot, before: true, now: null));        // 지금 값을 못 읽음 → 바뀐 것으로
+        Assert.False(OldIme.RestartPending(boot, boot.AddHours(1), before: false, now: true));   // 다시 시작함
+    }
+
     [Theory]
     [InlineData(26300, true)]
     [InlineData(22000, true)]
@@ -236,6 +248,7 @@ public sealed class ChatTests : IDisposable
             {
                 EnterSend = true,
                 ImeChangedBoot = boot,
+                ImeBefore = true,
                 Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = spot },
             },
         });
@@ -246,6 +259,7 @@ public sealed class ChatTests : IDisposable
         var back = new SettingsStore(File_).Load().Chat;
         Assert.True(back.EnterSend);
         Assert.Equal(boot, back.ImeChangedBoot);
+        Assert.True(back.ImeBefore);
         Assert.Equal(spot, back.Spots[ChatEmulators.BlueStacks]);
         Assert.Equal(Patch(42), back.Spots[ChatEmulators.BlueStacks].PatchBytes());
     }
