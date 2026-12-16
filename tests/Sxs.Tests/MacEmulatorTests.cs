@@ -25,7 +25,9 @@ public class EmulatorChoiceTests
     [InlineData("MuMu", HostOs.Mac, EmulatorKind.MuMuMac)]
     [InlineData("bluestacks", HostOs.Mac, EmulatorKind.BlueStacksMac)]
     [InlineData("ld", HostOs.Mac, EmulatorKind.MuMuMac)]          // 맥에는 LD 가 없다 → 기본
-    [InlineData("nox", HostOs.Windows, EmulatorKind.Ld)]          // 모르는 글자 → 기본
+    [InlineData("nox", HostOs.Mac, EmulatorKind.MuMuMac)]         // 녹스도
+    [InlineData("nox", HostOs.Windows, EmulatorKind.Nox)]
+    [InlineData("memu", HostOs.Windows, EmulatorKind.Ld)]         // 모르는 글자 → 기본
     public void 고른_글자와_컴퓨터로_종류를_정한다(string id, HostOs os, EmulatorKind want)
     {
         var s = new AppSettings { Emulator = new EmulatorSettings { Kind = id, Index = -3, MuMuDir = " /Apps/MuMu.app " } };

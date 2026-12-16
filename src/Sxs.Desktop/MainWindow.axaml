@@ -705,7 +705,24 @@
                   </StackPanel>
                 </Border>
                 <TextBlock x:Name="PermFoot" Classes="Foot" Margin="4,9,4,0"
-                           Text="권한은 엔터로 보내기에만 써요. 던전 · 일일 숙제는 권한이 없어도 돼요. 앱을 새 버전으로 바꾸면 맥이 다시 물어볼 수 있어요."/>
+                           Text="권한은 이 화면의 기능에만 써요. 던전 · 일일 숙제는 권한이 없어도 돼요. 앱을 새 버전으로 바꾸면 맥이 다시 물어볼 수 있어요."/>
+
+                <TextBlock Text="한글 입력" Classes="GroupHead" Margin="4,20,0,7"/>
+                <Border Classes="Group">
+                  <Border Classes="Row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="한글 입력칸" Classes="RowTitle"/>
+                        <TextBlock x:Name="BarSub" Text="게임에서 한글이 안 써지거나 겹칠 때 켜요" Classes="RowSub" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <CheckBox x:Name="BarToggle" Grid.Column="1" Theme="{StaticResource Switch}" VerticalAlignment="Center" AutomationProperties.Name="한글 입력칸"/>
+                    </Grid>
+                  </Border>
+                </Border>
+                <TextBlock Classes="Foot" Margin="4,9,4,0"
+                           Text="쓰는 법: 게임의 채팅 입력칸을 한 번 누르고 ⌥ Option + Enter 를 누르면 게임 위에 작은 입력칸이 떠요. 거기에 쓰고 Enter 를 누르면 게임에 붙여 넣고, 발송 버튼을 지정해 뒀으면 보내기까지 해요."/>
+                <TextBlock Classes="Foot" Margin="4,8,4,0"
+                           Text="쓴 글은 클립보드에 남아요. 게임에 안 들어갔으면 입력칸에서 ⌘V 를 눌러 보세요. 블루스택 에어는 5.21.790 부터 글자가 겹쳐 들어가는 문제를 고쳤다고 하니 먼저 업데이트해 주세요."/>
               </StackPanel>
 
               <StackPanel Grid.Column="2">
@@ -835,6 +852,7 @@
                   </StackPanel>
                 </Border>
                 <TextBlock x:Name="EmuFoot" Classes="Foot" Margin="4,9,4,0"/>
+                <TextBlock Classes="Foot" Margin="4,8,4,0" Text="LD플레이어 · 녹스는 윈도우에서만 고를 수 있어요. 애플 칩 맥에서 도는 판이 없어요."/>
 
                 <TextBlock Text="저장 위치" Classes="GroupHead" Margin="4,20,0,7"/>
                 <Border Classes="Group">

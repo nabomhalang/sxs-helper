@@ -653,6 +653,8 @@ internal static class Headless
             Kept("mumu");
             Emu("emu-bluestacks", "bluestacks", "emu=bluestacks", "name=블루스택", "folder=False", "foot=[블루스택");
             Kept("bluestacks");
+            Emu("emu-nox", "nox", "emu=nox", "name=녹스", "folder=False", "foot=[녹스");
+            Kept("nox");
             Emu("emu-ld", "ld", "emu=ld", "name=LD플레이어 9", "folder=True", "foot=[LD플레이어 9");
             Kept("ld");
             void Kept(string want)

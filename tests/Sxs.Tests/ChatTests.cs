@@ -36,6 +36,8 @@ public sealed class ChatTests : IDisposable
     [InlineData("MuMuPlayer", ChatEmulators.MuMu)]
     [InlineData("MuMuNxDevice", ChatEmulators.MuMu)]
     [InlineData("NemuPlayer", ChatEmulators.MuMu)]
+    [InlineData("Nox", ChatEmulators.Nox)]
+    [InlineData("NoxVMHandle", null)]
     [InlineData("notepad", null)]
     [InlineData("SxsHelper", null)]
     [InlineData("", null)]

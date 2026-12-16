@@ -9,7 +9,7 @@ enum Diagnostics {
         let os = ProcessInfo.processInfo.operatingSystemVersionString
         lines.append("sxs-mac-helper \(AppInfo.version) · macOS \(os)")
         lines.append("권한 손쉬운사용=\(Permissions.accessibility ? "허용" : "없음") 화면기록=\(Permissions.screen ? "허용" : "없음")")
-        lines.append("설정 \(settingsPath) 엔터=\(settings.enterSend ? "켬" : "끔")")
+        lines.append("설정 \(settingsPath) 엔터=\(settings.enterSend ? "켬" : "끔") 한글입력칸=\(settings.koreanBar ? "켬" : "끔")")
         for (key, spot) in settings.spots.sorted(by: { $0.key < $1.key }) {
             lines.append(String(format: "자리 %@ v%d %dx%d @%.3f,%.3f %@ (%@)", key, spot.version, spot.width, spot.height, spot.x, spot.y,
                                 GameArea.aspectLabel(spot.aspect), spot.app))

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import XCTest
 @testable import SxsChatCore
@@ -307,6 +308,42 @@ final class EnterFilterTests: XCTestCase {
     }
 }
 
+final class KoreanBarTests: XCTestCase {
+    private let screen = CGRect(x: 0, y: 25, width: 1728, height: 1060)
+
+    func test보낼_글을_한_줄로() {
+        XCTAssertEqual(KoreanBarPlan.clean("  안녕하세요 \n 반가워요 "), "안녕하세요   반가워요")
+        XCTAssertEqual(KoreanBarPlan.clean("ㅎㅇ"), "ㅎㅇ")
+        XCTAssertNil(KoreanBarPlan.clean(" \n "))
+        XCTAssertNil(KoreanBarPlan.clean(""))
+    }
+
+    func test창_아래에_자리가_있으면_바로_아래_가운데() {
+        let game = CGRect(x: 200, y: 100, width: 1000, height: 600)
+        let p = KoreanBarPlan.origin(game: game, screen: screen)
+        XCTAssertEqual(p, CGPoint(x: 700 - KoreanBarPlan.size.width / 2, y: 708))
+    }
+
+    func test전체_화면이면_창_안_위쪽() {
+        let game = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+        let p = KoreanBarPlan.origin(game: game, screen: screen)
+        XCTAssertTrue(CGRect(origin: p, size: KoreanBarPlan.size).minY < 200)
+        XCTAssertTrue(screen.contains(CGRect(origin: p, size: KoreanBarPlan.size)))
+    }
+
+    func test구석에_걸친_창이어도_화면_안() {
+        for game in [CGRect(x: -700, y: 900, width: 800, height: 450), CGRect(x: 1600, y: -50, width: 800, height: 450), CGRect(x: 100, y: 1000, width: 200, height: 120)] {
+            let box = CGRect(origin: KoreanBarPlan.origin(game: game, screen: screen), size: KoreanBarPlan.size)
+            XCTAssertTrue(screen.contains(box), "\(game) → \(box)")
+        }
+    }
+
+    func test최근_줄의_말() {
+        XCTAssertEqual(barNote(.press, app: "BlueStacks"), "한글 입력칸에서 보냈어요")
+        XCTAssertTrue(barNote(.different, app: "BlueStacks").hasPrefix("붙여 넣었지만"))
+    }
+}
+
 final class SettingsTests: XCTestCase {
     private func temp() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("sxs-chat-\(UUID().uuidString)").appendingPathComponent("mac-chat.json")
@@ -315,7 +352,7 @@ final class SettingsTests: XCTestCase {
     func test저장하고_다시_읽는다() throws {
         let store = SettingsStore(url: temp())
         let spot = SendSpot(x: 0.9, y: 0.8, width: 640, height: 360, patch: Data([1, 2, 3]).base64EncodedString(), aspect: 16.0 / 9, app: "블루스택 에어")
-        let settings = ChatSettings(enterSend: true, spots: ["com.bluestacks.air": spot])
+        let settings = ChatSettings(enterSend: true, koreanBar: true, spots: ["com.bluestacks.air": spot])
         try store.save(settings)
         XCTAssertEqual(store.load(), settings)
     }

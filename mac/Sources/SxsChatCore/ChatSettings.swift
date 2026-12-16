@@ -1,18 +1,21 @@
 import Foundation
 
-/// Mac 채팅 설정: 엔터로 보내기 켜짐 · 앱(번들 id)마다 발송 버튼 자리.
+/// Mac 채팅 설정: 엔터로 보내기 · 한글 입력칸 켜짐 · 앱(번들 id)마다 발송 버튼 자리.
 public struct ChatSettings: Codable, Equatable, Sendable {
     public var enterSend: Bool
+    public var koreanBar: Bool
     public var spots: [String: SendSpot]
 
-    public init(enterSend: Bool = false, spots: [String: SendSpot] = [:]) {
+    public init(enterSend: Bool = false, koreanBar: Bool = false, spots: [String: SendSpot] = [:]) {
         self.enterSend = enterSend
+        self.koreanBar = koreanBar
         self.spots = spots
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         enterSend = (try? c.decode(Bool.self, forKey: .enterSend)) ?? false
+        koreanBar = (try? c.decode(Bool.self, forKey: .koreanBar)) ?? false
         spots = (try? c.decode([String: SendSpot].self, forKey: .spots)) ?? [:]
     }
 }

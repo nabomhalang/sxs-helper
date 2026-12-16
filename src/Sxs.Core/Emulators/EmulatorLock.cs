@@ -11,6 +11,7 @@ public static class EmulatorLock
     {
         EmulatorKind.MuMu or EmulatorKind.MuMuMac => $@"Global\sxs-macro-mumu-{options.Index}",
         EmulatorKind.BlueStacks or EmulatorKind.BlueStacksMac => $@"Global\sxs-macro-bluestacks-{options.Index}",
+        EmulatorKind.Nox => $@"Global\sxs-macro-nox-{options.Index}",
         _ => @"Global\sxs-macro-ld",
     };
 

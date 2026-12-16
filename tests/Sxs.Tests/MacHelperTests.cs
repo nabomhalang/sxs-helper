@@ -91,7 +91,7 @@ public sealed class MacHelperTests : IDisposable
     public void 이상한_답은_빈_목록(string json) => Assert.Empty(MacTextEngine.Parse(json));
 
     private const string StateLine =
-        """{"accessibility":true,"asked":false,"countdown":2,"enter":true,"ev":"state","last":"21:04:09 · 보냈어요","lastVerdict":"press","pickDone":"","pickError":"","picking":false,"saveError":"","screen":false,"sent":3,"settingsPath":"/x/mac-chat.json","skipped":1,"spots":[{"app":"BlueStacks Air","label":"BlueStacks Air · 16:9 화면","ok":true}]}""";
+        """{"accessibility":true,"asked":false,"bar":true,"barError":"까닭","countdown":2,"enter":true,"ev":"state","last":"21:04:09 · 보냈어요","lastVerdict":"press","pickDone":"","pickError":"","picking":false,"saveError":"","screen":false,"sent":3,"settingsPath":"/x/mac-chat.json","skipped":1,"spots":[{"app":"BlueStacks Air","label":"BlueStacks Air · 16:9 화면","ok":true}]}""";
 
     [Fact]
     public async Task 채팅_상태와_시킬_일()
@@ -114,16 +114,19 @@ public sealed class MacHelperTests : IDisposable
         Assert.False(s.Screen);
         Assert.False(s.Permitted);
         Assert.Equal(2, s.Countdown);
+        Assert.True(s.KoreanBar);
+        Assert.Equal("까닭", s.BarError);
         Assert.True(s.LastSent);
         Assert.Equal((3, 1), (s.Sent, s.Skipped));
         Assert.Equal("BlueStacks Air · 16:9 화면", Assert.Single(s.Spots).Label);
 
         chat.SetEnterSend(false);
+        chat.SetKoreanBar(true);
         chat.Pick();
         chat.AskScreen();
         Assert.Equal("진단 글", await chat.DiagnosticsAsync());
-        string[] want = ["""{"op":"enter","on":false}""", """{"op":"pick"}""", """{"op":"ask","what":"screen"}""", """{"op":"diag"}"""];
-        Assert.True(Until(() => File.Exists(log) && File.ReadAllLines(log).Length >= 4));
+        string[] want = ["""{"op":"enter","on":false}""", """{"op":"bar","on":true}""", """{"op":"pick"}""", """{"op":"ask","what":"screen"}""", """{"op":"diag"}"""];
+        Assert.True(Until(() => File.Exists(log) && File.ReadAllLines(log).Length >= 5));
         Assert.Equal(want, File.ReadAllLines(log));
         Assert.Equal("", chat.Problem);
     }

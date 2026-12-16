@@ -399,7 +399,7 @@ public partial class MainWindow : Window
         else if (NavChat.IsChecked == true)
         {
             PageTitle.Text = "채팅";
-            sub = "엔터로 채팅 보내기 · 맥 권한";
+            sub = "한글 입력칸 · 엔터로 채팅 보내기";
         }
         else if (NavMap.IsChecked == true)
         {

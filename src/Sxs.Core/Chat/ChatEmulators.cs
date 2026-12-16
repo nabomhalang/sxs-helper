@@ -6,6 +6,7 @@ public static class ChatEmulators
     public const string BlueStacks = "bluestacks";
     public const string Ld = "ld";
     public const string MuMu = "mumu";
+    public const string Nox = "nox";
 
     private static readonly (string Process, string Id)[] Known =
     [
@@ -14,6 +15,7 @@ public static class ChatEmulators
         ("MuMuPlayer", MuMu),
         ("MuMuNxDevice", MuMu),
         ("NemuPlayer", MuMu),
+        ("Nox", Nox),
     ];
 
     /// <summary>프로세스 이름(확장자 없이)이 에뮬레이터면 그 id, 아니면 null.</summary>
@@ -31,9 +33,10 @@ public static class ChatEmulators
         BlueStacks => "블루스택",
         Ld => "LD플레이어",
         MuMu => "MuMu",
+        Nox => "녹스",
         _ => id,
     };
 
     /// <summary>창에 보일 순서.</summary>
-    public static readonly IReadOnlyList<string> Order = [BlueStacks, Ld, MuMu];
+    public static readonly IReadOnlyList<string> Order = [BlueStacks, Ld, MuMu, Nox];
 }

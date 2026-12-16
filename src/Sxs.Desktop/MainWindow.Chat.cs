@@ -9,7 +9,7 @@ using Sxs.Core.Mac;
 namespace Sxs.Desktop;
 
 /// <summary>
-/// 채팅 화면 (맥): 권한 둘(손쉬운 사용 · 화면 기록) · 엔터로 보내기 · 발송 버튼 자리 · 최근 · 진단 복사.
+/// 채팅 화면 (맥): 권한 둘(손쉬운 사용 · 화면 기록) · 한글 입력칸 · 엔터로 보내기 · 발송 버튼 자리 · 최근 · 진단 복사.
 /// 엔터 보기 · 누르기 · 화면 찍기는 맥 일꾼(<see cref="MacChat"/>)이 하고, 여기는 일꾼이 알려 준 상태만 그린다.
 /// </summary>
 public partial class MainWindow
@@ -21,6 +21,7 @@ public partial class MainWindow
     private void InitChat()
     {
         EnterToggle.Click += (_, _) => { if (!_filling) _chat.SetEnterSend(EnterToggle.IsChecked == true); };
+        BarToggle.Click += (_, _) => { if (!_filling) _chat.SetKoreanBar(BarToggle.IsChecked == true); };
         SpotBtn.Click += (_, _) =>
         {
             if (_chat.State.Countdown is not null) _chat.CancelPick();
@@ -58,8 +59,9 @@ public partial class MainWindow
         bool keep = _filling;
         _filling = true;
         EnterToggle.IsChecked = s.EnterSend;
+        BarToggle.IsChecked = s.KoreanBar;
         _filling = keep;
-        EnterToggle.IsEnabled = !dead;
+        EnterToggle.IsEnabled = BarToggle.IsEnabled = !dead;
 
         var (enter, enterColor) = dead ? (_chat.Problem, "Red")
             : !s.EnterSend ? ("게임 채팅에서 엔터를 누르면 발송 버튼을 대신 눌러요", "Muted")
@@ -68,6 +70,13 @@ public partial class MainWindow
             : !s.Screen ? ("화면 기록을 허용해야 움직여요", "Orange")
             : ("켜져 있어요 · 게임 창에서 엔터를 누르면 보내요", "Green");
         Say(EnterSub, enter, enterColor);
+
+        var (bar, barColor) = dead ? (_chat.Problem, "Red")
+            : !s.KoreanBar ? ("게임에서 한글이 안 써지거나 겹칠 때 켜요", "Muted")
+            : !s.Accessibility ? ("손쉬운 사용을 허용해야 움직여요", "Orange")
+            : s.BarError.Length > 0 ? (s.BarError, "Red")
+            : ("켜져 있어요 · 게임 창에서 ⌥ Enter 를 누르면 떠요", "Green");
+        Say(BarSub, bar, barColor);
 
         var (spot, spotColor) = s.Countdown is { } n ? ($"{n}초 뒤에 지정해요 · 마우스를 발송 버튼 위에 올려 두세요", "AccentText")
             : s.Picking ? ("지정하는 중이에요", "AccentText")
@@ -130,7 +139,7 @@ public partial class MainWindow
 
     /// <summary>채팅 화면의 칸들을 한 줄로 (창 없이 시험할 때).</summary>
     internal string DescribeChat() =>
-        $"ax={AxOk.IsVisible} screen={ScreenOk.IsVisible} relaunch={RelaunchRow.IsVisible} enter={EnterToggle.IsChecked}:{EnterToggle.IsEnabled} enterSub=[{Plain(EnterSub)}] " +
+        $"ax={AxOk.IsVisible} screen={ScreenOk.IsVisible} relaunch={RelaunchRow.IsVisible} enter={EnterToggle.IsChecked}:{EnterToggle.IsEnabled} enterSub=[{Plain(EnterSub)}] bar={BarToggle.IsChecked}:{BarToggle.IsEnabled} barSub=[{Plain(BarSub)}] " +
         $"spot=[{Plain(SpotText)}] btn={SpotBtn.Content}:{SpotBtn.IsEnabled} clear={SpotClearBtn.IsVisible} last=[{SendLast.Text}] count=[{SendCount.Text}]";
 
     private void PressChat(string what)
@@ -142,6 +151,11 @@ public partial class MainWindow
                 if (!EnterToggle.IsEnabled) return;
                 EnterToggle.IsChecked = EnterToggle.IsChecked != true;
                 EnterToggle.RaiseEvent(click);
+                break;
+            case "bar":
+                if (!BarToggle.IsEnabled) return;
+                BarToggle.IsChecked = BarToggle.IsChecked != true;
+                BarToggle.RaiseEvent(click);
                 break;
             case "spot": if (SpotBtn.IsEnabled) SpotBtn.RaiseEvent(click); break;
             case "clear": if (SpotClearBtn.IsVisible) SpotClearBtn.RaiseEvent(click); break;
@@ -173,6 +187,7 @@ internal sealed class NoChat(MacChatState? state = null, string problem = "") : 
     }
 
     public void SetEnterSend(bool on) => Did("enter:" + on, State with { EnterSend = on });
+    public void SetKoreanBar(bool on) => Did("bar:" + on, State with { KoreanBar = on });
     public void Pick() => Did("pick", State with { Countdown = 3, PickError = "", PickDone = "" });
     public void CancelPick() => Did("cancel", State with { Countdown = null });
     public void ClearSpots() => Did("clear", State with { Spots = [], PickDone = "" });

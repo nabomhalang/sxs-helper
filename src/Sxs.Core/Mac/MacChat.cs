@@ -16,6 +16,12 @@ public sealed record MacChatState
 
     public bool EnterSend { get; init; }
 
+    /// <summary>한글 입력칸 (게임 위에 뜨는 작은 칸 → 붙여 넣기).</summary>
+    public bool KoreanBar { get; init; }
+
+    /// <summary>한글 입력칸 단축키를 못 맡은 까닭 (없으면 빈칸).</summary>
+    public string BarError { get; init; } = "";
+
     /// <summary>발송 버튼 자리를 찍을 때까지 남은 초. 세고 있지 않으면 null.</summary>
     public int? Countdown { get; init; }
 
@@ -54,6 +60,8 @@ public sealed record MacChatState
             Accessibility = Flag(root, "accessibility"),
             Screen = Flag(root, "screen"),
             EnterSend = Flag(root, "enter"),
+            KoreanBar = Flag(root, "bar"),
+            BarError = Text(root, "barError"),
             Countdown = root.TryGetProperty("countdown", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : null,
             Picking = Flag(root, "picking"),
             PickError = Text(root, "pickError"),
@@ -90,6 +98,7 @@ public interface IMacChat : IDisposable
     event Action? Changed;
 
     void SetEnterSend(bool on);
+    void SetKoreanBar(bool on);
     void Pick();
     void CancelPick();
     void ClearSpots();
@@ -198,6 +207,7 @@ public sealed class MacChat : IMacChat
     }
 
     public void SetEnterSend(bool on) => Send(new { op = "enter", on });
+    public void SetKoreanBar(bool on) => Send(new { op = "bar", on });
     public void Pick() => Send(new { op = "pick" });
     public void CancelPick() => Send(new { op = "cancel" });
     public void ClearSpots() => Send(new { op = "clear" });

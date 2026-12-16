@@ -1,6 +1,6 @@
 # 맥 판 (src/Sxs.Desktop + mac/): 시험 → 단추 점검 → .app 으로 묶기 → 켜지는지 · 글자 읽기 · 창 그림.
-# v0.10.0-beta.1 꼴 태그면 여기까지 다 통과한 묶음을 「시험판(pre-release)」 으로 Releases 에 올린다.
-# 시험판은 「가장 새 릴리스」 가 되지 않는다 → 윈도우 앱의 업데이트 확인에는 안 잡힌다.
+# v0.10.0-beta.1 꼴 태그면 윈도우 설치 파일도 같이 묶어서, 둘 다 통과했을 때만 「시험판(pre-release)」 으로 Releases 에 올린다.
+# 시험판은 「가장 새 릴리스」 가 되지 않는다 → 정식판을 쓰는 윈도우 앱의 업데이트 확인에는 안 잡힌다.
 name: mac
 
 on:
@@ -121,6 +121,15 @@ jobs:
           sleep 3
           if pgrep -fl 'sxs-mac-helper --serve'; then echo "앱이 꺼졌는데 일꾼이 남았어요"; exit 1; fi
 
+      - name: 한글 입력칸 · 엔터로 보내기를 진짜 키보드로 끝까지 (가짜 게임 창 · 창 크기 셋)
+        run: |
+          swiftc -swift-version 5 -o "$RUNNER_TEMP/MuMuCheck" mac/scripts/bar-check.swift
+          code=0
+          "$RUNNER_TEMP/MuMuCheck" "$PWD/mac/build/소드 x 스태프 도우미.app/Contents/MacOS/sxs-mac-helper" "$PWD/mac/build/shots" || code=$?
+          # 3 = 러너가 손쉬운 사용 · 화면 기록을 안 준 날 (앱 탓이 아니다)
+          if [ "$code" = 3 ]; then echo "::warning::권한이 없는 러너라 한글 입력칸을 끝까지 못 봤어요"; exit 0; fi
+          exit "$code"
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -134,10 +143,66 @@ jobs:
           path: mac/build/*.zip
           retention-days: 14
 
-  # 시험판 태그에서만: 위를 다 통과한 바로 그 묶음을 올린다
+  # 시험판 태그에서만: 윈도우 설치 파일 (release.yml 과 같은 방법 · 지난 판과의 차이 묶음은 안 만든다)
+  win:
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.ref_name }}
+      VPK_PACK_ID: SxsHelper
+      VPK_PACK_TITLE: Sword x Staff Helper
+      VPK_PACK_AUTHORS: nabomhalang
+      VPK_MAIN_EXE: SxsHelper.exe
+      VPK_CHANNEL: win
+      VPK_RUNTIME: win-x64
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: 시험
+        run: dotnet test -c Release
+
+      - name: 묶기 → 설치 파일
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $velopack = (Select-Xml -Path src/Sxs.App/Sxs.App.csproj -XPath "//PackageReference[@Include='Velopack']").Node.Version
+          if (-not $velopack) { throw 'Sxs.App.csproj 에서 Velopack 버전을 못 찾았어요' }
+          dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained "-p:Version=$version" -o publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet tool install -g vpk --version $velopack
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          vpk pack --packVersion $version --packDir publish --icon assets/app.ico --releaseNotes "release-notes/$version.md"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem Releases | Format-Table Name, Length
+
+      - name: 단추 점검 · 묶인 버전
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'click.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-black', '--out', $out -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $out; throw "단추 점검 실패 ($($p.ExitCode))" }
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--version', '--out', $out -Wait -PassThru
+          Get-Content $out
+          if (-not (Select-String -Path $out -SimpleMatch $env:TAG.TrimStart('v') -Quiet)) { throw '버전이 태그와 달라요' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SxsHelper-win
+          path: Releases
+          retention-days: 14
+
+  # 시험판 태그에서만: 둘 다 통과한 바로 그 묶음들을 올린다
   beta:
     if: github.ref_type == 'tag'
-    needs: mac
+    needs: [mac, win]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -152,6 +217,11 @@ jobs:
         run: |
           version="${TAG#v}"
           gh run download "$GITHUB_RUN_ID" -n SxsHelper-mac -D out
-          test -f "out/SxsHelper-$version-mac.zip"
-          gh release create "$TAG" "out/SxsHelper-$version-mac.zip" --verify-tag --prerelease --latest=false \
-            --title "맥 시험판 $version" --notes-file "release-notes/$version.md"
+          gh run download "$GITHUB_RUN_ID" -n SxsHelper-win -D win
+          ls -l out win
+          # assets.win.json 은 vpk 가 올릴 것을 적어 둔 쪽지 → 올리지 않는다
+          files=("out/SxsHelper-$version-mac.zip" win/SxsHelper-win-Setup.exe win/SxsHelper-win-Portable.zip
+                 "win/SxsHelper-$version-full.nupkg" win/releases.win.json win/RELEASES)
+          for f in "${files[@]}"; do test -s "$f" || { echo "$f 가 없어요"; exit 1; }; done
+          gh release create "$TAG" "${files[@]}" --verify-tag --prerelease --latest=false \
+            --title "시험판 $version (윈도우 · 맥)" --notes-file "release-notes/$version.md"

@@ -120,6 +120,8 @@ jobs:
             'settings' = @('--page', 'settings', '--state', 'uptodate')
             'settings-mumu' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'mumu')
             'settings-bluestacks' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'bluestacks')
+            'settings-nox' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'nox')
+            'chat'     = @('--page', 'chat')
             'offer'    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer')
           }
           foreach ($name in $shots.Keys) {

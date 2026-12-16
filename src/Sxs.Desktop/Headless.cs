@@ -126,7 +126,7 @@ internal static class Headless
         yield return new("map", "map", MapScreen: "notice");
         yield return new("chat-first", "chat", Chat: new());
         yield return new("chat-asked", "chat", Chat: new() { Asked = true, EnterSend = true });
-        yield return new("chat-on", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, Spots = [AirSpot], Last = "21:04:09 · BlueStacks Air · 보냈어요", LastSent = true, Sent = 12, Skipped = 1 });
+        yield return new("chat-on", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, KoreanBar = true, Spots = [AirSpot], Last = "21:04:09 · 한글 입력칸에서 보냈어요", LastSent = true, Sent = 12, Skipped = 1 });
         yield return new("chat-count", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, Countdown = 2 });
         yield return new("chat-long", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, Spots = [new("MuMu", "MuMuPlayer Pro — 소드 x 스태프 아주 긴 창 이름이 붙은 에뮬레이터 · 16:9 화면", true), new("x", "com.example.long · 다시 지정해 주세요", false)], Last = "21:04:09 · MuMuPlayer Pro — 소드 x 스태프 아주 긴 창 이름 · 버튼 모습이 달라서 안 눌렀어요", Skipped = 56, Sent = 1234 });
         yield return new("chat-dead", "chat", ChatProblem: "채팅 도우미가 꺼졌어요 · 앱을 껐다 켜 주세요");
@@ -604,6 +604,11 @@ internal static class Headless
             Chat("chat-ask", "ax", "relaunch=True");
             Chat("chat-enter", "enter", "enter=True:True", "enterSub=[손쉬운 사용을 허용해야 움직여요]");
             chat.Set(chat.State with { Accessibility = true, Screen = true });
+            Chat("chat-bar", "bar", "bar=True:True", "barSub=[켜져 있어요 · 게임 창에서 ⌥ Enter 를 누르면 떠요]", "enter=True:True");
+            chat.Set(chat.State with { BarError = "⌥ Enter 를 다른 프로그램이 쓰고 있어요" });
+            Chat("chat-bar-taken", "", "barSub=[⌥ Enter 를 다른 프로그램이 쓰고 있어요]");
+            chat.Set(chat.State with { BarError = "" });
+            Chat("chat-bar-off", "bar", "bar=False:True", "barSub=[게임에서 한글이 안 써지거나 겹칠 때 켜요]");
             Chat("chat-need-spot", "", "ax=True screen=True relaunch=False", "enterSub=[켜져 있어요 · 발송 버튼을 먼저 지정해 주세요]");
             Chat("chat-pick", "spot", "spot=[3초 뒤에 지정해요 · 마우스를 발송 버튼 위에 올려 두세요]", "btn=취소:True");
             Chat("chat-cancel", "spot", "btn=지정하기:True");
@@ -611,7 +616,7 @@ internal static class Headless
             Chat("chat-picked", "", "spot=[블루스택 에어 발송 버튼을 지정했어요]", "btn=다시 지정:True clear=True", "enterSub=[켜져 있어요 · 게임 창에서 엔터를 누르면 보내요]", "count=[보냄 1 · 안 누름 0]");
             Chat("chat-clear", "clear", "btn=지정하기:True clear=False");
             string asked = string.Join(",", chat.Asked);
-            bool askedOk = asked == "ax,enter:True,pick,cancel,clear";
+            bool askedOk = asked == "ax,enter:True,bar:True,bar:False,pick,cancel,clear";
             if (!askedOk) failed++;
             Say($"{(askedOk ? "" : "FAIL ")}chat asked {asked}");
             chat.Problem = "맥 도우미 파일을 못 찾았어요 · 앱을 다시 받아 주세요";

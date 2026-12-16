@@ -782,7 +782,7 @@
                 <TextBlock x:Name="SpotFoot" Style="{StaticResource Foot}" Margin="4,9,4,0"
                            Text="지정하는 법: 게임에서 채팅창을 열고 입력칸에 아무 글자나 쓴 뒤 「지정하기」를 누르고, 3초 안에 마우스를 게임의 발송 버튼 위에 올려 두세요. 엔터를 누르면 그 자리가 지정할 때와 같은 모습일 때만 눌러요. 창 크기를 바꾸거나 전체 화면으로 바꿔도 그대로 써요."/>
                 <TextBlock Style="{StaticResource Foot}" Margin="4,8,4,0"
-                           Text="엔터 키 말고 다른 키는 보지 않고, 누른 키를 적거나 보내지 않아요. 블루스택 · LD플레이어 · MuMu 창이 맨 앞에 있을 때만 움직여요."/>
+                           Text="엔터 키 말고 다른 키는 보지 않고, 누른 키를 적거나 보내지 않아요. 블루스택 · LD플레이어 · MuMu · 녹스 창이 맨 앞에 있을 때만 움직여요."/>
               </StackPanel>
             </Grid>
             </ScrollViewer>
@@ -869,12 +869,13 @@
                     <Border Style="{StaticResource Row}" Padding="16,12">
                       <StackPanel>
                         <TextBlock Text="쓰는 에뮬레이터" Style="{StaticResource RowTitle}"/>
-                        <!-- 창이 좁아도 세 칸이 다 보이게 폭을 나눠 쓴다 -->
+                        <!-- 창이 좁아도 네 칸이 다 보이게 폭을 나눠 쓴다 -->
                         <Border Style="{StaticResource SegBox}" HorizontalAlignment="Stretch" Margin="0,9,0,0">
                           <UniformGrid x:Name="EmuKindBox" Rows="1">
-                            <RadioButton GroupName="emu" Content="LD플레이어" Tag="ld" Style="{StaticResource Seg}" Padding="4,0" ToolTip="LD플레이어 9" AutomationProperties.Name="LD플레이어"/>
+                            <RadioButton GroupName="emu" Content="LD" Tag="ld" Style="{StaticResource Seg}" Padding="4,0" ToolTip="LD플레이어 9" AutomationProperties.Name="LD플레이어"/>
                             <RadioButton GroupName="emu" Content="MuMu" Tag="mumu" Style="{StaticResource Seg}" Padding="4,0" ToolTip="MuMu 플레이어 12" AutomationProperties.Name="MuMu 플레이어"/>
                             <RadioButton GroupName="emu" Content="블루스택" Tag="bluestacks" Style="{StaticResource Seg}" Padding="4,0" ToolTip="블루스택 5" AutomationProperties.Name="블루스택"/>
+                            <RadioButton GroupName="emu" Content="녹스" Tag="nox" Style="{StaticResource Seg}" Padding="4,0" ToolTip="녹스 앱플레이어" AutomationProperties.Name="녹스"/>
                           </UniformGrid>
                         </Border>
                       </StackPanel>
