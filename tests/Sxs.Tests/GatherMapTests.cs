@@ -43,6 +43,13 @@ public sealed class GatherMapTests
     [InlineData("javascript:alert(1)", MapLink.Block)]
     public void 지도_사이트만_앱_안에서_연다(string to, MapLink want) => Assert.Equal(want, GatherMap.Decide(new Uri(to)));
 
+    [Theory]
+    [InlineData("7 1 65 756 469", true)]
+    [InlineData("7 1 -2788 756 469", false)]     // 지도를 지나 아래 표까지 굴러감
+    [InlineData("0 0 0 756 469", false)]
+    [InlineData("?", false)]
+    public void 점검은_지도_자리가_보일_때만_통과(string answer, bool ok) => Assert.Equal(ok, GatherMap.ProbeOk(answer));
+
     [Fact]
     public void 웹_화면이_없거나_못_불러오면_할_수_있는_것을_알린다()
     {

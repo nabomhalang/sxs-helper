@@ -103,12 +103,12 @@ internal static class Headless
                 if (web is { State: MapWebState.Ready })
                 {
                     await Task.Delay(4000);       // 지도를 다 그릴 때까지
-                    found = (await web.RunAsync("[document.querySelectorAll('#gm_map option').length, document.querySelectorAll('#gm_canvas').length, Math.round(window.scrollY), innerWidth, innerHeight].join(' ')") ?? "?").Trim('"');
+                    found = (await web.RunAsync(GatherMap.Probe) ?? "?").Trim('"');
                 }
                 Say($"map {web?.State} at={web?.At} found=[{found}]");
                 Say(window.DescribeMapSite());
                 using (var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture", ["-x", args[1]])) await shot.WaitForExitAsync();
-                bool ok = found.Split(' ') is [var kingdoms, "1", ..] && int.TryParse(kingdoms, out int n) && n >= 5;
+                bool ok = GatherMap.ProbeOk(found);
                 Say(ok ? "ok" : "failed");
                 code = ok ? 0 : 1;
                 desktop.Shutdown();

@@ -1140,7 +1140,7 @@ internal static class Headless
         if (web is { State: MapWebState.Ready })
         {
             await Task.Delay(4000);      // 지도를 다 그릴 때까지
-            found = (await web.RunAsync("[document.querySelectorAll('#gm_map option').length, document.querySelectorAll('#gm_canvas').length, Math.round(window.scrollY), innerWidth, innerHeight].join(' ')")).Trim('"');
+            found = (await web.RunAsync(GatherMap.Probe)).Trim('"');
         }
         Say($"map {web?.State} at={web?.At} found=[{found}] problem=[{web?.Problem}]");
         Say(window.DescribeMapSite());
@@ -1159,7 +1159,7 @@ internal static class Headless
                         Math.Clamp((int)((slot.Y - window.Top + slot.Height * (y + 0.5) / 40) * dpi.DpiScaleY), 0, bitmap.Height - 1)).ToArgb());
             Say($"slot {slot.Width:0}x{slot.Height:0} colors={colors.Count}");
             window.Close();
-            bool ok = web is not null && found.Split(' ') is [var kingdoms, "1", ..] && int.Parse(kingdoms, CultureInfo.InvariantCulture) >= 5 && colors.Count >= 12;
+            bool ok = web is not null && GatherMap.ProbeOk(found) && colors.Count >= 12;
             Say(ok ? "ok" : "failed");
             return ok ? 0 : 1;
         }

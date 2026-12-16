@@ -28,8 +28,32 @@ public static partial class GatherMap
     /// <summary>사이트의 첫 왕국 (Verdantglade). 사이트가 주소에 적는 번호 그대로.</summary>
     public const int FirstKingdom = 11;
 
-    /// <summary>불러온 뒤 위쪽 소개글을 지나 지도 자리로 굴린다 (그 자리가 없으면 아무 일도 없다).</summary>
-    public const string ScrollToMap = "(function(){var m=document.getElementById('gm_app');if(m){m.scrollIntoView();return 'map';}return 'none';})()";
+    /// <summary>
+    /// 불러온 뒤 위쪽 소개글을 지나 지도 자리로 굴린다. 사이트가 지도를 그리는 동안 자리가 바뀌므로 3초 동안 다시 맞추고,
+    /// 그 사이 사람이 굴리거나 누르면 바로 손을 뗀다 (지도가 없는 쪽이면 아무 일도 없다).
+    /// </summary>
+    public const string ScrollToMap = """
+        (function(){
+          var stop=false,n=0;
+          ['wheel','mousedown','touchstart','keydown'].forEach(function(e){addEventListener(e,function(){stop=true;},{once:true,passive:true,capture:true});});
+          (function go(){
+            var m=document.getElementById('gm_app');
+            if(stop||!m)return;
+            m.scrollIntoView({behavior:'instant',block:'start'});
+            if(++n<16)setTimeout(go,200);
+          })();
+          return n>0?'map':'none';
+        })()
+        """;
+
+    /// <summary>점검용: 왕국 수 · 지도 그림판 수 · 지도 자리가 화면 위에서 얼마나 떨어졌나 · 화면 크기.</summary>
+    public const string Probe = "[document.querySelectorAll('#gm_map option').length, document.querySelectorAll('#gm_canvas').length, Math.round((document.getElementById('gm_app')||document.body).getBoundingClientRect().top), innerWidth, innerHeight].join(' ')";
+
+    /// <summary><see cref="Probe"/> 의 답: 지도가 다 떴고 지도 자리가 보이나.</summary>
+    public static bool ProbeOk(string answer) =>
+        answer.Split(' ') is [var kingdoms, "1", var top, _, _]
+        && int.TryParse(kingdoms, NumberStyles.None, CultureInfo.InvariantCulture, out int count) && count >= 5
+        && int.TryParse(top, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int y) && y is >= -20 and <= 160;
 
     /// <summary>지도 주소. 마지막에 보던 왕국부터 · 정제 재료(refined)도 같이.</summary>
     public static Uri Page(int? kingdom) => new($"https://www.{Domain}/gathering-map#map={(kingdom is > 0 and < 1000 ? kingdom : FirstKingdom)}&show=refined");
