@@ -70,7 +70,7 @@ public static class HomeworkAutoViews
                 : !HomeworkPlan.IsOn(item, s) ? ("길드 없음", "「길드에 들어가 있어요」 를 켜면 할 수 있어요")
                 : want == 0 ? ("횟수 0", "왼쪽에서 횟수를 1 이상으로 하면 할 수 있어요")
                 : done ? ("했어요", "오늘 했다고 체크한 숙제예요 · 체크를 풀거나 횟수를 올리면 다시 해요")
-                : item.Buy is { Verified: false } ? ($"시험 중 · {luna}", $"{want}번째까지 · 최대 {luna} · 아직 실제로 사 본 적이 없는 흐름이에요. 숫자가 하나라도 다르면 안 사고 멈추지만, 처음에는 지켜봐 주세요")
+                : item.Buy is { Verified: false } ? ($"시험 중 · {luna}", $"{want}번째까지 · 최대 {luna} · 아직 실제 게임에서 끝까지 확인하지 못했어요. 숫자가 하나라도 다르면 안 사고 멈추지만, 처음에는 지켜봐 주세요")
                 : (luna, $"{want}번째까지 · 최대 {luna} · 이미 산 만큼은 빼고 사요");
             bool ready = can && HomeworkPlan.IsOn(item, s) && want > 0 && !done;
             rows.Add(new PickRow(item.Id, Label(item), picked, can, ready, picked && ready, detail, tip));

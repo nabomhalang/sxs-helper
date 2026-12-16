@@ -1113,20 +1113,34 @@ internal static class Headless
         var store = new SettingsStore(Path.Combine(temp, "settings.json"));
         var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
         MainWindow.AskEmulator = false;
-        Program.CreateApp();
+        // 웹 화면은 앱이 정식으로 돌고 있어야 켜진다 (Application.Run)
+        var app = Program.CreateApp();
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        int code = 1;
+        app.Startup += async (_, _) =>
+        {
+            try { code = await MapCheckAsync(store, settings, temp, path, limit); }
+            catch (Exception e) { Say($"error {e.GetType().Name}: {e.Message}"); }
+            app.Shutdown();
+        };
+        app.Run();
+        try { Directory.Delete(temp, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return code;
+    }
+
+    private static async Task<int> MapCheckAsync(SettingsStore store, AppSettings settings, string temp, string path, TimeSpan limit)
+    {
         WebMap? web = null;
         var window = new MainWindow(store, settings, new UpdateFlow(new NoUpdater()), new MacroHost(), GameFiles.Load(), new PeopleStore(Path.Combine(temp, "people")), animate: false,
             map: () => new MapSiteView(web = new WebMap(Path.Combine(temp, "webview"), to => Say("browse " + to)), web.View)) { Topmost = true };
         window.Show();
         window.Press("map");
-        Pump(limit, () => web is { State: MapWebState.Ready or MapWebState.Missing or MapWebState.Failed });
+        for (var until = DateTime.UtcNow + limit; DateTime.UtcNow < until && web is not { State: MapWebState.Ready or MapWebState.Missing or MapWebState.Failed };) await Task.Delay(200);
         string found = "";
         if (web is { State: MapWebState.Ready })
         {
-            Pump(TimeSpan.FromSeconds(4), () => false);      // 지도를 다 그릴 때까지
-            var ask = web.RunAsync("[document.querySelectorAll('#gm_map option').length, document.querySelectorAll('#gm_canvas').length, Math.round(window.scrollY), innerWidth, innerHeight].join(' ')");
-            Pump(TimeSpan.FromSeconds(5), () => ask.IsCompleted);
-            found = ask.IsCompletedSuccessfully ? ask.Result.Trim('"') : "?";
+            await Task.Delay(4000);      // 지도를 다 그릴 때까지
+            found = (await web.RunAsync("[document.querySelectorAll('#gm_map option').length, document.querySelectorAll('#gm_canvas').length, Math.round(window.scrollY), innerWidth, innerHeight].join(' ')")).Trim('"');
         }
         Say($"map {web?.State} at={web?.At} found=[{found}] problem=[{web?.Problem}]");
         Say(window.DescribeMapSite());
@@ -1145,7 +1159,6 @@ internal static class Headless
                         Math.Clamp((int)((slot.Y - window.Top + slot.Height * (y + 0.5) / 40) * dpi.DpiScaleY), 0, bitmap.Height - 1)).ToArgb());
             Say($"slot {slot.Width:0}x{slot.Height:0} colors={colors.Count}");
             window.Close();
-            try { Directory.Delete(temp, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             bool ok = web is not null && found.Split(' ') is [var kingdoms, "1", ..] && int.Parse(kingdoms, CultureInfo.InvariantCulture) >= 5 && colors.Count >= 12;
             Say(ok ? "ok" : "failed");
             return ok ? 0 : 1;
