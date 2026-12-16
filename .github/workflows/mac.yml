@@ -1,0 +1,69 @@
+# Mac 채팅 앱 (mac/): 시험 → 유니버설 .app 으로 묶기 → 켜지는지 · 창 그림 뽑기. 릴리스는 만들지 않는다.
+name: mac
+
+on:
+  push:
+    branches: [main]
+    paths: ['mac/**', 'tools/make-icon.py', '.github/workflows/mac.yml']
+  pull_request:
+    paths: ['mac/**', 'tools/make-icon.py', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 도구 버전
+        run: |
+          sw_vers
+          swift --version
+
+      - name: 시험
+        working-directory: mac
+        run: swift test
+
+      - name: Mac 앱으로 묶기 (arm64 + x86_64 · ad-hoc 서명)
+        run: mac/scripts/build-app.sh "0.0.0-ci.${{ github.run_number }}"
+
+      - name: 켜지는지 보기 (버전만)
+        run: |
+          out="$("mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" --version)"
+          echo "$out"
+          case "$out" in "SxsChat 0.0.0-ci.${{ github.run_number }}") ;; *) echo "버전이 이상해요: $out"; exit 1 ;; esac
+
+      - name: 창이 실제로 켜지는지 보기 (5초 동안 살아 있어야 한다 · 권한은 없음)
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}/sxs-data
+        run: |
+          "mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" > "$RUNNER_TEMP/app.log" 2>&1 &
+          pid=$!
+          sleep 5
+          if ! kill -0 "$pid" 2>/dev/null; then cat "$RUNNER_TEMP/app.log"; echo "창이 켜지자마자 꺼졌어요"; exit 1; fi
+          kill "$pid"
+          cat "$RUNNER_TEMP/app.log"
+
+      - name: 창을 그림으로 뽑기 (가짜 상태 7개 × 밝음 · 어두움 × 좁은 · 넓은 폭)
+        run: |
+          "mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" --render mac/build/shots
+          test "$(ls mac/build/shots/*.png | wc -l)" -eq 28
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-shots
+          path: mac/build/shots
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SxsChat-mac
+          path: mac/build/SxsChat-mac.zip
+          retention-days: 14
