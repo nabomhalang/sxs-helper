@@ -27,6 +27,8 @@ public sealed class SettingsStore(string path)
             // 파일에 "dungeon": null 이라고 적혀 있어도 기본값으로 읽는다
             if (settings.Dungeon is null) settings = settings with { Dungeon = new DungeonSettings() };
             if (settings.Homework is null) settings = settings with { Homework = new Homework.HomeworkSettings() };
+            if (settings.Chat is null) settings = settings with { Chat = new Chat.ChatSettings() };
+            if (settings.Chat.Spots is null) settings = settings with { Chat = settings.Chat with { Spots = new Dictionary<string, Chat.SendSpot>(StringComparer.Ordinal) } };
             return settings;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)

@@ -6,6 +6,7 @@ using Sxs.Core.Homework;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
+using Sxs.Windows.Chat;
 using Velopack;
 
 namespace Sxs.App;
@@ -37,7 +38,9 @@ internal static class Program
         var host = new MacroHost(homework: HomeworkSession.RunAsync) { OnLine = MacroLog.Append };
         var flow = new UpdateFlow(CreateUpdater()) { IsBusy = () => host.Running };
         var people = new PeopleStore(AppPaths.PeopleDir);
-        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted);
+        // 채팅 화면: 입력기 스위치 · 엔터로 보내기 (키보드 훅은 「엔터로 보내기」 를 켰을 때만 건다)
+        using var chat = new WindowsChat();
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted, chat: chat);
         return app.Run(window);
     }
 
