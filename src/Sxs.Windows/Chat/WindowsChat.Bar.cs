@@ -59,26 +59,16 @@ public sealed partial class WindowsChat
             problem(now);
         }
 
-        // 신호를 놓쳐도 1초 안에는 맞춘다. 바뀐 신호는 다 바뀌기 전에 올 때가 있어서(그때 물으면 옛 창이거나 없음) 잠깐은 촘촘히 다시 본다
-        var timer = SetTimer(IntPtr.Zero, UIntPtr.Zero, SlowLookMs, IntPtr.Zero);
-        int quick = 0;
-        WinEventProc changed = (_, _, _, _, _, _, _) =>
-        {
-            Refresh();
-            quick = QuickLooks;
-            timer = SetTimer(IntPtr.Zero, timer, QuickLookMs, IntPtr.Zero);
-        };
+        // 바뀐 신호는 다 바뀌기 전에 오거나(그때 물으면 옛 창) 아예 안 올 때도 있다 (둘 다 CI 에서 봄) → 신호와 상관없이 0.1초마다도 본다
+        var timer = SetTimer(IntPtr.Zero, UIntPtr.Zero, LookMs, IntPtr.Zero);
+        WinEventProc changed = (_, _, _, _, _, _, _) => Refresh();
         var hook = SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, changed, 0, 0, 0);
         try
         {
             Refresh();
             while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
-                if (msg.Message == WmTimer)
-                {
-                    Refresh();
-                    if (quick > 0 && --quick == 0) timer = SetTimer(IntPtr.Zero, timer, SlowLookMs, IntPtr.Zero);
-                }
+                if (msg.Message == WmTimer) Refresh();
                 else if (msg.Message == WmHotKey)
                 {
                     var front = GetForegroundWindow();
@@ -231,9 +221,7 @@ public sealed partial class WindowsChat
     }
 
     private const int BarKeyId = 0x5358;
-    private const uint SlowLookMs = 1000;
-    private const uint QuickLookMs = 40;
-    private const int QuickLooks = 12;          // 0.5초쯤
+    private const uint LookMs = 100;
     private const uint ModAlt = 0x0001;
     private const uint ModNoRepeat = 0x4000;
     private const uint WmTimer = 0x0113;
