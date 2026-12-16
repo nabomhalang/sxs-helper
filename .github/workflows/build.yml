@@ -118,6 +118,8 @@ jobs:
             'map'      = @('--page', 'map', '--macro', 'running', '--map-screen', 'notice')
             'homework' = @('--page', 'homework', '--tier', 'mid')
             'settings' = @('--page', 'settings', '--state', 'uptodate')
+            'settings-mumu' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'mumu')
+            'settings-bluestacks' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'bluestacks')
             'offer'    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer')
           }
           foreach ($name in $shots.Keys) {

@@ -124,6 +124,8 @@ internal static class Headless
         var settings = new AppSettings { LastRunVersion = state == "updated" ? "0.0.0" : "0.0.1", CheckUpdatesOnStart = state != "dev" };
         // --cycles 150: 바퀴 제한을 「직접」 으로 (직접 입력 줄이 보이는 모습)
         if (int.TryParse(Value(args, "--cycles"), out var cycles)) settings = settings with { Dungeon = settings.Dungeon with { MaxCycles = cycles } };
+        // --emulator mumu|bluestacks: 쓰는 에뮬레이터 (왼쪽 판 이름 · 설정 화면)
+        if (Value(args, "--emulator") is { } emulator) settings = settings with { Emulator = settings.Emulator with { Kind = emulator } };
         // --notes 파일: 알림 창에 보일 바뀐 점 (릴리스 글이 알림 창에 어떻게 들어가는지 볼 때)
         string? notes = Value(args, "--notes") is { } notesFile ? File.ReadAllText(notesFile) : null;
         string hw = Value(args, "--hw") ?? "";
@@ -597,6 +599,16 @@ internal static class Headless
             Pump(TimeSpan.FromMilliseconds(100), () => false);
             Check("map-collect-locked", window.DescribeMap(), "collect=False");
 
+            // 쓰는 에뮬레이터: 도는 중엔 잠김 (멈춘 뒤 바꾸기는 아래에서)
+            Emu("emu-locked", "mumu", "emu=ld enabled=False", "name=LD플레이어 9", "folder=True");
+            void Emu(string what, string pick, params string[] want)
+            {
+                window.Press("settings");
+                window.Press("emu:" + pick);
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check(what, window.DescribeEmulator(), want);
+            }
+
             // 옛 판에서 가져오기: 도는 중엔 잠김 → 멈춘 뒤 지어낸 옛 폴더(설정 + 이름 둘 · 하나는 이미 있음)
             string old = Path.Combine(temp, "old-v5");
             Directory.CreateDirectory(old);
@@ -636,6 +648,19 @@ internal static class Headless
             }
             window.Press("dungeon");
             Pump(TimeSpan.FromMilliseconds(100), () => false);
+            // 멈춘 뒤: MuMu · 블루스택 · 다시 LD — 왼쪽 판 이름 · LD 폴더 줄 · 안내 · 설정 파일까지
+            Emu("emu-mumu", "mumu", "emu=mumu enabled=True", "name=MuMu", "folder=False", "foot=[MuMu");
+            Kept("mumu");
+            Emu("emu-bluestacks", "bluestacks", "emu=bluestacks", "name=블루스택", "folder=False", "foot=[블루스택");
+            Kept("bluestacks");
+            Emu("emu-ld", "ld", "emu=ld", "name=LD플레이어 9", "folder=True", "foot=[LD플레이어 9");
+            Kept("ld");
+            void Kept(string want)
+            {
+                string? now = store.Load().Emulator.Kind;
+                if (now != want) failed++;
+                Say($"{(now == want ? "" : "FAIL ")}saved emulator={now}");
+            }
             window.ImportFrom(old);
             Pump(TimeSpan.FromMilliseconds(200), () => false);
             string label = target is null ? "" : $"{target.Name} · {level?.Name}";

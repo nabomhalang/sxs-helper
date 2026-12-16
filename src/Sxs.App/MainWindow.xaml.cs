@@ -249,6 +249,10 @@ public partial class MainWindow : Window
             case "map": NavMap.IsChecked = true; break;
             case "homework": NavHomework.IsChecked = true; break;
             case "chat": NavChat.IsChecked = true; break;
+            case var emu when emu.StartsWith("emu:", StringComparison.Ordinal):
+                // 도는 중엔 칸이 잠겨서 사람도 못 누른다
+                if (EmuKindBox.IsEnabled) EmuKindBox.Children.OfType<RadioButton>().First(r => r.Tag as string == emu[4..]).IsChecked = true;
+                break;
             case "collect":
                 // 스위치: 잠겨 있으면 사람도 못 누른다
                 if (!CollectToggle.IsEnabled) return;
@@ -281,6 +285,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>옛 판에서 가져오기 줄과 던전 화면 칸을 한 줄로.</summary>
+    internal string DescribeEmulator() =>
+        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} folder={LdDirRow.Visibility == Visibility.Visible} foot=[{LdDirFoot.Text}]";
+
     internal string DescribeImport() =>
         $"import={ImportBtn.IsEnabled} dungeon={PickedLabel()} hours={Picked(HoursBox)} cycles={(CX.IsChecked == true ? "x" + CustomCycles.Text : Picked(CyclesBox))} " +
         $"breaks={BreakToggle.IsChecked} thumbs={ThumbToggle.IsChecked} partner={PartnerToggle.IsChecked} claim={ClaimToggle.IsChecked} head={Korean.Plain(SubTitle.Text)} foot=[{Korean.Plain(ImportFoot.Text)}]";
