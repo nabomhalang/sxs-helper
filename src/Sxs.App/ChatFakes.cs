@@ -39,8 +39,15 @@ internal sealed class DemoChat(bool oldIme, DateTimeOffset boot, int build = 263
     public SpotPick PickAtCursor() => pickError.Length > 0 ? SpotPick.Fail(pickError)
         : new SpotPick(ChatEmulators.BlueStacks, DemoSpot, "");
 
-    /// <summary>지어낸 블루스택 발송 버튼 자리 (1600×900 창 오른쪽 아래).</summary>
-    public static SendSpot DemoSpot => new(0.93, 0.88, 1600, 900, Convert.ToBase64String(new byte[SendGate.PatchBytes]));
+    /// <summary>지어낸 블루스택 발송 버튼 자리 (16:9 게임 화면 오른쪽 아래).</summary>
+    public static SendSpot DemoSpot => new(0.93, 0.88, 1077, 606, Convert.ToBase64String(new byte[SendGate.PatchBytes]))
+    {
+        Aspect = 1077.0 / 606,
+        Version = SendGate.SpotVersion,
+    };
+
+    /// <summary>0.9.0 에서 지정한 꼴 (창 크기에 묶임 · 다시 지정해야 함).</summary>
+    public static SendSpot OldSpot => new(0.93, 0.88, 1600, 900, Convert.ToBase64String(new byte[13 * 13 * 3]));
 
     public void StartEnterSend(Func<IReadOnlyDictionary<string, SendSpot>> spots, Action<SendNote> report) => _report = report;
     public void StopEnterSend() => _report = null;

@@ -20,11 +20,16 @@ public sealed record ChatSettings
 }
 
 /// <summary>
-/// 발송 버튼 자리 하나: 창 안의 비율 자리 · 지정할 때의 창 크기 · 그 자리 13×13 그림 (RGB 를 base64 로).
-/// 창 크기가 같고 그림이 비슷할 때만 누른다 (<see cref="SendGate"/>).
+/// 발송 버튼 자리 하나: 게임 그림 안의 비율 자리 · 지정할 때의 게임 그림 크기 · 둘레 그림(<see cref="SendGate.Grid"/>² RGB 를 base64 로) ·
+/// 게임 그림 비율(가로/세로) · 꼴 판(<see cref="SendGate.SpotVersion"/> — 0 은 0.9.0 의 창 크기에 묶인 꼴).
+/// 그림이 비슷할 때만 누른다 (<see cref="SendGate"/>).
 /// </summary>
 public sealed record SendSpot(double X, double Y, int Width, int Height, string Patch)
 {
+    public double Aspect { get; init; }
+
+    public int Version { get; init; }
+
     public byte[] PatchBytes()
     {
         try { return Convert.FromBase64String(Patch); }

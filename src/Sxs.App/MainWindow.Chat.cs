@@ -189,11 +189,14 @@ public partial class MainWindow
         {
             SpotBtn.IsEnabled = true;
             SpotBtn.Content = spots.Count > 0 ? "다시 지정" : "지정하기";
-            var list = ChatEmulators.Order.Where(spots.ContainsKey).Select(id => $"{ChatEmulators.Label(id)} · {spots[id].Width}×{spots[id].Height}").ToList();
+            // 0.9.0 에서 지정한 자리는 창 크기에 묶인 옛 꼴 → 다시 지정해 달라고
+            bool outdated = spots.Values.Any(spot => spot.Version != SendGate.SpotVersion);
+            var list = ChatEmulators.Order.Where(spots.ContainsKey)
+                .Select(id => $"{ChatEmulators.Label(id)} · " + (spots[id].Version == SendGate.SpotVersion ? GameArea.AspectLabel(spots[id].Aspect) + " 화면" : "다시 지정해 주세요")).ToList();
             string spotText = _spotError.Length > 0 ? _spotError
                 : _spotDone.Length > 0 ? _spotDone + (list.Count > 0 ? " · " + string.Join(" · ", list) : "")
                 : list.Count > 0 ? string.Join(" · ", list) : "아직 지정하지 않았어요";
-            SetSub(SpotText, spotText, _spotError.Length > 0 ? "Red" : _spotDone.Length > 0 ? "Green" : null);
+            SetSub(SpotText, spotText, _spotError.Length > 0 ? "Red" : _spotDone.Length > 0 ? "Green" : outdated ? "Orange" : null);
         }
         SpotClearBtn.Visibility = spots.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
