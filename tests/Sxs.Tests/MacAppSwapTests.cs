@@ -54,7 +54,7 @@ public sealed class MacAppSwapTests : IDisposable
         Assert.Empty(Stages());
         Assert.NotNull(MacAppSwap.WhyNot(null));
         Assert.NotNull(MacAppSwap.WhyNot("/private/var/folders/x/AppTranslocation/ABC/d/a.app"));
-        Assert.NotNull(MacAppSwap.WhyNot("/proc/없는폴더/a.app"));
+        Assert.NotNull(MacAppSwap.WhyNot(Path.Combine(_bundle, "Contents", "Info.plist", "a.app")));      // 폴더를 만들 수 없는 곳 (파일 속)
     }
 
     [Fact]

@@ -705,7 +705,7 @@
                   </StackPanel>
                 </Border>
                 <TextBlock x:Name="PermFoot" Classes="Foot" Margin="4,9,4,0"
-                           Text="권한은 이 화면의 기능에만 써요. 던전 · 일일 숙제는 권한이 없어도 돼요. 앱을 새 버전으로 바꾸면 맥이 다시 물어볼 수 있어요."/>
+                           Text="권한은 이 화면의 기능에만 써요. 던전 · 일일 숙제는 권한이 없어도 돼요. 앱을 새 버전으로 바꾸면 한 번 더 허용해야 해요."/>
 
                 <TextBlock Text="한글 입력" Classes="GroupHead" Margin="4,20,0,7"/>
                 <Border Classes="Group">
