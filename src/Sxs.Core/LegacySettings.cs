@@ -5,7 +5,8 @@ using Sxs.Core.Homework;
 namespace Sxs.Core;
 
 /// <summary>옛 판 설정을 읽은 결과: 새 판 던전 설정 + 일일 숙제(옛 파일에 숙제 칸이 없으면 null) + 그대로 둔 것 · 못 가져온 것의 까닭 (한 줄씩).</summary>
-public sealed record LegacyImport(DungeonSettings Dungeon, IReadOnlyList<string> Notes, HomeworkSettings? Homework = null);
+/// <param name="Emulator">옛 판에서 쓰던 에뮬레이터 (ld · mumu · bluestacks). 안 적혀 있거나 모르는 것이면 null.</param>
+public sealed record LegacyImport(DungeonSettings Dungeon, IReadOnlyList<string> Notes, HomeworkSettings? Homework = null, string? Emulator = null);
 
 /// <summary>
 /// PowerShell 판 창(gui.ps1)이 적은 <c>gui-settings.json</c> 을 새 판 던전 설정으로 옮긴다.
@@ -30,13 +31,12 @@ public static class LegacySettings
         var d = current;
         var notes = new List<string>();
 
-        if (Text(root, "emulator") is { Length: > 0 } emulator && !string.Equals(emulator, "ld", StringComparison.OrdinalIgnoreCase))
-            notes.Add(emulator.ToLowerInvariant() switch
-            {
-                "mumu" => "옛 판은 MuMu 플레이어였어요 — 새 판은 아직 LD플레이어만 돼요",
-                "bluestacks" => "옛 판은 블루스택이었어요 — 새 판은 아직 LD플레이어만 돼요",
-                _ => "옛 판 에뮬레이터를 몰라서 LD플레이어로 둬요",
-            });
+        string? emulator = Text(root, "emulator")?.ToLowerInvariant();
+        if (emulator is not ("ld" or "mumu" or "bluestacks"))
+        {
+            if (emulator is { Length: > 0 }) notes.Add("옛 판 에뮬레이터를 몰라서 에뮬레이터는 그대로 둬요");
+            emulator = null;
+        }
 
         string? dungeon = Text(root, "dungeon"), difficulty = Text(root, "difficulty");
         if (dungeon is { Length: > 0 } || difficulty is { Length: > 0 })
@@ -75,7 +75,7 @@ public static class LegacySettings
             else notes.Add($"옛 판 바퀴 제한({cycles})을 몰라서 그대로 둬요");
         }
 
-        return new LegacyImport(d, notes, ReadHomework(root, homework ?? new HomeworkSettings()));
+        return new LegacyImport(d, notes, ReadHomework(root, homework ?? new HomeworkSettings()), emulator);
     }
 
     /// <summary>옛 판 일일 숙제 칸 (tier · homework · homeworkOpt · guild). 하나도 없으면 null.</summary>

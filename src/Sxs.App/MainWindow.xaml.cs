@@ -286,7 +286,7 @@ public partial class MainWindow : Window
 
     /// <summary>옛 판에서 가져오기 줄과 던전 화면 칸을 한 줄로.</summary>
     internal string DescribeEmulator() =>
-        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} folder={LdDirRow.Visibility == Visibility.Visible} foot=[{LdDirFoot.Text}]";
+        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} folder={LdDirRow.Visibility == Visibility.Visible} foot=[{Korean.Plain(LdDirFoot.Text)}]";
 
     internal string DescribeImport() =>
         $"import={ImportBtn.IsEnabled} dungeon={PickedLabel()} hours={Picked(HoursBox)} cycles={(CX.IsChecked == true ? "x" + CustomCycles.Text : Picked(CyclesBox))} " +
@@ -1198,7 +1198,8 @@ public partial class MainWindow : Window
                 // 숙제 칸: 새 판 표에 맞춰서 (표에 없는 숙제는 버림 · 표를 못 읽었으면 그대로 둔다)
                 // 옛 판에는 「대신 하기」 고르기가 없다 → 고른 것은 그대로 둔다
                 var homework = result.Homework is { } h && _files.Homework is { } table ? HomeworkPlan.Normalize(table, h with { AutoBuy = _settings.Homework.AutoBuy }) : _settings.Homework;
-                Save(_settings with { Dungeon = result.Dungeon, Homework = homework });
+                string emuBefore = EmulatorChoice.Id(_settings, HostOs.Windows), emu = result.Emulator ?? emuBefore;
+                Save(_settings with { Dungeon = result.Dungeon, Homework = homework, Emulator = emu == emuBefore ? _settings.Emulator : _settings.Emulator with { Kind = emu } });
                 _hwConfirm = null;      // 확인 중이던 살 목록은 닫는다 (횟수가 바뀌었을 수 있다)
                 FillDungeonControls();
                 RenderHomework();
@@ -1207,6 +1208,14 @@ public partial class MainWindow : Window
                 if (result.Homework is not null && _files.Homework is { } t) what.Add("일일 숙제 " + (t.Tier(HomeworkViews.Build(t, homework).TierId)?.Name ?? HomeworkViews.CustomName));
                 said.Add("설정을 가져왔어요" + (what.Count > 0 ? $" ({string.Join(" · ", what)})" : ""));
                 said.AddRange(result.Notes);
+                if (emu != emuBefore)
+                {
+                    foreach (RadioButton r in EmuKindBox.Children) r.IsChecked = (string)r.Tag == emu;     // 이미 저장한 값이라 PickEmulator 는 아무것도 안 한다
+                    RenderEmuChoice();
+                    RenderEmulator(null, "확인하는 중이에요", checking: true);
+                    CheckEmulator();
+                    said.Add($"에뮬레이터도 바꿨어요 ({EmulatorChoice.Name(_settings, HostOs.Windows)})");
+                }
             }
             catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
             {

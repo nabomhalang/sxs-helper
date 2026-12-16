@@ -661,12 +661,15 @@ internal static class Headless
                 if (now != want) failed++;
                 Say($"{(now == want ? "" : "FAIL ")}saved emulator={now}");
             }
+            window.Press("dungeon");
             window.ImportFrom(old);
+            Check("import-emulator", window.DescribeEmulator(), "emu=mumu", "name=MuMu 플레이어 12", "folder=False");
+            Kept("mumu");
             Pump(TimeSpan.FromMilliseconds(200), () => false);
             string label = target is null ? "" : $"{target.Name} · {level?.Name}";
             Check("import-collect", window.DescribeMap(), "collect=False");     // 옛 판 collect:false 가 방금 켠 스위치를 끔
             Check("import", window.DescribeImport(), $"dungeon={label}", "hours=0", "cycles=x50", "breaks=False", "thumbs=True", "partner=False", "claim=False",
-                $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label}{(files.Homework is null ? "" : " · 일일 숙제 핵과금")})", "새 판은 아직 LD플레이어만", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
+                $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label}{(files.Homework is null ? "" : " · 일일 숙제 핵과금")})", "에뮬레이터도 바꿨어요 (MuMu 플레이어)", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
             var saved = store.Load().Dungeon;
             bool kept = saved.DungeonId == target?.Id && saved.MaxCycles == 50 && saved.MaxHours == 0 && !saved.Breaks && !saved.Partner;
             if (!kept) failed++;

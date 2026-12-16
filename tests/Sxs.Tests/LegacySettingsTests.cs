@@ -54,17 +54,26 @@ public sealed class LegacySettingsTests
     [Fact]
     public void 새_판에_없는_값은_그대로_두고_까닭을_남긴다()
     {
-        var r = Read("""{"emulator":"mumu","dungeon":"eigdrasil","difficulty":"hell","hours":3,"cycles":99999}""");
+        var r = Read("""{"emulator":"nox","dungeon":"eigdrasil","difficulty":"hell","hours":3,"cycles":99999}""");
 
         Assert.Equal(Now, r.Dungeon);
         Assert.Equal(
         [
-            "옛 판은 MuMu 플레이어였어요 — 새 판은 아직 LD플레이어만 돼요",
+            "옛 판 에뮬레이터를 몰라서 에뮬레이터는 그대로 둬요",
             "옛 판 던전(eigdrasil · hell)이 새 판 자료에 없어서 던전은 그대로 둬요",
             "옛 판 시간 제한(3시간)은 새 판에 없는 값이라 그대로 둬요",
             "옛 판 바퀴 제한(99999)을 몰라서 그대로 둬요",
         ], r.Notes);
     }
+
+    [Theory]
+    [InlineData("""{"emulator":"ld"}""", "ld")]
+    [InlineData("""{"emulator":"MuMu"}""", "mumu")]
+    [InlineData("""{"emulator":"bluestacks"}""", "bluestacks")]
+    [InlineData("""{"emulator":"nox"}""", null)]
+    [InlineData("""{"emulator":""}""", null)]
+    [InlineData("{}", null)]
+    public void 쓰던_에뮬레이터도_가져온다(string json, string? want) => Assert.Equal(want, Read(json).Emulator);
 
     [Fact]
     public void 모르는_화면_모으기는_옛_판_값을_그대로_가져온다()
