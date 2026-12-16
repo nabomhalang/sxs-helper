@@ -85,6 +85,8 @@ jobs:
           ls -la "$SXS_DATA_DIR" || true
           if [ -f "$SXS_DATA_DIR/crash.log" ]; then cat "$SXS_DATA_DIR/crash.log"; exit 1; fi
           kill -0 "$pid" || { echo "창이 켜지자마자 꺼졌어요"; exit 1; }
+          # 진짜 마우스로 눌러 보기 (그림만 남긴다 — 러너가 막으면 화면이 안 바뀐 그림이 남는다)
+          swift mac/scripts/click-check.swift mac/build/shots || echo "마우스로 못 눌러 봤어요"
           pgrep -P "$pid" -fl sxs-mac-helper || { echo "채팅 일꾼이 안 켜졌어요"; exit 1; }
           kill "$pid"
           sleep 3
