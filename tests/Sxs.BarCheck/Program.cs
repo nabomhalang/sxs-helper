@@ -139,8 +139,20 @@ internal static class Program
         Check("그 글은 한 번만 보내짐", Wait(2, () => Ui(() => _game.Sent.Count) == before + 1) && Ui(() => _game.Sent[^1]) == want, Ui(() => string.Join(",", _game.Sent)));
         want = Write(ref unicode);
         Thread.Sleep(200);
-        FrontGame();
+        FrontGame(0);
+        long first = HeldAfter();
         Check("게임을 누르면 닫힌다", Wait(2, () => Bar() == IntPtr.Zero));
+        // 게임이 다시 앞에 온 뒤 Alt + Enter 를 맡기까지 (같은 키를 우리가 맡아 보면 안다 — 앱이 이미 맡았으면 거절된다)
+        var waits = new List<long> { first };
+        for (int i = 0; i < 12; i++)
+        {
+            if (!OpenBar()) { waits.Add(-1); FrontGame(); continue; }
+            Thread.Sleep(150 + i * 7);
+            FrontGame(0);
+            waits.Add(HeldAfter());
+            Thread.Sleep(300);
+        }
+        Check("게임이 앞에 오면 바로 맡는다 (0.2초 안)", waits.TrueForAll(w => w is >= 0 and <= 200), $"ms {string.Join(" ", waits)}");
         Check("다시 열면", OpenBar());
         Check("쓰던 글이 남아 있다", Wait(1, () => BarText() == want), $"[{BarText()}] 기대 [{want}]");
         Key(Escape);
@@ -263,17 +275,31 @@ internal static class Program
 
     // ───── 게임 창 ─────
 
-    private static void FrontGame()
+    private static void FrontGame(int settle = 300)
     {
         Ui(() => { _game.TopMost = true; _game.TopMost = false; return 0; });
         // 사람처럼 게임 입력칸을 눌러서 앞으로 가져온다
         var at = Ui(() => _game.Field.PointToScreen(new Point(_game.Field.Width / 2, _game.Field.Height / 2)));
         Click(at.X, at.Y);
         Wait(2, FrontIsGame);
-        Thread.Sleep(300);
+        Thread.Sleep(settle);
     }
 
     private static bool FrontIsGame() => GetForegroundWindow() == Ui(() => _game.Handle);
+
+    /// <summary>게임이 맨 앞이 된 때부터 앱이 Alt + Enter 를 맡을 때까지 (ms · 3초 안에 안 맡으면 -2).</summary>
+    private static long HeldAfter()
+    {
+        if (!Wait(2, FrontIsGame)) return -3;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.ElapsedMilliseconds < 3000)
+        {
+            if (!RegisterHotKey(IntPtr.Zero, 1, 0x4001, Return)) return clock.ElapsedMilliseconds;
+            UnregisterHotKey(IntPtr.Zero, 1);
+            Thread.Sleep(15);
+        }
+        return -2;
+    }
 
     private static string Front() => Name(GetForegroundWindow());
 
@@ -344,6 +370,8 @@ internal static class Program
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint vk);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Spot p);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Box rect);
