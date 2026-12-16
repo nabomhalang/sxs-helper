@@ -43,7 +43,9 @@ public sealed partial class WindowsChat
 
         void Refresh()
         {
-            bool want = EmulatorOf(GetForegroundWindow()) is not null;
+            var front = GetForegroundWindow();
+            if (front == IntPtr.Zero) return;      // 창이 바뀌는 사이에는 「맨 앞 없음」 이다 → 그대로 두고 조금 뒤에 다시 본다
+            bool want = EmulatorOf(front) is not null;
             if (want && !held) held = RegisterHotKey(IntPtr.Zero, BarKeyId, ModAlt | ModNoRepeat, EnterFilter.VkReturn);
             else if (!want && held)
             {
@@ -57,16 +59,26 @@ public sealed partial class WindowsChat
             problem(now);
         }
 
-        WinEventProc changed = (_, _, _, _, _, _, _) => Refresh();
+        // 신호를 놓쳐도 1초 안에는 맞춘다. 바뀐 신호는 다 바뀌기 전에 올 때가 있어서(그때 물으면 옛 창이거나 없음) 잠깐은 촘촘히 다시 본다
+        var timer = SetTimer(IntPtr.Zero, UIntPtr.Zero, SlowLookMs, IntPtr.Zero);
+        int quick = 0;
+        WinEventProc changed = (_, _, _, _, _, _, _) =>
+        {
+            Refresh();
+            quick = QuickLooks;
+            timer = SetTimer(IntPtr.Zero, timer, QuickLookMs, IntPtr.Zero);
+        };
         var hook = SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, changed, 0, 0, 0);
-        // 창이 바뀐 신호를 놓쳐도 1초 안에는 맞춘다
-        var timer = SetTimer(IntPtr.Zero, IntPtr.Zero, 1000, IntPtr.Zero);
         try
         {
             Refresh();
             while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
-                if (msg.Message == WmTimer) Refresh();
+                if (msg.Message == WmTimer)
+                {
+                    Refresh();
+                    if (quick > 0 && --quick == 0) timer = SetTimer(IntPtr.Zero, timer, SlowLookMs, IntPtr.Zero);
+                }
                 else if (msg.Message == WmHotKey)
                 {
                     var front = GetForegroundWindow();
@@ -219,6 +231,9 @@ public sealed partial class WindowsChat
     }
 
     private const int BarKeyId = 0x5358;
+    private const uint SlowLookMs = 1000;
+    private const uint QuickLookMs = 40;
+    private const int QuickLooks = 12;          // 0.5초쯤
     private const uint ModAlt = 0x0001;
     private const uint ModNoRepeat = 0x4000;
     private const uint WmTimer = 0x0113;
@@ -248,7 +263,7 @@ public sealed partial class WindowsChat
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
     [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc fn, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
-    [DllImport("user32.dll")] private static extern UIntPtr SetTimer(IntPtr hwnd, IntPtr id, uint ms, IntPtr fn);
+    [DllImport("user32.dll")] private static extern UIntPtr SetTimer(IntPtr hwnd, UIntPtr id, uint ms, IntPtr fn);
     [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr hwnd, UIntPtr id);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
