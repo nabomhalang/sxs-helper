@@ -68,7 +68,7 @@ public partial class MainWindow
         _today = HomeworkTodo.Load(_todayPath, Clock(), table.ResetHour);
         HwReset.Text = $"{table.ResetHour:00}시에 새로";
         HwNote.Text = $"다 한 숙제는 왼쪽 동그라미를 눌러 체크해요 · 매일 {table.ResetHour:00}시에 체크가 풀려요 · 값은 12-10 조사 기준이에요\n" +
-                      "「대신 하기」 는 사는 흐름을 게임에서 끝까지 확인한 숙제만 고를 수 있어요 · 끝까지 산 숙제는 저절로 체크돼요";
+                      "「대신 하기」 는 윈도우에서 끝까지 확인한 숙제만 고를 수 있어요 · 맥에서는 아직 확인 전이니 지켜보면서 써 주세요 · 끝까지 산 숙제는 저절로 체크돼요";
         _dayTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _dayTick.Tick += (_, _) => CheckHomeworkDay();
         _dayTick.Start();

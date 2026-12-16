@@ -1,9 +1,12 @@
-# 맥 판 (src/Sxs.Desktop + mac/): 시험 → 단추 점검 → .app 으로 묶기 → 켜지는지 · 글자 읽기 · 창 그림. 릴리스는 만들지 않는다.
+# 맥 판 (src/Sxs.Desktop + mac/): 시험 → 단추 점검 → .app 으로 묶기 → 켜지는지 · 글자 읽기 · 창 그림.
+# v0.10.0-beta.1 꼴 태그면 여기까지 다 통과한 묶음을 「시험판(pre-release)」 으로 Releases 에 올린다.
+# 시험판은 「가장 새 릴리스」 가 되지 않는다 → 윈도우 앱의 업데이트 확인에는 안 잡힌다.
 name: mac
 
 on:
   push:
     branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
     paths: ['mac/**', 'src/Sxs.Desktop/**', 'src/Sxs.Core/**', 'data/**', '.github/workflows/mac.yml']
   pull_request:
     paths: ['mac/**', 'src/Sxs.Desktop/**', 'src/Sxs.Core/**', 'data/**', '.github/workflows/mac.yml']
@@ -19,7 +22,6 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  VERSION: 0.0.0-ci.${{ github.run_number }}
 
 jobs:
   mac:
@@ -31,6 +33,19 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - name: 버전 정하기 (시험판 태그면 v 를 뗀 것 · 아니면 0.0.0-ci.번호)
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="0.0.0-ci.$GITHUB_RUN_NUMBER"
+          if [ "$REF_TYPE" = tag ]; then
+            version="${TAG#v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || { echo "태그가 v1.2.3-beta.1 꼴이 아니에요: $TAG"; exit 1; }
+            test -f "release-notes/$version.md" || { echo "release-notes/$version.md 가 없어요. 바뀐 점을 먼저 적어 주세요"; exit 1; }
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: 도구 버전
         run: |
@@ -104,3 +119,25 @@ jobs:
           name: SxsHelper-mac
           path: mac/build/*.zip
           retention-days: 14
+
+  # 시험판 태그에서만: 위를 다 통과한 바로 그 묶음을 올린다
+  beta:
+    if: github.ref_type == 'tag'
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 시험판으로 올리기
+        run: |
+          version="${TAG#v}"
+          gh run download "$GITHUB_RUN_ID" -n SxsHelper-mac -D out
+          test -f "out/SxsHelper-$version-mac.zip"
+          gh release create "$TAG" "out/SxsHelper-$version-mac.zip" --verify-tag --prerelease --latest=false \
+            --title "맥 시험판 $version" --notes-file "release-notes/$version.md"
