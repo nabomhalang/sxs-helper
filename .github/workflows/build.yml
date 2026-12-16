@@ -205,6 +205,15 @@ jobs:
           barcheck/HD-Player.exe "$PWD/publish/SxsHelper.exe" "$PWD/shot"
           exit $LASTEXITCODE
 
+      - name: 이전 버전 입력기로도 (채팅 화면의 스위치를 켠 컴퓨터처럼 · 다시 시작은 못 하니 새로 켠 프로그램에서)
+        shell: pwsh
+        run: |
+          $key = 'HKCU:\Software\Microsoft\Input\TSF\Tsf3Override\{A028AE76-01B1-46C2-99C4-ACD9858AE02F}'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name NoTsf3Override5 -Value 1 -Type DWord
+          barcheck/HD-Player.exe "$PWD/publish/SxsHelper.exe" "$PWD/shot/old-ime"
+          exit $LASTEXITCODE
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:

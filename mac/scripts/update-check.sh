@@ -21,7 +21,7 @@ done_() {
 trap done_ EXIT
 fail() { echo "FAIL $*"; ls -la "$APPS" || true; ps -axo pid,etime,command | grep -i '[s]xs' || true; exit 1; }
 # 켜진 창 프로그램의 pid. 이름으로 찾는다 — open 으로 켜면 경로 속 한글이 풀어쓴 글자(NFD)로 바뀌어 경로로는 안 맞는다
-running() { pgrep -x SxsHelper | head -1; }
+running() { { pgrep -x SxsHelper || true; } | head -1; }
 version() { "$APP/Contents/MacOS/SxsHelper" --version; }
 
 "$HERE/build-app.sh" "$NEW" "$WORK/new" > "$WORK/build.log" 2>&1 || { tail -30 "$WORK/build.log"; exit 1; }

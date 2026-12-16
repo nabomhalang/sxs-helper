@@ -120,11 +120,11 @@ internal static class Program
         if (!picked) Shot("pick-fail");
 
         SendOnce(root, "보내기", ref unicode);
-        Ui(() => { _game.Bounds = new Rectangle(10, 20, 980, 590); return 0; });
+        Ui(() => { _game.Fit(10, 20, 976); return 0; });
         Thread.Sleep(500);
         SendOnce(root, "창을 키운 뒤", ref unicode);
         Shot("big");
-        Ui(() => { _game.Bounds = new Rectangle(240, 120, 580, 370); return 0; });
+        Ui(() => { _game.Fit(240, 120, 560); return 0; });
         Thread.Sleep(500);
         SendOnce(root, "창을 줄인 뒤", ref unicode);
 
@@ -367,7 +367,7 @@ internal sealed class Game : Form
     {
         Text = "가짜 게임";
         StartPosition = FormStartPosition.Manual;
-        Bounds = new Rectangle(60, 60, 800, 480);
+        Fit(60, 60, 800);
         Controls.Add(_scene);
         _scene.Controls.Add(Field);
         _scene.Controls.Add(Send);
@@ -385,6 +385,13 @@ internal sealed class Game : Form
         };
         _scene.Resize += (_, _) => Place();
         Place();
+    }
+
+    /// <summary>게임 화면은 늘 16:9 (진짜 에뮬레이터처럼).</summary>
+    public void Fit(int left, int top, int width)
+    {
+        Location = new Point(left, top);
+        ClientSize = new Size(width, width * 9 / 16);
     }
 
     private void Place()
