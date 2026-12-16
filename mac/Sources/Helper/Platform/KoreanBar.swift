@@ -94,14 +94,18 @@ final class KoreanBar: NSObject, NSTextFieldDelegate {
         back.material = .hudWindow
         back.blendingMode = .behindWindow
         back.state = .active
-        back.wantsLayer = true
-        back.layer?.cornerRadius = 14
-        back.layer?.cornerCurve = .continuous
-        back.layer?.masksToBounds = true
-        back.layer?.borderWidth = 1
-        back.layer?.borderColor = NSColor(white: 1, alpha: 0.16).cgColor
-        // 흐린 바탕만으로는 밝은 게임 위에서 글자가 묻힌다
-        back.layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.72).cgColor
+        // 창 모양 자체를 둥글게 (그래야 그림자 · 테두리도 둥글다 — 겹만 깎으면 모서리에 네모난 금이 남는다)
+        back.maskImage = Self.rounded(14)
+
+        // 흐린 바탕만으로는 밝은 게임 위에서 글자가 묻힌다 → 어두운 판을 한 겹
+        let plate = NSView(frame: back.bounds)
+        plate.autoresizingMask = [.width, .height]
+        plate.wantsLayer = true
+        plate.layer?.cornerRadius = 14
+        plate.layer?.borderWidth = 1
+        plate.layer?.borderColor = NSColor(white: 1, alpha: 0.16).cgColor
+        plate.layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.72).cgColor
+        back.addSubview(plate)
 
         field.isBordered = false
         field.drawsBackground = false
@@ -136,6 +140,19 @@ final class KoreanBar: NSObject, NSTextFieldDelegate {
         panel.contentView = back
         panel.initialFirstResponder = field
         return panel
+    }
+
+    /// 모서리만 안 늘어나는 둥근 네모.
+    private static func rounded(_ radius: CGFloat) -> NSImage {
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
