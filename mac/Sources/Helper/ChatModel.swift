@@ -46,6 +46,8 @@ final class ChatModel: ObservableObject {
     private var barApp: NSRunningApplication?
     /// 못 보낸 글 (다음에 열 때 그대로 다시 보인다).
     private var draft = ""
+    /// 보내는 중에 누른 ⌥ Enter (다 보낸 뒤에 연다 — 그 사이에 열면 발송 버튼을 누르는 순간 키보드를 도로 뺏긴다).
+    private var barQueued = false
     private var activated: NSObjectProtocol?
 
     init(store: SettingsStore) {
@@ -141,6 +143,7 @@ final class ChatModel: ObservableObject {
     private func finishSend(_ check: SendCheck, app: String) {
         busy = false
         report(SendNoteItem(app: app, verdict: check.verdict, diff: check.diff, at: Date()))
+        openQueuedBar()
     }
 
     private func report(_ note: SendNoteItem) {
@@ -174,7 +177,11 @@ final class ChatModel: ObservableObject {
 
     private func toggleBar() {
         if bar.isOpen { return bar.close() }
-        guard settings.koreanBar, !busy, let app = NSWorkspace.shared.frontmostApplication, isGame(app) else { return }
+        if busy {
+            barQueued.toggle()
+            return
+        }
+        guard settings.koreanBar, let app = NSWorkspace.shared.frontmostApplication, isGame(app) else { return }
         barApp = app
         bar.open(over: GameWindows.largest(of: app.processIdentifier)?.bounds, text: draft)
     }
@@ -199,6 +206,13 @@ final class ChatModel: ObservableObject {
         busy = false
         if [.press, .noSpot, .outdated].contains(check.verdict) { draft = "" }
         report(SendNoteItem(app: app, verdict: check.verdict, diff: check.diff, at: Date(), byBar: true))
+        openQueuedBar()
+    }
+
+    private func openQueuedBar() {
+        guard barQueued else { return }
+        barQueued = false
+        toggleBar()
     }
 
     // ───── 발송 버튼 자리 ─────

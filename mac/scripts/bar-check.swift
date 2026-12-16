@@ -189,6 +189,7 @@ func drive() {
     check("맨 앞이 가짜 게임", NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(), NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")
 
     check("꺼져 있으면 안 뜬다", !openBar())
+    onMain { view.field.stringValue = "" }      // 맡지 않은 ⌥Enter 는 게임에 그대로 간다 (여기서는 줄바꿈)
     say(#"{"op":"bar","on":true}"#)
     wait(2) { now("bar") as? Bool == true }
     check("켜짐", now("bar") as? Bool == true, "\(now("barError") ?? "")")
@@ -212,7 +213,7 @@ func drive() {
     check("쓰는 동안 게임 입력칸은 그대로", onMain { view.field.stringValue } == "")
     check("게임이 맨 앞 그대로", NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid())
     key(kVK_Return)
-    wait(3) { onMain { view.field.stringValue } != "" }
+    wait(3) { onMain { view.field.stringValue } == want }
     check("게임 입력칸에 들어감", onMain { view.field.stringValue } == want, "[\(onMain { view.field.stringValue })] 기대 [\(want)]")
     check("입력칸이 닫힘", barFrame() == nil)
     wait(2) { (now("last") as? String ?? "").contains("붙여 넣었어요") }
@@ -267,8 +268,8 @@ func drive() {
     wait(4) { onMain { sent.count } > before }
     check("엔터로 보내기", onMain { sent.last } == "hello" && onMain { sent.count } == before + 1, "\(onMain { sent })")
 
-    // 4) Esc · 다른 앱
-    check("다시 뜬다", openBar())
+    // 4) 보내는 중에 바로 눌러도 (다 보낸 뒤에) 뜬다 · Esc · 다른 앱
+    check("보내자마자 눌러도 뜬다", openBar())
     key(kVK_Escape)
     wait(1.5) { barFrame() == nil }
     check("Esc 로 닫힘", barFrame() == nil)
