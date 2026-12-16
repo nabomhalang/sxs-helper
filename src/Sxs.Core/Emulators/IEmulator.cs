@@ -10,6 +10,10 @@ public enum EmulatorKind
     MuMu,
     /// <summary>블루스택 5: 함께 깔린 HD-Adb.exe. 블루스택 설정 → 고급 → Android 디버그 브리지(ADB) 를 켜야 한다.</summary>
     BlueStacks,
+    /// <summary>맥 MuMu 플레이어 Pro: 앱 안의 adb · mumutool 로 포트를 묻는다 (애플 칩 맥만).</summary>
+    MuMuMac,
+    /// <summary>맥 블루스택 에어: 앱 안의 hd-adb. 설정 → 고급 → Android 디버그 브리지(ADB) 를 켜야 한다 (애플 칩 맥만).</summary>
+    BlueStacksMac,
 }
 
 /// <summary>어느 에뮬레이터의 몇 번째 창을 쓸지. 폴더 · adb 는 비워 두면 찾는다.</summary>
@@ -74,6 +78,8 @@ public static class EmulatorFactory
     {
         EmulatorKind.MuMu => new MuMuEmulator(host, options),
         EmulatorKind.BlueStacks => new BlueStacksEmulator(host, options),
+        EmulatorKind.MuMuMac => new MuMuMacEmulator(host, options),
+        EmulatorKind.BlueStacksMac => new BlueStacksMacEmulator(host, options),
         _ => new LdEmulator(host, options),
     };
 }

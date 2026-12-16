@@ -111,7 +111,7 @@
 
               <StackPanel x:Name="EmuPanel" Grid.Row="3" Margin="10,0,8,0">
                 <TextBlock Text="에뮬레이터" Foreground="{StaticResource Muted}" FontSize="11.5" FontWeight="SemiBold"/>
-                <TextBlock Text="LD플레이어 9" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                <TextBlock x:Name="EmuName" Text="LD플레이어 9" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
                 <Grid Margin="0,4,0,0">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -864,19 +864,38 @@
               <StackPanel Grid.Column="2">
                 <TextBlock Text="에뮬레이터" Style="{StaticResource GroupHead}"/>
                 <Border Style="{StaticResource Group}">
-                  <Border Style="{StaticResource Row}">
-                    <Grid>
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                      </Grid.ColumnDefinitions>
-                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Text="LD플레이어 폴더" Style="{StaticResource RowTitle}"/>
-                        <TextBlock x:Name="LdDirText" Text="C:\LDPlayer\LDPlayer9" Style="{StaticResource RowSub}"/>
+                  <StackPanel x:Name="EmuGroup">
+                    <!-- 쓰는 에뮬레이터: 매크로 · 화면 확인 · 숙제 사기가 이것으로 간다 (채팅은 상관없음) -->
+                    <Border Style="{StaticResource Row}" Padding="16,12">
+                      <StackPanel>
+                        <TextBlock Text="쓰는 에뮬레이터" Style="{StaticResource RowTitle}"/>
+                        <!-- 창이 좁아도 세 칸이 다 보이게 폭을 나눠 쓴다 -->
+                        <Border Style="{StaticResource SegBox}" HorizontalAlignment="Stretch" Margin="0,9,0,0">
+                          <UniformGrid x:Name="EmuKindBox" Rows="1">
+                            <RadioButton GroupName="emu" Content="LD플레이어" Tag="ld" Style="{StaticResource Seg}" Padding="4,0" ToolTip="LD플레이어 9" AutomationProperties.Name="LD플레이어"/>
+                            <RadioButton GroupName="emu" Content="MuMu" Tag="mumu" Style="{StaticResource Seg}" Padding="4,0" ToolTip="MuMu 플레이어 12" AutomationProperties.Name="MuMu 플레이어"/>
+                            <RadioButton GroupName="emu" Content="블루스택" Tag="bluestacks" Style="{StaticResource Seg}" Padding="4,0" ToolTip="블루스택 5" AutomationProperties.Name="블루스택"/>
+                          </UniformGrid>
+                        </Border>
                       </StackPanel>
-                      <Button x:Name="LdDirBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="폴더 고르기" VerticalAlignment="Center"/>
-                    </Grid>
-                  </Border>
+                    </Border>
+                    <StackPanel x:Name="LdDirRow">
+                      <Border Style="{StaticResource RowLine}"/>
+                      <Border Style="{StaticResource Row}">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="LD플레이어 폴더" Style="{StaticResource RowTitle}"/>
+                            <TextBlock x:Name="LdDirText" Text="C:\LDPlayer\LDPlayer9" Style="{StaticResource RowSub}"/>
+                          </StackPanel>
+                          <Button x:Name="LdDirBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="폴더 고르기" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </StackPanel>
                 </Border>
                 <TextBlock x:Name="LdDirFoot" Style="{StaticResource Foot}" Margin="4,9,4,0" Text="LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)예요. 다른 곳에 깔았으면 여기서 골라 주세요."/>
 

@@ -28,6 +28,9 @@ public sealed record AppSettings
     /// <summary>채팅 화면에서 고른 것 (엔터로 보내기 · 발송 버튼 자리 · 입력기를 바꾼 때).</summary>
     public ChatSettings Chat { get; init; } = new();
 
+    /// <summary>쓸 에뮬레이터 (설정 화면 · 비어 있으면 윈도우 LD · 맥 MuMu).</summary>
+    public Emulators.EmulatorSettings Emulator { get; init; } = new();
+
     /// <summary>LD플레이어가 깔린 폴더 (ld.exe 가 있는 곳). 비어 있으면 기본 자리(<see cref="DefaultLdDir"/>).</summary>
     public string? LdDir { get; init; }
 

@@ -379,7 +379,7 @@ internal static class Headless
 
         var s = host.Snapshot();
         foreach (string line in s.Outcome?.Checks ?? []) Say("check " + line);
-        var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName, "", id => files.Atlas?.Get(id)?.Name);
+        var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName(new AppSettings()), "", id => files.Atlas?.Get(id)?.Name);
         Say($"view {view.Title} | {view.Sub}");
         if (s.Problem.Length > 0) { Say("problem " + s.Problem); return 1; }
         Say($"result {s.Outcome?.Result} cycles={s.Outcome?.Cycles} lines={s.TotalLines}");

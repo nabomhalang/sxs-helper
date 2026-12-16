@@ -9,8 +9,8 @@ public static class EmulatorLock
     /// <summary>LD 는 창 번호와 상관없이 하나다 — PowerShell 판이 그렇게 잡는다 (ld.exe 는 한 번에 하나만 불러야 해서).</summary>
     public static string Name(EmulatorOptions options) => options.Kind switch
     {
-        EmulatorKind.MuMu => $@"Global\sxs-macro-mumu-{options.Index}",
-        EmulatorKind.BlueStacks => $@"Global\sxs-macro-bluestacks-{options.Index}",
+        EmulatorKind.MuMu or EmulatorKind.MuMuMac => $@"Global\sxs-macro-mumu-{options.Index}",
+        EmulatorKind.BlueStacks or EmulatorKind.BlueStacksMac => $@"Global\sxs-macro-bluestacks-{options.Index}",
         _ => @"Global\sxs-macro-ld",
     };
 

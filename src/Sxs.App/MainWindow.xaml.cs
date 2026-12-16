@@ -481,6 +481,13 @@ public partial class MainWindow : Window
         FillDungeonControls();
         LdDirText.Text = _settings.LdDirOrDefault;
         LdDirText.ToolTip = _settings.LdDirOrDefault;
+        string emu = EmulatorChoice.Id(_settings, HostOs.Windows);
+        foreach (RadioButton r in EmuKindBox.Children)
+        {
+            r.IsChecked = (string)r.Tag == emu;
+            r.Checked += (_, _) => PickEmulator((string)r.Tag);
+        }
+        RenderEmuChoice();
 
         foreach (RadioButton r in HoursBox.Children) r.Checked += (_, _) => SaveDungeon();
         foreach (RadioButton r in CyclesBox.Children)
@@ -725,6 +732,29 @@ public partial class MainWindow : Window
         CheckEmulator();
     }
 
+    /// <summary>설정 → 쓰는 에뮬레이터를 바꿨다: 저장하고 왼쪽 판 · 설정 칸을 그 에뮬레이터로.</summary>
+    private void PickEmulator(string id)
+    {
+        if (_filling || _host.Running || id == EmulatorChoice.Id(_settings, HostOs.Windows)) return;
+        Save(_settings with { Emulator = _settings.Emulator with { Kind = id } });
+        RenderEmuChoice();
+        RenderEmulator(null, "확인하는 중이에요", checking: true);
+        CheckEmulator();
+        UpdateHeader();
+    }
+
+    /// <summary>고른 에뮬레이터에 맞춰: 왼쪽 판 이름 · LD 폴더 줄(LD 일 때만) · 아래 안내.</summary>
+    private void RenderEmuChoice()
+    {
+        var kind = EmulatorChoice.Kind(EmulatorChoice.Id(_settings, HostOs.Windows), HostOs.Windows);
+        EmuName.Text = EmulatorChoice.Product(kind);
+        LdDirRow.Visibility = kind == EmulatorKind.Ld ? Visibility.Visible : Visibility.Collapsed;
+        LdDirFoot.Text = kind == EmulatorKind.Ld
+            ? "LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)예요. 다른 곳에 깔았으면 여기서 골라 주세요."
+            : EmulatorChoice.Setup(kind);
+        LdDirFoot.Foreground = (Brush)FindResource("Muted");
+    }
+
     /// <summary>왼쪽 메뉴의 에뮬레이터 상태 줄을 새로 본다 (ldconsole 만 부른다 — 게임 화면은 안 건드린다).</summary>
     /// <summary>진짜 에뮬레이터에 물어보나. 창 없는 그림 · 단추 점검은 끈다 (지어낸 모습에 진짜 상태가 섞이지 않게 · ldconsole 을 안 부르게).</summary>
     internal static bool AskEmulator { get; set; } = true;
@@ -756,16 +786,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RenderEmulator(bool? running, string problem)
+    private void RenderEmulator(bool? running, string problem, bool checking = false)
     {
-        string name = Macros.EmulatorName;
+        string name = Macros.EmulatorName(_settings);
+        bool ld = EmulatorChoice.Id(_settings, HostOs.Windows) == EmulatorChoice.Ld;
         (LdText.Text, LdDot.Fill) = running switch
         {
+            _ when checking => ("확인하는 중이에요", (Brush)FindResource("Gray")),
             true => ($"{name} 켜져 있어요", (Brush)FindResource("Green")),
             false => (Korean.Josa(name, "이", "가") + " 꺼져 있어요", (Brush)FindResource("Orange")),
-            null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 설정에서 폴더를 골라 주세요", (Brush)FindResource("Gray")),
+            null => (Korean.Josa(name, "을", "를") + (ld ? " 못 찾았어요 · 설정에서 폴더를 골라 주세요" : " 못 찾았어요 · 깔려 있는지 봐 주세요"), (Brush)FindResource("Gray")),
         };
-        LdText.ToolTip = problem.Length > 0 ? problem : null;
+        LdText.ToolTip = !checking && problem.Length > 0 ? problem : null;
     }
 
     // ───── 블랙리스트 화면 (던전에서 한 단계 들어간 화면) ─────
@@ -1215,7 +1247,7 @@ public partial class MainWindow : Window
         var dungeon = s.Kind == MacroKind.Homework
             ? s with { Running = false, StopAsked = false, Status = null, Outcome = null, Problem = "", Lines = [], TotalLines = 0, Runs = 0 }
             : s;
-        var view = DungeonViews.Of(dungeon, DateTime.Now, Macros.EmulatorName, PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
+        var view = DungeonViews.Of(dungeon, DateTime.Now, Macros.EmulatorName(_settings), PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
         if (!s.Running)
         {
             if (_files.Data is null)
@@ -1258,6 +1290,8 @@ public partial class MainWindow : Window
         SettingsPanel.IsEnabled = !s.Running;
         SettingsPanel.Opacity = s.Running ? 0.5 : 1.0;
         LdDirBtn.IsEnabled = !s.Running;
+        EmuKindBox.IsEnabled = !s.Running;
+        EmuGroup.Opacity = s.Running ? 0.5 : 1.0;
         ImportBtn.IsEnabled = !s.Running;
         ImportSub.Text = s.Running ? "매크로가 멈춘 뒤에 가져올 수 있어요" : "옛 매크로 폴더를 고르면 던전 · 일일 숙제 · 스위치와 차단한 사람을 가져와요";
         ImportSub.ToolTip = ImportSub.Text;
