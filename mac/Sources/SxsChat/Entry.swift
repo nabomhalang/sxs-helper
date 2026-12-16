@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 들어오는 곳: `--version` · `--render <폴더>` (창을 그림으로) · 그 밖엔 앱.
+/// 들어오는 곳: `--version` · `--render <폴더>` (창을 그림으로) · `--serve-chat` · `--serve-ocr` (도우미 앱의 일꾼) · 그 밖엔 앱.
 @main
 @MainActor
 enum Entry {
@@ -17,6 +17,13 @@ enum Entry {
         if let i = args.firstIndex(of: "--render"), i + 1 < args.count {
             exit(Renderer.run(outputDir: args[i + 1]))
         }
+        // 도우미 앱(C#)이 띄우는 일꾼: 엔터로 보내기 · 글자 읽기
+        if args.contains("--serve-chat") { ChatServer.run() }
+        if args.contains("--serve-ocr") { OcrServer.run() }
+        if let i = args.firstIndex(of: "--ocr"), i + 1 < args.count {
+            exit(OcrServer.once(path: args[i + 1]))
+        }
+        if args.contains("--ocr-selftest") { exit(OcrServer.selftest()) }
         SxsChatApp.main()
     }
 }

@@ -12,13 +12,16 @@ public static class AppPaths
     /// <summary>자료 폴더를 다른 곳으로 돌릴 때 쓰는 환경 변수 (시험용).</summary>
     public const string DataDirVariable = "SXS_DATA_DIR";
 
-    /// <summary>자료 폴더. 기본은 %AppData%\SxsHelper (프로그램을 지워도 남는다).</summary>
+    /// <summary>자료 폴더. 기본은 %AppData%\SxsHelper · 맥은 ~/Library/Application Support/SxsHelper (프로그램을 지워도 남는다).</summary>
     public static string DataRoot
     {
         get
         {
             var overridden = Environment.GetEnvironmentVariable(DataDirVariable);
             if (!string.IsNullOrWhiteSpace(overridden)) return Path.GetFullPath(overridden);
+            // 맥: ~/Library/Application Support/SxsHelper (맥 채팅 도우미 mac-chat.json 도 같은 곳)
+            if (OperatingSystem.IsMacOS())
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", AppId);
             var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             return Path.Combine(roaming, AppId);
         }
