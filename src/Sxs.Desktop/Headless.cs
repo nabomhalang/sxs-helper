@@ -73,6 +73,7 @@ internal static class Headless
     private static int Read(string[] args)
     {
         if (args.Length < 2) { Say("usage: --ocr <png>"); return 2; }
+        Setup();      // 그림을 푸는 부품(Skia)은 앱을 차려야 있다
         using var engine = new MacTextEngine(AppInfo.HelperFile);
         using var bitmap = WriteableBitmap.Decode(File.OpenRead(args[1]));
         var lines = engine.ReadLines(ToPicture(bitmap));
