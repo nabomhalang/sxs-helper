@@ -21,6 +21,11 @@ internal static class Program
     private static Process _app = null!;
     private static Game _game = null!;
 
+    // 안 떴을 때 까닭을 보려고: 맨 앞 창이 바뀐 순서 · 입력칸이 뜨고 닫힌 때
+    private static readonly Stopwatch Clock = Stopwatch.StartNew();
+    private static readonly List<string> Events = [];
+    private static readonly WinEventProc Seen = OnEvent;
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -32,6 +37,11 @@ internal static class Program
         int code = 1;
         // 어디선가 멈춰도 CI 가 끝없이 기다리지 않게
         using var limit = new Timer(_ => { Console.WriteLine("FAIL 4분이 지나도 안 끝났어요"); Shot("timeout"); Kill(); Environment.Exit(1); }, null, TimeSpan.FromMinutes(4), Timeout.InfiniteTimeSpan);
+        _game.Shown += (_, _) =>
+        {
+            SetWinEventHook(3, 3, IntPtr.Zero, Seen, 0, 0, 0);
+            SetWinEventHook(0x8002, 0x8003, IntPtr.Zero, Seen, 0, 0, 0);
+        };
         _game.Shown += (_, _) => new Thread(() =>
         {
             try { Drive(args[0], args.Contains("--unicode")); }
@@ -162,6 +172,22 @@ internal static class Program
         Key(Escape);
         Wait(2, () => Bar() == IntPtr.Zero);
 
+        // 앱과 게임을 오가며 여러 번 (가끔 안 뜨는 일이 없나)
+        var app = Rect(_app.MainWindowHandle);
+        int opened = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            Ui(() => { _game.SendToBack(); return 0; });
+            Thread.Sleep(100);
+            Click(app.Left + app.Width / 2, app.Top + 14);
+            Thread.Sleep(150 + i * 23);
+            FrontGame(60 + i * 12);
+            if (OpenBar()) opened++;
+            Key(Escape);
+            Wait(1, () => Bar() == IntPtr.Zero && FrontIsGame());
+        }
+        Check("앱과 게임을 오가며 스무 번", opened == 20, $"{opened}번 뜸");
+
         // 4) 게임이 아닌 창에서는 안 뜬다
         var box = Rect(_app.MainWindowHandle);
         Ui(() => { _game.WindowState = FormWindowState.Minimized; return 0; });
@@ -255,14 +281,40 @@ internal static class Program
         return Find(AutomationElement.FromHandle(bar), "Box").GetCurrentPattern(ValuePattern.Pattern) is ValuePattern box ? box.Current.Value : "?";
     }
 
+    private static void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        if (ev != 3 && (idObject != 0 || Title(hwnd) != "한글 입력칸")) return;
+        Log($"{(ev == 3 ? "맨 앞" : ev == 0x8002 ? "뜸" : "닫힘")} {Name(hwnd)}");
+    }
+
+    private static void Log(string what)
+    {
+        lock (Events) Events.Add($"{Clock.ElapsedMilliseconds} {what}");
+    }
+
+    private static string LastEvents()
+    {
+        lock (Events) return string.Join(" / ", Events.TakeLast(14));
+    }
+
     private static bool OpenBar(double seconds = 2)
     {
+        Log($"Alt+Enter 누름 · 맨 앞 {Front()} · {(Held() ? "맡아 둠" : "안 맡음")}");
         Down(Alt);
         Key(Return);
         Up(Alt);
         bool open = Wait(seconds, () => Bar() != IntPtr.Zero && GetForegroundWindow() == Bar());
         Thread.Sleep(200);
+        if (!open && FrontIsGame()) Console.WriteLine($"     안 떴어요: {LastEvents()}");
         return open;
+    }
+
+    /// <summary>앱이 Alt + Enter 를 맡고 있나 (같은 키를 맡아 보면 거절된다).</summary>
+    private static bool Held()
+    {
+        if (!RegisterHotKey(IntPtr.Zero, 1, 0x4001, Return)) return true;
+        UnregisterHotKey(IntPtr.Zero, 1);
+        return false;
     }
 
     private static string Ime()
@@ -291,11 +343,10 @@ internal static class Program
     private static long HeldAfter()
     {
         if (!Wait(2, FrontIsGame)) return -3;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Stopwatch.StartNew();
         while (clock.ElapsedMilliseconds < 3000)
         {
-            if (!RegisterHotKey(IntPtr.Zero, 1, 0x4001, Return)) return clock.ElapsedMilliseconds;
-            UnregisterHotKey(IntPtr.Zero, 1);
+            if (Held()) return clock.ElapsedMilliseconds;
             Thread.Sleep(15);
         }
         return -2;
@@ -369,6 +420,9 @@ internal static class Program
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    private delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+
+    [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc fn, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint vk);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
