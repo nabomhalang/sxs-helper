@@ -900,7 +900,7 @@ internal static class Headless
         {
             var at = new DateTimeOffset(DemoNow);
             Step(window, "open", () => window.Press("chat"), "ime=False", "restart=False", "enter=False", "spot=[아직 지정하지 않았어요]", "spotBtn=지정하기", "clear=False",
-                "count=[보냄 0 · 안 누름 0]", "last=[꺼져 있어요]", "head=[블루스택 한글 밀림 고치기 · 엔터로 채팅 보내기]");
+                "count=[보냄 0 · 안 누름 0]", "last=[꺼져 있어요]", "head=[한글 밀림 고치기 · 한글 입력칸 · 엔터로 채팅 보내기]");
             Step(window, "ime-on", () => window.Press("chat:ime"), "ime=True", "restart=True", "imeSub=[켰어요 · 다시 시작하면 적용돼요]");
             Check("ime-write", chat.Writes == 1 && chat.OldImeValue, $"writes={chat.Writes} value={chat.OldImeValue}");
             Step(window, "enter-on", () => window.Press("chat:enter"), "enter=True", "enterSub=[발송 버튼 자리를 먼저 지정해 주세요]", "last=[아직 엔터를 누르지 않았어요]");

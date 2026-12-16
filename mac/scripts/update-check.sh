@@ -16,10 +16,12 @@ mkdir -p "$APPS" "$SITE"
 server=""
 done_() {
   [ -z "$server" ] || kill "$server" 2>/dev/null || true
-  pkill -f "$APPS/" 2>/dev/null || true
+  pkill -x SxsHelper 2>/dev/null || true
 }
 trap done_ EXIT
-fail() { echo "FAIL $*"; ls -la "$APPS" || true; exit 1; }
+fail() { echo "FAIL $*"; ls -la "$APPS" || true; ps -axo pid,etime,command | grep -i '[s]xs' || true; exit 1; }
+# 켜진 창 프로그램의 pid. 이름으로 찾는다 — open 으로 켜면 경로 속 한글이 풀어쓴 글자(NFD)로 바뀌어 경로로는 안 맞는다
+running() { pgrep -x SxsHelper | head -1; }
 version() { "$APP/Contents/MacOS/SxsHelper" --version; }
 
 "$HERE/build-app.sh" "$NEW" "$WORK/new" > "$WORK/build.log" 2>&1 || { tail -30 "$WORK/build.log"; exit 1; }
@@ -37,7 +39,7 @@ J
 }
 list good.json "$SHA"
 list bad.json "$(printf '0%.0s' {1..64})"
-for _ in $(seq 50); do curl -fsS -o /dev/null http://127.0.0.1:8765/good.json && break; sleep 0.1; done
+for _ in $(seq 100); do curl -fs -o /dev/null http://127.0.0.1:8765/good.json && break; sleep 0.1; done
 
 ditto "$BUILT/$NAME" "$APP"
 old="$(version)"
@@ -58,13 +60,16 @@ test "$(version)" = "$old" || fail "쓸 수 없는 폴더인데 버전이 바뀌
 echo "ok   쓸 수 없는 폴더면 스스로 안 바꿈"
 
 # 3) 끝까지 — Finder 에서 켠 것처럼 open 으로 켜서
+test -z "$(running)" || fail "시험 전부터 켜져 있는 앱이 있어요"
 log="$WORK/update.log"
 open -n -W --stdout "$log" --stderr "$log" "$APP" --args --self-update http://127.0.0.1:8765/good.json || { cat "$log"; fail "업데이트가 실패로 끝났어요"; }
 cat "$log"
 grep -q '^Applying' "$log" || fail "바꿔 끼우는 데까지 못 갔어요"
-for _ in $(seq 100); do pgrep -f "$APP/Contents/MacOS/SxsHelper" > /dev/null && break; sleep 0.2; done
+for _ in $(seq 100); do test -n "$(running)" && break; sleep 0.2; done
 sleep 4
-pid="$(pgrep -f "$APP/Contents/MacOS/SxsHelper" | head -1)" || fail "새 앱이 안 켜졌어요"
+pid="$(running)"
+test -n "$pid" || fail "새 앱이 안 켜졌어요"
+lsof -a -p "$pid" -d txt -Fn | grep 'MacOS/SxsHelper$' | head -1
 test "$(version)" = "$NEW" || fail "버전이 안 바뀌었어요: $(version)"
 codesign --verify --deep --strict "$APP" || fail "서명이 깨졌어요"
 for _ in $(seq 50); do test -z "$(ls -A "$APPS" | grep '^\.' || true)" && break; sleep 0.2; done

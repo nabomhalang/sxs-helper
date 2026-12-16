@@ -1,6 +1,6 @@
 // 한글 입력칸을 진짜 키보드 · 마우스 신호로 끝까지 해 본다 (CI 전용 — 쓰고 있는 PC 에서는 돌리지 않는다: 마우스를 움직이고 클립보드를 바꾼다).
 //   HD-Player.exe <SxsHelper.exe> <그림 폴더> [--unicode]
-// 이 프로그램이 가짜 게임이다: 무늬 있는 화면 · 아래에 입력칸과 발송 버튼. 앱의 스위치는 사람처럼 창에서 켠다 (UI 자동화).
+// 이 프로그램이 가짜 게임이다: 무늬 있는 화면 · 아래에 입력칸과 발송 버튼. 앱의 스위치 · 단추도 사람처럼 마우스로 누른다 (자리만 UI 자동화로 찾는다).
 // 보는 것: 꺼져 있으면 안 뜨나 → Alt+Enter 로 뜨나 → 한글로 쓰고 Enter → 게임 입력칸에 들어가나 → 발송 버튼 지정 → 보내지나
 //          → 창 크기를 바꿔도 → 다른 곳을 누르면 쓰던 글이 남나 → Esc → 게임이 아닌 창에서는 안 뜨나
 // 못 보는 것: 진짜 에뮬레이터가 Ctrl+V 를 받아 주는지
@@ -90,7 +90,7 @@ internal static class Program
         Check("꺼져 있으면 안 뜬다", !OpenBar());
         FrontGame();
 
-        ((TogglePattern)Find(root, "BarToggle").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        Press(root, "BarToggle");
         Check("스위치", Wait(3, () => Text(root, "BarSub").StartsWith("켜져 있어요", StringComparison.Ordinal)), Text(root, "BarSub"));
         FrontGame();
         Thread.Sleep(1300);      // 맨 앞 창을 다시 보는 사이
@@ -111,10 +111,13 @@ internal static class Program
         Shot("pasted");
 
         // 2) 발송 버튼 지정 → 이제 보내기까지 · 창 크기 셋
-        ((InvokePattern)Find(root, "SpotBtn").GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Press(root, "SpotBtn");
+        Ui(() => { _game.TopMost = true; _game.TopMost = false; return 0; });      // 앱이 게임을 가리지 않게
         var at = Ui(() => _game.Send.PointToScreen(new Point(_game.Send.Width / 2, _game.Send.Height / 2)));
         SetCursorPos(at.X, at.Y);
-        Check("발송 버튼 지정", Wait(8, () => Text(root, "SpotText").Contains("지정했어요", StringComparison.Ordinal)), Text(root, "SpotText"));
+        bool picked = Wait(8, () => Text(root, "SpotText").Contains("지정했어요", StringComparison.Ordinal));
+        Check("발송 버튼 지정", picked, $"{Text(root, "SpotText")} · 마우스 {at} 아래 {Under(at)}");
+        if (!picked) Shot("pick-fail");
 
         SendOnce(root, "보내기", ref unicode);
         Ui(() => { _game.Bounds = new Rectangle(10, 20, 980, 590); return 0; });
@@ -203,6 +206,16 @@ internal static class Program
         return found ?? throw new InvalidOperationException("창에서 못 찾았어요: " + id);
     }
 
+    /// <summary>앱을 앞으로 꺼내서 그 단추를 마우스로 누른다.</summary>
+    private static void Press(AutomationElement root, string id)
+    {
+        Ui(() => { _game.SendToBack(); return 0; });
+        Thread.Sleep(200);
+        var box = Find(root, id).Current.BoundingRectangle;
+        Click((int)(box.X + box.Width / 2), (int)(box.Y + box.Height / 2));
+        Thread.Sleep(200);
+    }
+
     private static string Text(AutomationElement root, string id)
     {
         try { return Find(root, id).Current.Name.Replace("⁠", "", StringComparison.Ordinal); }
@@ -262,9 +275,12 @@ internal static class Program
 
     private static bool FrontIsGame() => GetForegroundWindow() == Ui(() => _game.Handle);
 
-    private static string Front()
+    private static string Front() => Name(GetForegroundWindow());
+
+    private static string Under(Point at) => Name(GetAncestor(WindowFromPoint(new Spot { X = at.X, Y = at.Y }), 2));
+
+    private static string Name(IntPtr h)
     {
-        var h = GetForegroundWindow();
         GetWindowThreadProcessId(h, out uint pid);
         return $"[{Title(h)}] pid {pid}{(pid == _app.Id ? " (앱)" : pid == Environment.ProcessId ? " (게임)" : "")}";
     }
@@ -308,6 +324,8 @@ internal static class Program
         return text.ToString();
     }
 
+    [StructLayout(LayoutKind.Sequential)] private struct Spot { public int X, Y; }
+
     [StructLayout(LayoutKind.Sequential)] private struct Box { public int Left, Top, Right, Bottom; }
 
     /// <summary>INPUT (64비트 · 키보드 칸만 이름 붙임).</summary>
@@ -326,6 +344,8 @@ internal static class Program
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Spot p);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Box rect);
     [DllImport("user32.dll")] private static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint type);
