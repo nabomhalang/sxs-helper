@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Sxs.Core;
+using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
 using Sxs.Core.People;
@@ -52,9 +53,12 @@ public partial class MainWindow : Window
     private DateTime _emuChecked = DateTime.MinValue;
 
     /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
-    internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate, bool bringToFront = false)
+    /// <param name="chat">채팅 화면이 윈도우에 닿는 곳 (없으면 아무것도 못 하는 것 — 창 없이 시험할 때)</param>
+    internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate, bool bringToFront = false,
+        IChatPlatform? chat = null)
     {
         _store = store;
+        _chat = chat ?? new NoChat();
         _settings = settings;
         _flow = flow;
         _host = host;
@@ -89,6 +93,7 @@ public partial class MainWindow : Window
         NavDungeon.Checked += (_, _) => ShowPage();
         NavHomework.Checked += (_, _) => ShowPage();
         NavMap.Checked += (_, _) => ShowPage();
+        NavChat.Checked += (_, _) => ShowPage();
         NavSettings.Checked += (_, _) => ShowPage();
 
         // 내려받는 중에는 다른 스레드에서 불린다 → 창 스레드로 넘긴다
@@ -148,6 +153,14 @@ public partial class MainWindow : Window
         {
             CrashLog.Write(e);
         }
+        try
+        {
+            InitChat();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
         // 매크로 스레드에서 불린다 → 창 스레드로 넘기되, 줄이 쏟아져도 한 번만 그린다
         _host.Changed += () =>
         {
@@ -169,6 +182,7 @@ public partial class MainWindow : Window
     {
         RenderUpdate();
         RenderMacro();
+        RenderChat();
     }
 
     /// <summary>창 없이 그림으로 뽑을 때: 설정 화면으로 바꾼다.</summary>
@@ -192,7 +206,8 @@ public partial class MainWindow : Window
     internal string DescribeBlack()
     {
         string page = PageBlack.Visibility == Visibility.Visible ? "black" : PageSettings.Visibility == Visibility.Visible ? "settings"
-            : PageMap.Visibility == Visibility.Visible ? "map" : PageHomework.Visibility == Visibility.Visible ? "homework" : "dungeon";
+            : PageMap.Visibility == Visibility.Visible ? "map" : PageHomework.Visibility == Visibility.Visible ? "homework"
+            : PageChat.Visibility == Visibility.Visible ? "chat" : "dungeon";
         static int Rows(Panel panel) => panel.Children.OfType<Border>().Count(b => b.Child is Grid);
         string msg = BlackMsg.Visibility == Visibility.Visible ? Korean.Plain(BlackMsg.Text) : "";
         return $"page={page} back={BackBtn.Visibility == Visibility.Visible} title={PageTitle.Text} blocked={BlockedCount.Text} rows={Rows(BlockedPanel)} seen={Rows(SeenPanel)} " +
@@ -216,6 +231,11 @@ public partial class MainWindow : Window
             PressHomework(what[3..]);
             return;
         }
+        if (what.StartsWith("chat:", StringComparison.Ordinal))
+        {
+            PressChat(what[5..]);
+            return;
+        }
         switch (what)
         {
             case "black": BlackBtn.RaiseEvent(click); break;
@@ -228,6 +248,7 @@ public partial class MainWindow : Window
             case "settings": NavSettings.IsChecked = true; break;
             case "map": NavMap.IsChecked = true; break;
             case "homework": NavHomework.IsChecked = true; break;
+            case "chat": NavChat.IsChecked = true; break;
             case "collect":
                 // 스위치: 잠겨 있으면 사람도 못 누른다
                 if (!CollectToggle.IsEnabled) return;
@@ -333,16 +354,18 @@ public partial class MainWindow : Window
 
     private void ShowPage()
     {
-        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true;
-        if (settings || map || homework) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
-        bool dungeon = !settings && !map && !homework;
+        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true;
+        if (settings || map || homework || chat) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
+        bool dungeon = !settings && !map && !homework && !chat;
         PageDungeon.Visibility = dungeon && !_blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageBlack.Visibility = dungeon && _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageHomework.Visibility = homework ? Visibility.Visible : Visibility.Collapsed;
         PageMap.Visibility = map ? Visibility.Visible : Visibility.Collapsed;
+        PageChat.Visibility = chat ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         BackBtn.Visibility = _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         UpdateHeader();
+        if (chat) RenderChat();
         if (map)
         {
             RefreshUnknownCount();
@@ -363,6 +386,11 @@ public partial class MainWindow : Window
         {
             PageTitle.Text = "일일 숙제";
             sub = HomeworkHeader();
+        }
+        else if (NavChat.IsChecked == true)
+        {
+            PageTitle.Text = "채팅";
+            sub = "블루스택 한글 밀림 고치기 · 엔터로 채팅 보내기";
         }
         else if (NavMap.IsChecked == true)
         {

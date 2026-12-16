@@ -79,6 +79,18 @@
                     <TextBlock Text="화면 지도" Margin="10,0,0,0" VerticalAlignment="Center"/>
                   </StackPanel>
                 </RadioButton>
+                <RadioButton x:Name="NavChat" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="채팅">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 말풍선 -->
+                      <Path Data="M4.5,4 H15.5 A2,2 0 0 1 17.5,6 V12 A2,2 0 0 1 15.5,14 H9.5 L6,16.6 V14 H4.5 A2,2 0 0 1 2.5,12 V6 A2,2 0 0 1 4.5,4 Z M6.5,7.8 H13.5 M6.5,10.4 H11" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Stroke="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="채팅" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
                 <RadioButton x:Name="NavSettings" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="설정">
                   <Grid>
                     <StackPanel Orientation="Horizontal">
@@ -675,6 +687,106 @@
             </Grid>
 
             <!-- ===== 설정: 왼쪽 = 업데이트 · 옛 판에서 가져오기 / 오른쪽 = 에뮬레이터 · 저장 위치 (창이 낮으면 굴러감) ===== -->
+            <!-- ===== 채팅 (한글 밀림 고치기 · 엔터로 보내기) ===== -->
+            <ScrollViewer x:Name="PageChat" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+
+              <StackPanel>
+                <TextBlock Text="한글 입력" Style="{StaticResource GroupHead}"/>
+                <Border Style="{StaticResource Group}">
+                  <StackPanel>
+                    <Border Style="{StaticResource Row}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="이전 버전 입력기 쓰기" Style="{StaticResource RowTitle}" ToolTip="이전 버전 입력기 쓰기"/>
+                          <TextBlock x:Name="ImeSub" Text="블루스택에서 한글이 「안녀녕하」처럼 겹칠 때 켜요" Style="{StaticResource RowSub}" ToolTip="블루스택에서 한글이 「안녀녕하」처럼 겹칠 때 켜요"/>
+                        </StackPanel>
+                        <CheckBox x:Name="ImeToggle" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="이전 버전 입력기 쓰기"/>
+                      </Grid>
+                    </Border>
+                    <Border x:Name="ImeRestartLine" Style="{StaticResource RowLine}" Visibility="Collapsed"/>
+                    <Border x:Name="ImeRestartRow" Style="{StaticResource Row}" Visibility="Collapsed">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="PC를 다시 시작해야 적용돼요" Foreground="{StaticResource Orange}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{StaticResource Foot}" Margin="0,4,0,2"
+                                   Text="다시 시작하기 전에는 블루스택을 켜지 마세요. 한글이 「ㅇㅇㅇ응」처럼 겹치고 멈출 수 있어요. 「앱이 다시 시작을 막고 있어요」가 뜨면 「그래도 다시 시작」을 눌러요."/>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="ImeFoot" Style="{StaticResource Foot}" Margin="4,9,4,0"
+                           Text="윈도우 설정의 한국어 › Microsoft 입력기 › 호환성 › 「이전 버전의 Microsoft IME 사용」과 같은 스위치예요. 메모장 · 문서 프로그램에서 한글이 두 번 들어가면 다시 꺼 주세요."/>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="엔터로 채팅 보내기" Style="{StaticResource GroupHead}"/>
+                <Border Style="{StaticResource Group}">
+                  <StackPanel>
+                    <Border Style="{StaticResource Row}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="엔터로 보내기" Style="{StaticResource RowTitle}"/>
+                          <TextBlock x:Name="EnterSub" Text="게임 채팅에서 엔터를 누르면 발송 버튼을 대신 눌러요" Style="{StaticResource RowSub}" ToolTip="게임 채팅에서 엔터를 누르면 발송 버튼을 대신 눌러요"/>
+                        </StackPanel>
+                        <CheckBox x:Name="EnterToggle" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="엔터로 보내기"/>
+                      </Grid>
+                    </Border>
+                    <Border Style="{StaticResource RowLine}"/>
+                    <Border Style="{StaticResource Row}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="발송 버튼 자리" Style="{StaticResource RowTitle}"/>
+                          <TextBlock x:Name="SpotText" Text="아직 지정하지 않았어요" Style="{StaticResource RowSub}" ToolTip="아직 지정하지 않았어요"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                          <Button x:Name="SpotClearBtn" Style="{StaticResource BtnS}" Content="지우기" Margin="0,0,8,0" Visibility="Collapsed"/>
+                          <Button x:Name="SpotBtn" Style="{StaticResource BtnS}" Content="지정하기" MinWidth="76"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                    <Border Style="{StaticResource RowLine}"/>
+                    <Border Style="{StaticResource Row}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="최근" Style="{StaticResource RowTitle}"/>
+                          <TextBlock x:Name="SendLast" Text="아직 엔터를 누르지 않았어요" Style="{StaticResource RowSub}" ToolTip="아직 엔터를 누르지 않았어요"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SendCount" Grid.Column="1" Text="보냄 0 · 안 누름 0" Style="{StaticResource RowValue}" FontSize="12.5"/>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="SpotFoot" Style="{StaticResource Foot}" Margin="4,9,4,0"
+                           Text="지정하는 법: 게임에서 채팅창을 열고 입력칸에 아무 글자나 쓴 뒤 「지정하기」를 누르고, 3초 안에 마우스를 게임의 발송 버튼 위에 올려 두세요. 엔터를 누르면 그 자리가 지정할 때와 같은 모습일 때만 눌러요. 창 크기를 바꾸면 다시 지정해 주세요."/>
+                <TextBlock Style="{StaticResource Foot}" Margin="4,8,4,0"
+                           Text="엔터 키 말고 다른 키는 보지 않고, 누른 키를 적거나 보내지 않아요. 블루스택 · LD플레이어 · MuMu 창이 맨 앞에 있을 때만 움직여요."/>
+              </StackPanel>
+            </Grid>
+            </ScrollViewer>
+
             <ScrollViewer x:Name="PageSettings" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <Grid>
               <Grid.ColumnDefinitions>

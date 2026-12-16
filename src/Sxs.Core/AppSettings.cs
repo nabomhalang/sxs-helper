@@ -1,3 +1,4 @@
+using Sxs.Core.Chat;
 using Sxs.Core.Homework;
 using Sxs.Core.Run;
 
@@ -23,6 +24,9 @@ public sealed record AppSettings
 
     /// <summary>일일 숙제 화면에서 고른 것 (단계 · 횟수 · 등급 · 길드).</summary>
     public HomeworkSettings Homework { get; init; } = new();
+
+    /// <summary>채팅 화면에서 고른 것 (엔터로 보내기 · 발송 버튼 자리 · 입력기를 바꾼 때).</summary>
+    public ChatSettings Chat { get; init; } = new();
 
     /// <summary>LD플레이어가 깔린 폴더 (ld.exe 가 있는 곳). 비어 있으면 기본 자리(<see cref="DefaultLdDir"/>).</summary>
     public string? LdDir { get; init; }

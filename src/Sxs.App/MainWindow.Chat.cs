@@ -1,0 +1,242 @@
+using System.Windows;
+using System.Windows.Threading;
+using Sxs.Core;
+using Sxs.Core.Chat;
+
+namespace Sxs.App;
+
+/// <summary>
+/// 채팅 화면: 「이전 버전 입력기」 스위치(블루스택 한글 밀림) · 엔터로 채팅 보내기(발송 버튼 지정 · 최근).
+/// 판단은 <see cref="SendGate"/> · <see cref="OldIme"/>, 윈도우에 닿는 일은 <see cref="IChatPlatform"/> 가 하고 여기는 칸에 적기만 한다.
+/// </summary>
+public partial class MainWindow
+{
+    private readonly IChatPlatform _chat;
+    private int _chatSent, _chatSkipped;
+    private SendNote? _chatLast;
+    private string _imeError = "";
+    private string _enterError = "";
+    private string _spotError = "";
+    private string _spotDone = "";
+    private DispatcherTimer? _spotCountdown;
+    private int _spotLeft;
+    private int _chatQueued;
+
+    /// <summary>발송 버튼 지정까지 기다리는 초 (그동안 마우스를 게임의 발송 버튼 위로).</summary>
+    private const int SpotSeconds = 3;
+
+    private void InitChat()
+    {
+        if (_chat.WindowsBuild is > 0 and var build && !OldIme.CheckedOn(build))
+            ImeFoot.Text += " 윈도우 10 에서는 아직 확인해 보지 않았어요.";
+        ImeToggle.Click += (_, _) => SetOldIme(ImeToggle.IsChecked == true);
+        EnterToggle.IsChecked = _settings.Chat.EnterSend;
+        EnterToggle.Click += (_, _) => SetEnterSend(EnterToggle.IsChecked == true);
+        SpotBtn.Click += (_, _) => StartSpotCountdown();
+        SpotClearBtn.Click += (_, _) =>
+        {
+            _spotError = "";
+            _spotDone = "";
+            Save(_settings with { Chat = _settings.Chat with { Spots = new Dictionary<string, SendSpot>(StringComparer.Ordinal) } });
+            RenderChat();
+        };
+        Closed += (_, _) =>
+        {
+            _spotCountdown?.Stop();
+            _chat.StopEnterSend();
+        };
+        if (_settings.Chat.EnterSend) StartEnterSend();
+        RenderChat();
+    }
+
+    // ───── 이전 버전 입력기 ─────
+
+    private void SetOldIme(bool on)
+    {
+        _imeError = "";
+        try
+        {
+            _chat.WriteOldIme(on);
+            // 바꾼 때의 부팅 시각을 적어 둔다 — 다시 시작하기 전까지 「다시 시작해야 적용돼요」 를 보여 준다
+            Save(_settings with { Chat = _settings.Chat with { ImeChangedBoot = _chat.BootTime } });
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException or InvalidOperationException or NotSupportedException)
+        {
+            _imeError = "바꾸지 못했어요 · " + e.Message;
+        }
+        RenderChat();
+    }
+
+    // ───── 엔터로 보내기 ─────
+
+    private void SetEnterSend(bool on)
+    {
+        Save(_settings with { Chat = _settings.Chat with { EnterSend = on } });
+        if (on) StartEnterSend();
+        else
+        {
+            _chat.StopEnterSend();
+            _enterError = "";
+        }
+        RenderChat();
+    }
+
+    private void StartEnterSend()
+    {
+        _enterError = "";
+        try
+        {
+            _chat.StartEnterSend(() => _settings.Chat.Spots, OnSendNote);
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            // 스위치는 실제 모습대로 끈다 (까닭은 줄 아래에 남김 · 다시 켜면 다시 해 봄)
+            _enterError = "켜지 못했어요 · " + e.Message;
+            Save(_settings with { Chat = _settings.Chat with { EnterSend = false } });
+        }
+    }
+
+    /// <summary>보내는 스레드에서 불린다 → 세고, 창 스레드에 한 번만 그리기를 줄 세운다.</summary>
+    private void OnSendNote(SendNote note)
+    {
+        if (note.Verdict == SendVerdict.Press) Interlocked.Increment(ref _chatSent);
+        else Interlocked.Increment(ref _chatSkipped);
+        Volatile.Write(ref _chatLast, note);
+        if (Interlocked.Exchange(ref _chatQueued, 1) == 1) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            Interlocked.Exchange(ref _chatQueued, 0);
+            RenderChat();
+        });
+    }
+
+    // ───── 발송 버튼 지정 ─────
+
+    private void StartSpotCountdown()
+    {
+        _spotError = "";
+        _spotDone = "";
+        _spotLeft = SpotSeconds;
+        SpotBtn.IsEnabled = false;
+        SpotBtn.Content = $"{_spotLeft}초 뒤";
+        SpotText.Text = "지금 마우스를 게임의 발송 버튼 위에 올려 두세요";
+        SpotText.ToolTip = SpotText.Text;
+        _spotCountdown?.Stop();
+        _spotCountdown = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _spotCountdown.Tick += (_, _) =>
+        {
+            _spotLeft--;
+            if (_spotLeft > 0)
+            {
+                SpotBtn.Content = $"{_spotLeft}초 뒤";
+                return;
+            }
+            _spotCountdown.Stop();
+            PickSpot();
+        };
+        _spotCountdown.Start();
+    }
+
+    private void PickSpot()
+    {
+        SpotPick pick;
+        try { pick = _chat.PickAtCursor(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or ArgumentException or InvalidOperationException)
+        {
+            pick = SpotPick.Fail("화면을 찍지 못했어요 · " + e.Message);
+        }
+        if (pick is { EmulatorId: { } emu, Spot: { } spot })
+        {
+            var spots = new Dictionary<string, SendSpot>(_settings.Chat.Spots, StringComparer.Ordinal) { [emu] = spot };
+            Save(_settings with { Chat = _settings.Chat with { Spots = spots } });
+            _spotDone = $"{ChatEmulators.Label(emu)} 발송 버튼을 지정했어요";
+        }
+        else _spotError = pick.Error;
+        RenderChat();
+    }
+
+    // ───── 그리기 ─────
+
+    private void RenderChat()
+    {
+        // 이전 버전 입력기
+        bool? ime = _chat.ReadOldIme();
+        ImeToggle.IsEnabled = ime is not null;
+        ImeToggle.IsChecked = ime == true;
+        bool pending = ime is not null && OldIme.RestartPending(_settings.Chat.ImeChangedBoot, _chat.BootTime);
+        ImeRestartRow.Visibility = ImeRestartLine.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+        string imeSub = _imeError.Length > 0 ? _imeError
+            : ime is null ? "이 PC에서는 입력기 설정을 읽지 못했어요"
+            : pending ? (ime == true ? "켰어요 · 다시 시작하면 적용돼요" : "껐어요 · 다시 시작하면 적용돼요")
+            : ime == true ? "켜져 있어요 · 블루스택 한글이 밀리지 않게"
+            : "블루스택에서 한글이 「안녀녕하」처럼 겹칠 때 켜요";
+        SetSub(ImeSub, imeSub, _imeError.Length > 0 ? "Red" : null);
+
+        // 엔터로 보내기
+        var spots = _settings.Chat.Spots;
+        bool on = _settings.Chat.EnterSend;
+        EnterToggle.IsChecked = on;
+        string enterSub = _enterError.Length > 0 ? _enterError
+            : on && spots.Count == 0 ? "발송 버튼 자리를 먼저 지정해 주세요"
+            : on ? "켜져 있어요 · 에뮬레이터 창에서 엔터를 누르면 보내요"
+            : "게임 채팅에서 엔터를 누르면 발송 버튼을 대신 눌러요";
+        SetSub(EnterSub, enterSub, _enterError.Length > 0 ? "Red" : on && spots.Count == 0 ? "Orange" : null);
+
+        if (_spotCountdown?.IsEnabled != true)
+        {
+            SpotBtn.IsEnabled = true;
+            SpotBtn.Content = spots.Count > 0 ? "다시 지정" : "지정하기";
+            var list = ChatEmulators.Order.Where(spots.ContainsKey).Select(id => $"{ChatEmulators.Label(id)} · {spots[id].Width}×{spots[id].Height}").ToList();
+            string spotText = _spotError.Length > 0 ? _spotError
+                : _spotDone.Length > 0 ? _spotDone + (list.Count > 0 ? " · " + string.Join(" · ", list) : "")
+                : list.Count > 0 ? string.Join(" · ", list) : "아직 지정하지 않았어요";
+            SetSub(SpotText, spotText, _spotError.Length > 0 ? "Red" : _spotDone.Length > 0 ? "Green" : null);
+        }
+        SpotClearBtn.Visibility = spots.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // 최근
+        SendCount.Text = $"보냄 {Volatile.Read(ref _chatSent)} · 안 누름 {Volatile.Read(ref _chatSkipped)}";
+        var last = Volatile.Read(ref _chatLast);
+        string lastText = last is null ? (on ? "아직 엔터를 누르지 않았어요" : "꺼져 있어요")
+            : $"{last.At.ToLocalTime():HH:mm:ss} · {last.Text}";
+        SetSub(SendLast, lastText, last is null ? null : last.Verdict == SendVerdict.Press ? "Green" : null);
+    }
+
+    /// <summary>줄 아래 작은 글 · 도움말 · 색 (null 이면 기본 흐린 색).</summary>
+    private void SetSub(System.Windows.Controls.TextBlock block, string text, string? brush)
+    {
+        block.Text = text;
+        block.ToolTip = text;
+        if (brush is null) block.ClearValue(System.Windows.Controls.TextBlock.ForegroundProperty);
+        else block.Foreground = (System.Windows.Media.Brush)FindResource(brush);
+    }
+
+    // ───── 창 없이 시험할 때 ─────
+
+    /// <summary>chat:ime · chat:enter (스위치를 누른 것처럼) · chat:pick (기다리지 않고 바로 지정) · chat:clear.</summary>
+    private void PressChat(string what)
+    {
+        var click = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
+        switch (what)
+        {
+            case "ime":
+                if (!ImeToggle.IsEnabled) return;
+                ImeToggle.IsChecked = ImeToggle.IsChecked != true;
+                ImeToggle.RaiseEvent(click);
+                break;
+            case "enter":
+                EnterToggle.IsChecked = EnterToggle.IsChecked != true;
+                EnterToggle.RaiseEvent(click);
+                break;
+            case "pick": PickSpot(); break;
+            case "clear": SpotClearBtn.RaiseEvent(click); break;
+            default: throw new ArgumentException("모르는 채팅 단추: " + what);
+        }
+    }
+
+    /// <summary>채팅 화면의 칸들을 한 줄로.</summary>
+    internal string DescribeChat() =>
+        $"ime={ImeToggle.IsChecked} imeEnabled={ImeToggle.IsEnabled} restart={ImeRestartRow.Visibility == Visibility.Visible} imeSub=[{Korean.Plain(ImeSub.Text)}] " +
+        $"enter={EnterToggle.IsChecked} enterSub=[{Korean.Plain(EnterSub.Text)}] spot=[{Korean.Plain(SpotText.Text)}] spotBtn={SpotBtn.Content} clear={SpotClearBtn.Visibility == Visibility.Visible} " +
+        $"count=[{SendCount.Text}] last=[{Korean.Plain(SendLast.Text)}] head=[{Korean.Plain(SubTitle.Text)}] foot=[{Korean.Plain(ImeFoot.Text)}]";
+}

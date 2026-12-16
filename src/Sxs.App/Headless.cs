@@ -7,12 +7,14 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
 using Sxs.Core;
+using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
 using Sxs.Windows;
+using Sxs.Windows.Chat;
 
 namespace Sxs.App;
 
@@ -26,6 +28,9 @@ namespace Sxs.App;
 ///   --homework-look [--seconds 30] [--ld-dir 폴더] [--items arena_ticket:1]   일일 숙제 대신 사기를 **누르지 않고** 돌려 봄 (창과 같은 조립 · 잠금 · 점검 · 글자 읽기 뒤 지금 화면과 갈 길만)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
+///   --chat-check                   채팅: 이전 버전 입력기 값 · 다시 시작 기다림 · 에뮬레이터 창 · 저장한 발송 버튼 자리 판단 (**누르지 않음** · 키보드 훅 안 걺 · 레지스트리 안 씀)
+///   --chat-ime-test                채팅: 입력기 스위치 쓰기 · 읽기 · 지우기를 시험 키(HKCU\Software\SxsHelperTest)에서만 해 봄 (진짜 값은 안 건드림)
+///   --click-chat                   채팅: 화면에 안 뜨는 창의 스위치 · 지정 · 지우기 단추를 가짜 채팅으로 눌러 봄
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
 /// </summary>
 internal static class Headless
@@ -50,6 +55,9 @@ internal static class Headless
                 case "--drive": code = Drive(args); return true;
                 case "--click-black": code = ClickBlack(); return true;
                 case "--homework-look": code = HomeworkLook(args); return true;
+                case "--chat-check": code = ChatCheck(); return true;
+                case "--chat-ime-test": code = ChatImeTest(); return true;
+                case "--click-chat": code = ClickChat(); return true;
                 default: return false;
             }
         }
@@ -119,6 +127,17 @@ internal static class Headless
         // --notes 파일: 알림 창에 보일 바뀐 점 (릴리스 글이 알림 창에 어떻게 들어가는지 볼 때)
         string? notes = Value(args, "--notes") is { } notesFile ? File.ReadAllText(notesFile) : null;
         string hw = Value(args, "--hw") ?? "";
+        // --chat (채팅 화면 · 가짜 채팅): off(기본) · pending(입력기를 켜고 아직 다시 시작 전) · on(켜짐 · 발송 버튼 지정 · 최근 기록) · nospot(엔터만 켬) · error(지정 실패)
+        string chatState = Value(args, "--chat") ?? "off";
+        var demoBoot = new DateTimeOffset(DemoNow).AddHours(-5);
+        var chat = new DemoChat(oldIme: chatState is "pending" or "on", demoBoot, pickError: chatState == "error" ? "마우스가 게임 창 위에 없었어요 · 다시 해 주세요" : "");
+        settings = chatState switch
+        {
+            "pending" => settings with { Chat = settings.Chat with { ImeChangedBoot = demoBoot } },
+            "on" => settings with { Chat = new ChatSettings { EnterSend = true, ImeChangedBoot = demoBoot.AddDays(-1), Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.DemoSpot } } },
+            "nospot" => settings with { Chat = settings.Chat with { EnterSend = true } },
+            _ => settings,
+        };
         // 일일 숙제 체크 시각 · 게임 날짜는 지어낸 때로 (그림마다 같게)
         MainWindow.Clock = () => DemoNow;
         MainWindow.AskEmulator = false;
@@ -140,7 +159,7 @@ internal static class Headless
         var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
         // 블랙리스트 · 최근 만난 사람은 지어낸 이름으로 (진짜 장부는 안 읽는다)
         var people = DemoPeople(Path.Combine(temp, "people"));
-        var window = new MainWindow(store, settings, flow, host, files, people, animate: false);
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat);
         // --size 1080x575: 화면이 작아서 창이 줄어든 모습 (창을 띄울 때는 화면 크기에 맞춰 스스로 줄인다)
         if (Value(args, "--size") is { } wanted && wanted.Split('x') is [var w, var h]
             && double.TryParse(w, out var width) && double.TryParse(h, out var height))
@@ -149,6 +168,19 @@ internal static class Headless
             window.Height = Math.Clamp(height, 300, 4000);
         }
         if (page == "settings") window.ShowSettingsPage();
+        if (page == "chat")
+        {
+            window.Press("chat");
+            if (chatState == "error") window.Press("chat:pick");
+            if (chatState == "on")
+            {
+                var at = new DateTimeOffset(DemoNow);
+                chat.Fire(SendVerdict.Press, at.AddMinutes(-6));
+                chat.Fire(SendVerdict.Press, at.AddMinutes(-4));
+                chat.Fire(SendVerdict.Different, at.AddMinutes(-2));
+                chat.Fire(SendVerdict.Press, at.AddSeconds(-20));
+            }
+        }
         if (page == "black") window.ShowBlackPage();
         if (page == "map") window.ShowMapPage(host.Running ? null : mapScreen);
         // --tier mid: 일일 숙제 화면에서 그 단계를 누른 모습 (설정은 그림용 임시 파일)
@@ -734,6 +766,146 @@ internal static class Headless
     }
 
     /// <summary>창 없이 키 누르기를 만들 때 쓰는 빈 입력 출처 (KeyEventArgs 가 출처를 요구한다).</summary>
+    // ───── 채팅 ─────
+
+    /// <summary>
+    /// 이 PC 의 채팅 쪽 모습만 읽는다: 이전 버전 입력기 값 · 다시 시작 기다림 · 켜진 에뮬레이터 창 · 저장한 발송 버튼 자리의 지금 판단.
+    /// 누르지 않고, 키보드 훅을 걸지 않고, 레지스트리 · 설정에 쓰지 않는다 (발송 버튼 자리 둘레 13×13 만 찍어서 비교하고 버린다).
+    /// </summary>
+    private static int ChatCheck()
+    {
+        var chat = new WindowsChat();
+        Say("old-ime " + (chat.ReadOldIme() is { } on ? (on ? "on" : "off") : "unreadable"));
+        Say($"boot {chat.BootTime:yyyy-MM-dd HH:mm:ss zzz} build {chat.WindowsBuild} checked-on {OldIme.CheckedOn(chat.WindowsBuild)}");
+        var settings = new SettingsStore(AppPaths.SettingsFile).Load();
+        Say($"settings {AppPaths.SettingsFile} enter-send {settings.Chat.EnterSend} spots [{string.Join(",", settings.Chat.Spots.Select(p => $"{p.Key}:{p.Value.Width}x{p.Value.Height}@{p.Value.X:0.000},{p.Value.Y:0.000}"))}]");
+        Say("restart-pending " + OldIme.RestartPending(settings.Chat.ImeChangedBoot, chat.BootTime) + (settings.Chat.ImeChangedBoot is { } at ? $" (바꾼 때 부팅 {at:yyyy-MM-dd HH:mm:ss})" : ""));
+        var windows = WindowsChat.EmulatorWindows();
+        if (windows.Count == 0) Say("windows none");
+        foreach (var (emu, _, box) in windows)
+        {
+            Say($"window {emu} {box.Left},{box.Top} {box.Width}x{box.Height}");
+            if (!settings.Chat.Spots.TryGetValue(emu, out var spot)) continue;
+            var check = WindowsChat.Judge(spot, box);
+            Say($"  judge {check.Verdict} diff {check.Diff:0.0} at {check.X},{check.Y} — 누르지 않음 · {check.Note(emu)}");
+        }
+        return 0;
+    }
+
+    /// <summary>입력기 스위치 쓰기 · 읽기 · 끄기를 시험 키에서만 해 보고 시험 키를 지운다 (진짜 값 자리는 안 건드림).</summary>
+    private static int ChatImeTest()
+    {
+        var chat = new WindowsChat(@"Software\SxsHelperTest\Tsf3Override\{A028AE76-01B1-46C2-99C4-ACD9858AE02F}");
+        int failed = 0;
+        void Want(string what, bool? got, bool? want)
+        {
+            if (got != want) failed++;
+            Say($"{(got != want ? "FAIL " : "")}{what}: {got?.ToString() ?? "null"}");
+        }
+        try
+        {
+            Want("start", chat.ReadOldIme(), false);
+            chat.WriteOldIme(true);
+            Want("after-on", chat.ReadOldIme(), true);
+            chat.WriteOldIme(true);
+            Want("after-on-again", chat.ReadOldIme(), true);
+            chat.WriteOldIme(false);
+            Want("after-off", chat.ReadOldIme(), false);
+            chat.WriteOldIme(false);
+            Want("after-off-again", chat.ReadOldIme(), false);
+        }
+        finally
+        {
+            chat.DeleteTestKey();
+        }
+        Want("cleaned", chat.ReadOldIme(), false);
+        Say(failed == 0 ? "ok" : $"failed {failed}");
+        return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>가짜 채팅으로 채팅 화면 단추를 눌러 본다: 입력기 켜기 → 다시 시작 안내 · 엔터 켜기 · 지정 · 최근 · 지우기 · 저장 · 다시 시작한 뒤.</summary>
+    private static int ClickChat()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-click-chat-" + Guid.NewGuid().ToString("N"));
+        var store = new SettingsStore(Path.Combine(temp, "settings.json"));
+        var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
+        MainWindow.Clock = () => DemoNow;
+        MainWindow.AskEmulator = false;
+        // 창을 여럿 만들었다 닫는다 — 첫 창을 닫아도 앱이 끝나지 않게
+        Program.CreateApp().ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var files = GameFiles.Load();
+        using var hold = new ManualResetEventSlim();
+        var host = DemoHost("idle", files, hold);
+        var flow = new UpdateFlow(new NoUpdater());
+        var people = DemoPeople(Path.Combine(temp, "people"));
+        var boot = new DateTimeOffset(DemoNow).AddHours(-5);
+        var chat = new DemoChat(oldIme: false, boot);
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat);
+        int failed = 0;
+        void Step(MainWindow w, string what, Action act, params string[] want)
+        {
+            act();
+            Pump(TimeSpan.FromMilliseconds(120), () => false);
+            string now = w.DescribeChat();
+            var missing = want.Where(x => !now.Contains(x, StringComparison.Ordinal)).ToList();
+            if (missing.Count > 0) failed++;
+            Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+        }
+        void Check(string what, bool ok, string detail)
+        {
+            if (!ok) failed++;
+            Say($"{(ok ? "" : "FAIL ")}{what}: {detail}");
+        }
+        try
+        {
+            var at = new DateTimeOffset(DemoNow);
+            Step(window, "open", () => window.Press("chat"), "ime=False", "restart=False", "enter=False", "spot=[아직 지정하지 않았어요]", "spotBtn=지정하기", "clear=False",
+                "count=[보냄 0 · 안 누름 0]", "last=[꺼져 있어요]", "head=[블루스택 한글 밀림 고치기 · 엔터로 채팅 보내기]");
+            Step(window, "ime-on", () => window.Press("chat:ime"), "ime=True", "restart=True", "imeSub=[켰어요 · 다시 시작하면 적용돼요]");
+            Check("ime-write", chat.Writes == 1 && chat.OldImeValue, $"writes={chat.Writes} value={chat.OldImeValue}");
+            Step(window, "enter-on", () => window.Press("chat:enter"), "enter=True", "enterSub=[발송 버튼 자리를 먼저 지정해 주세요]", "last=[아직 엔터를 누르지 않았어요]");
+            Check("hook-on", chat.EnterSendRunning, $"running={chat.EnterSendRunning}");
+            Step(window, "pick", () => window.Press("chat:pick"), "spot=[블루스택 발송 버튼을 지정했어요 · 블루스택 · 1600×900]", "spotBtn=다시 지정", "clear=True",
+                "enterSub=[켜져 있어요 · 에뮬레이터 창에서 엔터를 누르면 보내요]");
+            Step(window, "sent", () => chat.Fire(SendVerdict.Press, at), "count=[보냄 1 · 안 누름 0]", "last=[16:20:00 · 보냈어요]");
+            Step(window, "skipped", () => chat.Fire(SendVerdict.Different, at.AddSeconds(5)), "count=[보냄 1 · 안 누름 1]", "last=[16:20:05 · 채팅창이 안 열려 있어서 안 눌렀어요]");
+            Step(window, "resized", () => chat.Fire(SendVerdict.Resized, at.AddSeconds(9)), "count=[보냄 1 · 안 누름 2]", "last=[16:20:09 · 창 크기가 바뀌어서 안 눌렀어요 · 발송 버튼을 다시 지정해 주세요]");
+            var saved = new SettingsStore(store.FilePath).Load();
+            Check("saved", saved.Chat.EnterSend && saved.Chat.Spots.ContainsKey(ChatEmulators.BlueStacks) && saved.Chat.ImeChangedBoot == boot,
+                $"enter={saved.Chat.EnterSend} spots={string.Join(",", saved.Chat.Spots.Keys)} boot={saved.Chat.ImeChangedBoot:HH:mm:ss}");
+            Step(window, "clear", () => window.Press("chat:clear"), "spot=[아직 지정하지 않았어요]", "clear=False", "spotBtn=지정하기", "enterSub=[발송 버튼 자리를 먼저 지정해 주세요]");
+            Step(window, "enter-off", () => window.Press("chat:enter"), "enter=False", "enterSub=[게임 채팅에서 엔터를 누르면 발송 버튼을 대신 눌러요]");
+            Check("hook-off", !chat.EnterSendRunning, $"running={chat.EnterSendRunning}");
+            Step(window, "ime-off", () => window.Press("chat:ime"), "ime=False", "restart=True", "imeSub=[껐어요 · 다시 시작하면 적용돼요]");
+            Step(window, "ime-on-again", () => window.Press("chat:ime"), "ime=True", "restart=True");
+            Step(window, "menu-settings", () => window.Press("settings"), "head=[업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기]");
+            window.Close();
+
+            // 다시 시작한 뒤: 부팅 시각이 바뀌면 안내가 사라진다 (설정은 그대로)
+            var after = new DemoChat(oldIme: true, boot.AddHours(3));
+            var window2 = new MainWindow(store, new SettingsStore(store.FilePath).Load(), flow, host, files, people, animate: false, chat: after);
+            Step(window2, "after-restart", () => window2.Press("chat"), "ime=True", "restart=False", "imeSub=[켜져 있어요 · 블루스택 한글이 밀리지 않게]", "enter=False");
+            window2.Close();
+
+            // 지정 실패 · 입력기를 못 읽는 PC · 윈도우 10
+            var bad = new DemoChat(oldIme: false, boot, build: 19045, pickError: "마우스가 게임 창 위에 없었어요 · 다시 해 주세요");
+            var window3 = new MainWindow(new SettingsStore(Path.Combine(temp, "s3.json")), new AppSettings(), flow, host, files, people, animate: false, chat: bad);
+            Step(window3, "pick-fail", () => { window3.Press("chat"); window3.Press("chat:pick"); }, "spot=[마우스가 게임 창 위에 없었어요 · 다시 해 주세요]", "clear=False", "윈도우 10 에서는 아직 확인해 보지 않았어요.]");
+            window3.Close();
+            var none = new MainWindow(new SettingsStore(Path.Combine(temp, "s4.json")), new AppSettings(), flow, host, files, people, animate: false);
+            Step(none, "no-platform", () => none.Press("chat"), "imeEnabled=False", "imeSub=[이 PC에서는 입력기 설정을 읽지 못했어요]");
+            Step(none, "no-platform-enter", () => none.Press("chat:enter"), "enter=False", "enterSub=[켜지 못했어요 · 이 창에서는 켤 수 없어요]");
+            none.Close();
+        }
+        finally
+        {
+            hold.Set();
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+        Say(failed == 0 ? "ok" : $"failed {failed}");
+        return failed == 0 ? 0 : 1;
+    }
+
     private sealed class NoSource : PresentationSource
     {
         private Visual? _root;
