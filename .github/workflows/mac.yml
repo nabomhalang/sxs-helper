@@ -40,6 +40,9 @@ jobs:
           echo "$out"
           case "$out" in "SxsChat 0.0.0-ci.${{ github.run_number }}") ;; *) echo "버전이 이상해요: $out"; exit 1 ;; esac
 
+      - name: 엔터 한 번 판단 시간 (최적화한 앱 · 지어낸 화면)
+        run: '"mac/build/소드 x 스태프 채팅.app/Contents/MacOS/SxsChat" --bench'
+
       - name: 창이 실제로 켜지는지 보기 (5초 동안 살아 있어야 한다 · 권한은 없음)
         env:
           SXS_DATA_DIR: ${{ runner.temp }}/sxs-data

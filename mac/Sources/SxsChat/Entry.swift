@@ -11,6 +11,9 @@ enum Entry {
             print("SxsChat \(AppInfo.version)")
             return
         }
+        if args.contains("--bench") {
+            exit(Bench.run())
+        }
         if let i = args.firstIndex(of: "--render"), i + 1 < args.count {
             exit(Renderer.run(outputDir: args[i + 1]))
         }

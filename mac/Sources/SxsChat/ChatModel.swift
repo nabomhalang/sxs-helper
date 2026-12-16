@@ -128,11 +128,13 @@ final class ChatModel: ObservableObject {
         Task.detached(priority: .userInitiated) { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(SendGate.delayMs) * 1_000_000)
             let check = await Sender.send(pid: pid, spot: spot)
-            await MainActor.run {
-                self?.busy = false
-                self?.report(SendNoteItem(app: spot.app, verdict: check.verdict, diff: check.diff, at: Date()))
-            }
+            await self?.finishSend(check, app: spot.app)
         }
+    }
+
+    private func finishSend(_ check: SendCheck, app: String) {
+        busy = false
+        report(SendNoteItem(app: app, verdict: check.verdict, diff: check.diff, at: Date()))
     }
 
     private func report(_ note: SendNoteItem) {
@@ -174,7 +176,7 @@ final class ChatModel: ObservableObject {
         picking = true
         Task.detached(priority: .userInitiated) { [weak self] in
             let result = await Picker.pickAtCursor()
-            await MainActor.run { self?.finishPick(result) }
+            await self?.finishPick(result)
         }
     }
 
@@ -218,12 +220,14 @@ final class ChatModel: ObservableObject {
         copied = false
         Task.detached(priority: .userInitiated) { [weak self] in
             let text = await Diagnostics.text(settings: settings, settingsPath: path)
-            await MainActor.run {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-                self?.copied = true
-            }
+            await self?.finishCopy(text)
         }
+    }
+
+    private func finishCopy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copied = true
     }
 
     // ───── 그림 뽑기용 (가짜 상태) ─────
