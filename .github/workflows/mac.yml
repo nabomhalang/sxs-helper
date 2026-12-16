@@ -70,6 +70,20 @@ jobs:
           "$app/SxsHelper" --info
           "$app/sxs-mac-helper" --version | grep -F "$VERSION"
 
+      - name: 새 버전 확인 (진짜 GitHub 에 물어봄)
+        run: |
+          app="mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper"
+          url="https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=30"
+          # 러너는 인터넷 주소를 여럿이 나눠 써서 GitHub 의 시간당 60번 제한에 먼저 걸려 있을 수 있다 — 그때만 넘어간다
+          left() { curl -sS -o /dev/null -D - -A SxsHelper "$url" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-remaining"{print $2}'; }
+          echo "남은 횟수: $(left)"
+          for v in "$VERSION" 0.10.0-beta.0; do
+            "$app" --check-update "$v" > "$RUNNER_TEMP/update.txt" 2>&1 && { cat "$RUNNER_TEMP/update.txt"; continue; }
+            head -5 "$RUNNER_TEMP/update.txt"
+            test "$(left)" = 0 || exit 1
+            echo "::warning::GitHub 횟수 제한이라 새 버전 확인을 못 봤어요"
+          done
+
       - name: 엔터 한 번 판단 시간 (최적화한 일꾼 · 지어낸 화면)
         run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/sxs-mac-helper" --bench'
 

@@ -26,6 +26,7 @@ namespace Sxs.Desktop;
 ///   --render &lt;폴더&gt;            화면마다 폭 셋으로 그림 (지어낸 자료)
 ///   --selftest                    단추를 하나씩 눌러 보고 기대와 맞춰 봄 (에뮬레이터 · 인터넷 · 진짜 설정은 안 건드림)
 ///   --ocr &lt;png&gt;              맥 글자 읽기로 한 장 읽기
+///   --check-update [버전]          새 버전 확인을 진짜로 한 번 (인터넷 · 버전을 주면 그 버전을 쓰는 것처럼)
 /// </summary>
 internal static class Headless
 {
@@ -42,6 +43,7 @@ internal static class Headless
                 case "--render": code = Render(args); return true;
                 case "--selftest": code = SelfTest(); return true;
                 case "--ocr": code = Read(args); return true;
+                case "--check-update": code = CheckUpdate(args.Length > 1 ? args[1] : AppInfo.Version); return true;
                 default: return false;
             }
         }
@@ -68,6 +70,13 @@ internal static class Headless
         Say($"dungeons={files.Data?.Dungeons.Count ?? 0} screens={files.Atlas?.Screens.Count ?? 0} homework={files.Homework?.Paid.Count ?? 0} shop={files.Shop is not null}");
         Say($"helper={helper}");
         return files.Data is not null && files.Atlas is not null && files.Homework is not null && (helper || !OperatingSystem.IsMacOS()) ? 0 : 1;
+    }
+
+    private static int CheckUpdate(string current)
+    {
+        var offer = new ReleaseUpdater(current).CheckAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Say(offer is null ? $"{current}: 새 버전 없음" : $"{current}: {offer.Version} 나옴 · {offer.DownloadBytes} bytes");
+        return 0;
     }
 
     private static int Read(string[] args)
