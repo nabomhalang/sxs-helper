@@ -26,6 +26,7 @@ namespace Sxs.Desktop;
 ///   --render &lt;폴더&gt;            화면마다 폭 셋으로 그림 (지어낸 자료)
 ///   --selftest                    단추를 하나씩 눌러 보고 기대와 맞춰 봄 (에뮬레이터 · 인터넷 · 진짜 설정은 안 건드림)
 ///   --ocr &lt;png&gt;              맥 글자 읽기로 한 장 읽기
+///   --self-update &lt;주소&gt;       그 릴리스 목록으로 업데이트를 끝까지 (받기 · 맞춰 보기 · 바꿔 끼우기 · 새 앱 켜기 — CI 가 사본으로)
 ///   --check-update [버전]          새 버전 확인을 진짜로 한 번 (인터넷 · 버전을 주면 그 버전을 쓰는 것처럼)
 /// </summary>
 internal static class Headless
@@ -43,6 +44,7 @@ internal static class Headless
                 case "--render": code = Render(args); return true;
                 case "--selftest": code = SelfTest(); return true;
                 case "--ocr": code = Read(args); return true;
+                case "--self-update": code = SelfUpdate(args); return true;
                 case "--check-update": code = CheckUpdate(args.Length > 1 ? args[1] : AppInfo.Version); return true;
                 default: return false;
             }
@@ -77,6 +79,32 @@ internal static class Headless
         var offer = new ReleaseUpdater(current).CheckAsync(CancellationToken.None).GetAwaiter().GetResult();
         Say(offer is null ? $"{current}: 새 버전 없음" : $"{current}: {offer.Version} 나옴 · {offer.DownloadBytes} bytes");
         return 0;
+    }
+
+    /// <summary>창의 「지금 업데이트」 와 같은 길로 끝까지: 확인 → 받기 → 맞춰 보기 → 바꿔 끼우기 → 이 프로그램이 끝나면 새 앱이 켜진다.</summary>
+    private static int SelfUpdate(string[] args)
+    {
+        if (args.Length < 2) { Say("usage: --self-update <릴리스 목록 주소>"); return 2; }
+        var flow = new UpdateFlow(new HereUpdater(new ReleaseUpdater(api: args[1])));
+        flow.CheckAsync(manual: true).GetAwaiter().GetResult();
+        Say($"{flow.CurrentVersion}: {flow.Phase} {flow.Offer?.Version} replace={flow.CanReplace} {flow.Error}");
+        if (flow.Phase != UpdatePhase.Offer || !flow.CanReplace) return 3;
+        int last = -1;
+        flow.Changed += () => { if (flow.Phase == UpdatePhase.Downloading && flow.Percent / 25 != last) Say($"{flow.Percent}%"); last = flow.Percent / 25; };
+        flow.AcceptAsync().GetAwaiter().GetResult();
+        Say($"{flow.Phase} {flow.Error}");
+        return flow.Phase == UpdatePhase.Applying ? 0 : 1;
+    }
+
+    /// <summary>버전이 0.0.0 인 묶음(CI)도 업데이트해 볼 수 있게.</summary>
+    private sealed class HereUpdater(IUpdater real) : IUpdater
+    {
+        public bool CanUpdate => true;
+        public bool CanReplace => real.CanReplace;
+        public string CurrentVersion => real.CurrentVersion;
+        public Task<UpdateOffer?> CheckAsync(CancellationToken ct) => real.CheckAsync(ct);
+        public Task DownloadAsync(Action<int> progress, CancellationToken ct) => real.DownloadAsync(progress, ct);
+        public void ApplyAndRestart() => real.ApplyAndRestart();
     }
 
     private static int Read(string[] args)
@@ -133,6 +161,9 @@ internal static class Headless
         yield return new("settings", "settings");
         yield return new("settings-bluestacks", "settings", Emulator: "bluestacks");
         yield return new("update-offer", "settings", State: "offer");
+        yield return new("update-manual", "settings", State: "manual");
+        yield return new("update-downloading", "settings", State: "downloading");
+        yield return new("update-failed", "settings", State: "failed");
     }
 
     /// <summary>폭 셋: 가장 좁게(창 최소) · 기본 · 넓게. --only 이름 으로 하나만.</summary>
@@ -198,6 +229,7 @@ internal static class Headless
         }
         window.ShowEmulatorState(shot.Emu, "");
         if (shot.State != "start") _ = flow.CheckAsync(manual: true);
+        if (shot.State is "downloading" or "failed") window.Press("sheet:go");
         window.Refresh();
         Pump(TimeSpan.FromMilliseconds(120), () => false);
         if (shot.Page == "map") window.ScrollMapToNow();
@@ -623,6 +655,27 @@ internal static class Headless
             chat.Set(chat.State);
             Chat("chat-dead", "", "enter=True:False", "enterSub=[맥 도우미 파일을 못 찾았어요");
 
+            // 업데이트 알림 창: 누르면 받아서 바꿔 끼움 · 스스로 못 바꾸면 받는 곳만 · 실패하면 다시 / 직접 받기 · 받는 중 취소
+            void Update(string state, params (string Press, string[] Want)[] steps)
+            {
+                var updater = new DemoUpdater(state);
+                var updates = new UpdateFlow(updater);
+                var w = new MainWindow(new SettingsStore(Path.Combine(temp, state + ".json")), settings, updates, host, files, people, animate: false, chat: new NoChat());
+                w.Show();
+                _ = updates.CheckAsync(manual: true);
+                foreach (var (press, want) in steps)
+                {
+                    if (press.Length > 0) w.Press("sheet:" + press);
+                    Pump(TimeSpan.FromMilliseconds(80), () => false);
+                    Check($"update-{state}{(press.Length > 0 ? "-" + press : "")}", $"{w.DescribeSheet()} applied={updater.Applied}", want);
+                }
+                w.Close();
+            }
+            Update("offer", ("", ["sheet=True", "go=지금 업데이트 back=나중에", "applied=0"]), ("go", ["phase=Applying", "title=[다시 켜는 중이에요]", "go=- back=-", "applied=1"]));
+            Update("manual", ("", ["sheet=True", "go=받는 곳 열기 back=나중에"]), ("go", ["phase=Offer", "sheet=False", "applied=0"]));
+            Update("downloading", ("go", ["phase=Downloading", "go=- back=취소", "progress=True:42%"]), ("back", ["phase=Offer", "go=지금 업데이트", "applied=0"]));
+            Update("failed", ("go", ["phase=DownloadFailed", "title=[업데이트하지 못했어요]", "go=다시 시도 back=직접 받기", "applied=0"]), ("back", ["sheet=False", "applied=0"]));
+
             // 장부 자체가 그렇게 바뀌었나
             string names = string.Join(",", people.Black().Select(p => p.Name.Length > 0 ? p.Name : "(그림만)"));
             bool ledger = names == "꿀떡,(그림만),식혜,유자차";
@@ -695,10 +748,20 @@ internal sealed class DemoUpdater(string state) : IUpdater
     public const string Version = "0.10.0";
     public string CurrentVersion => Version;
 
-    public Task<UpdateOffer?> CheckAsync(CancellationToken ct) => Task.FromResult<UpdateOffer?>(state == "offer"
+    public bool CanReplace => state != "manual";
+    public int Applied { get; private set; }
+
+    public Task<UpdateOffer?> CheckAsync(CancellationToken ct) => Task.FromResult<UpdateOffer?>(state is not ("start" or "dev" or "uptodate")
         ? new UpdateOffer("0.10.1", "- 채팅: 창 크기를 바꿔도 발송 버튼을 다시 지정하지 않아요\n- 던전: 블루스택 에어에서도 돌아가요", 61_000_000)
         : null);
 
-    public Task DownloadAsync(Action<int> progress, CancellationToken ct) => Task.CompletedTask;
-    public void ApplyAndRestart() { }
+    public Task DownloadAsync(Action<int> progress, CancellationToken ct)
+    {
+        if (state == "failed") return Task.FromException(new InvalidDataException("받은 파일이 올라온 것과 달라요"));
+        if (state != "downloading") return Task.CompletedTask;
+        progress(42);
+        return Task.Delay(Timeout.Infinite, ct);
+    }
+
+    public void ApplyAndRestart() => Applied++;
 }

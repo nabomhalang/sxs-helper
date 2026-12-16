@@ -6,6 +6,9 @@ public sealed record ChatSettings
     /// <summary>엔터로 보내기. 처음엔 꺼짐 — 켜면 키보드에서 엔터가 눌렸는지만 본다.</summary>
     public bool EnterSend { get; init; }
 
+    /// <summary>한글 입력칸 (게임 창에서 Alt + Enter). 처음엔 꺼짐 — 켜면 게임이 맨 앞일 때만 그 키를 맡는다.</summary>
+    public bool KoreanBar { get; init; }
+
     /// <summary>에뮬레이터(<see cref="ChatEmulators"/> id)마다 지정한 발송 버튼 자리.</summary>
     public IReadOnlyDictionary<string, SendSpot> Spots { get; init; } = new Dictionary<string, SendSpot>(StringComparer.Ordinal);
 

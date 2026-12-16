@@ -726,6 +726,28 @@
                 </Border>
                 <TextBlock x:Name="ImeFoot" Style="{StaticResource Foot}" Margin="4,9,4,0"
                            Text="윈도우 설정의 한국어 › Microsoft 입력기 › 호환성 › 「이전 버전의 Microsoft IME 사용」과 같은 스위치예요. 메모장 · 문서 프로그램에서 한글이 두 번 들어가면 다시 꺼 주세요."/>
+
+                <TextBlock Text="한글 입력칸" Style="{StaticResource GroupHead}" Margin="4,20,0,7"/>
+                <Border Style="{StaticResource Group}">
+                  <Border Style="{StaticResource Row}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="한글 입력칸 쓰기" Style="{StaticResource RowTitle}"/>
+                        <TextBlock x:Name="BarSub" Text="게임에서 한글이 안 써지거나 겹칠 때 켜요" Style="{StaticResource RowSub}" ToolTip="게임에서 한글이 안 써지거나 겹칠 때 켜요"/>
+                      </StackPanel>
+                      <CheckBox x:Name="BarToggle" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                AutomationProperties.Name="한글 입력칸 쓰기"/>
+                    </Grid>
+                  </Border>
+                </Border>
+                <TextBlock Style="{StaticResource Foot}" Margin="4,9,4,0"
+                           Text="쓰는 법: 게임의 채팅 입력칸을 한 번 누르고 Alt + Enter 를 누르면 게임 위에 작은 입력칸이 떠요. 거기에 쓰고 Enter 를 누르면 게임에 붙여 넣고, 발송 버튼을 지정해 뒀으면 보내기까지 해요. PC를 다시 시작하지 않아도 돼요."/>
+                <TextBlock Style="{StaticResource Foot}" Margin="4,8,4,0"
+                           Text="쓴 글은 클립보드에 남아요. 게임에 안 들어갔으면 입력칸에서 Ctrl + V 를 눌러 보세요. 켜 둔 동안 게임 창에서 Alt + Enter 는 이 칸을 여는 데만 써요."/>
               </StackPanel>
 
               <StackPanel Grid.Column="2">

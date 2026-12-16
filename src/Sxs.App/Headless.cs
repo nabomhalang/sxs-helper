@@ -129,7 +129,7 @@ internal static class Headless
         // --notes 파일: 알림 창에 보일 바뀐 점 (릴리스 글이 알림 창에 어떻게 들어가는지 볼 때)
         string? notes = Value(args, "--notes") is { } notesFile ? File.ReadAllText(notesFile) : null;
         string hw = Value(args, "--hw") ?? "";
-        // --chat (채팅 화면 · 가짜 채팅): off(기본) · pending(입력기를 켜고 아직 다시 시작 전) · on(켜짐 · 발송 버튼 지정 · 최근 기록) · nospot(엔터만 켬) · error(지정 실패) · old(0.9.0 에서 지정한 자리)
+        // --chat (채팅 화면 · 가짜 채팅): off(기본) · pending(입력기를 켜고 아직 다시 시작 전) · on(켜짐 · 발송 버튼 지정 · 최근 기록) · nospot(엔터만 켬) · error(지정 실패) · old(0.9.0 에서 지정한 자리) · bar(한글 입력칸 켬)
         string chatState = Value(args, "--chat") ?? "off";
         var demoBoot = new DateTimeOffset(DemoNow).AddHours(-5);
         var chat = new DemoChat(oldIme: chatState is "pending" or "on", demoBoot, pickError: chatState == "error" ? "마우스가 게임 창 위에 없었어요 · 다시 해 주세요" : "");
@@ -137,6 +137,7 @@ internal static class Headless
         {
             "pending" => settings with { Chat = settings.Chat with { ImeChangedBoot = demoBoot, ImeBefore = false } },
             "on" => settings with { Chat = new ChatSettings { EnterSend = true, ImeChangedBoot = demoBoot.AddDays(-1), Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.DemoSpot } } },
+            "bar" => settings with { Chat = new ChatSettings { KoreanBar = true, EnterSend = true, Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.DemoSpot } } },
             "nospot" => settings with { Chat = settings.Chat with { EnterSend = true } },
             "old" => settings with { Chat = new ChatSettings { EnterSend = true, Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.OldSpot } } },
             _ => settings,
@@ -912,6 +913,25 @@ internal static class Headless
             var saved = new SettingsStore(store.FilePath).Load();
             Check("saved", saved.Chat.EnterSend && saved.Chat.Spots.ContainsKey(ChatEmulators.BlueStacks) && saved.Chat.ImeChangedBoot == boot && saved.Chat.ImeBefore == false,
                 $"enter={saved.Chat.EnterSend} spots={string.Join(",", saved.Chat.Spots.Keys)} boot={saved.Chat.ImeChangedBoot:HH:mm:ss}");
+            // 한글 입력칸: 켜기 → Alt+Enter → 쓰고 Enter → 게임으로 · 보내는 중에 또 누르면 다 보낸 뒤에 · Esc · 못 들어간 글은 되살림
+            Step(window, "bar-key-before-on", () => chat.PressBarKey(), "bar=False", "barOpen=False", "barSub=[게임에서 한글이 안 써지거나 겹칠 때 켜요]");
+            Step(window, "bar-on", () => window.Press("chat:bar"), "bar=True", "barSub=[켜져 있어요 · 게임 창에서 Alt + Enter 를 누르면 떠요]");
+            Check("bar-key-on", chat.BarKeyRunning, $"running={chat.BarKeyRunning}");
+            Step(window, "bar-problem", () => chat.BarProblem("Alt + Enter 를 다른 프로그램이 쓰고 있어요"), "barSub=[Alt + Enter 를 다른 프로그램이 쓰고 있어요]");
+            Step(window, "bar-problem-gone", () => chat.BarProblem(""), "barSub=[켜져 있어요 · 게임 창에서 Alt + Enter 를 누르면 떠요]");
+            Step(window, "bar-open", () => chat.PressBarKey(), "barOpen=True", "barText=[]");
+            Step(window, "bar-empty", () => window.Press("chat:say:   "), "barOpen=False", "count=[보냄 1 · 안 누름 2]");
+            Step(window, "bar-esc", () => { chat.PressBarKey(); Pump(TimeSpan.FromMilliseconds(60), () => false); window.Press("chat:esc"); }, "barOpen=False");
+            Check("bar-nothing-sent", chat.Asked.All(x => x == "focus"), string.Join(",", chat.Asked));
+            chat.Asked.Clear();
+            Step(window, "bar-say", () => { chat.PressBarKey(); Pump(TimeSpan.FromMilliseconds(60), () => false); window.Press("chat:say: 안녕하세요 "); }, "barOpen=False");
+            Check("bar-asked", string.Join(",", chat.Asked) == "focus,send:안녕하세요:자리있음", string.Join(",", chat.Asked));
+            Step(window, "bar-while-sending", () => chat.PressBarKey(), "barOpen=False");
+            Step(window, "bar-sent-then-open", () => chat.FinishSend(SendVerdict.Press, at.AddSeconds(12)), "count=[보냄 2 · 안 누름 2]", "last=[16:20:12 · 한글 입력칸에서 보냈어요]", "barOpen=True", "barText=[]");
+            Step(window, "bar-not-landed", () => { window.Press("chat:say:다시 쓸 말"); chat.FinishSend(SendVerdict.NotFront, at.AddSeconds(15)); }, "count=[보냄 2 · 안 누름 3]", "last=[16:20:15 · 게임 창이 앞에 없어서 안 넣었어요]");
+            Step(window, "bar-draft-back", () => chat.PressBarKey(), "barOpen=True", "barText=[다시 쓸 말]");
+            Step(window, "bar-off", () => window.Press("chat:bar"), "bar=False", "barOpen=False");
+            Check("bar-key-off", !chat.BarKeyRunning && !new SettingsStore(store.FilePath).Load().Chat.KoreanBar, $"running={chat.BarKeyRunning}");
             Step(window, "clear", () => window.Press("chat:clear"), "spot=[아직 지정하지 않았어요]", "clear=False", "spotBtn=지정하기", "enterSub=[발송 버튼 자리를 먼저 지정해 주세요]");
             Step(window, "enter-off", () => window.Press("chat:enter"), "enter=False", "enterSub=[게임 채팅에서 엔터를 누르면 발송 버튼을 대신 눌러요]");
             Check("hook-off", !chat.EnterSendRunning, $"running={chat.EnterSendRunning}");
@@ -941,6 +961,7 @@ internal static class Headless
             var none = new MainWindow(new SettingsStore(Path.Combine(temp, "s4.json")), new AppSettings(), flow, host, files, people, animate: false);
             Step(none, "no-platform", () => none.Press("chat"), "imeEnabled=False", "imeSub=[이 PC에서는 입력기 설정을 읽지 못했어요]");
             Step(none, "no-platform-enter", () => none.Press("chat:enter"), "enter=False", "enterSub=[켜지 못했어요 · 이 창에서는 켤 수 없어요]");
+            Step(none, "no-platform-bar", () => none.Press("chat:bar"), "bar=False", "barSub=[켜지 못했어요 · 이 창에서는 켤 수 없어요]");
             none.Close();
         }
         finally

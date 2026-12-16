@@ -13,6 +13,11 @@ internal sealed class NoChat : IChatPlatform
     public void StartEnterSend(Func<IReadOnlyDictionary<string, SendSpot>> spots, Action<SendNote> report) => throw new NotSupportedException("이 창에서는 켤 수 없어요");
     public void StopEnterSend() { }
     public bool EnterSendRunning => false;
+    public void StartBarKey(Action<BarGame> pressed, Action<string> problem) => throw new NotSupportedException("이 창에서는 켤 수 없어요");
+    public void StopBarKey() { }
+    public (WindowBox Game, WindowBox Work) BarPlace(BarGame game) => default;
+    public void FocusGame(BarGame game) { }
+    public Task<SendNote> SendTextAsync(BarGame game, string text, SendSpot? spot) => Task.FromResult(new SendNote(game.EmulatorId, SendVerdict.Error, 0, DateTimeOffset.Now, ByBar: true));
 }
 
 /// <summary>
@@ -52,6 +57,34 @@ internal sealed class DemoChat(bool oldIme, DateTimeOffset boot, int build = 263
     public void StartEnterSend(Func<IReadOnlyDictionary<string, SendSpot>> spots, Action<SendNote> report) => _report = report;
     public void StopEnterSend() => _report = null;
     public bool EnterSendRunning => _report is not null;
+
+    private Action<BarGame>? _pressed;
+    private Action<string>? _problem;
+    private TaskCompletionSource<SendNote>? _sending;
+
+    /// <summary>창이 시킨 일 (차례대로).</summary>
+    public List<string> Asked { get; } = [];
+    public bool BarKeyRunning => _pressed is not null;
+
+    public void StartBarKey(Action<BarGame> pressed, Action<string> problem) => (_pressed, _problem) = (pressed, problem);
+    public void StopBarKey() => (_pressed, _problem) = (null, null);
+    public (WindowBox Game, WindowBox Work) BarPlace(BarGame game) => (new WindowBox(100, 100, 1077, 606), new WindowBox(0, 0, 1920, 1040));
+    public void FocusGame(BarGame game) => Asked.Add("focus");
+
+    /// <summary>클립보드 · 키보드를 건드리지 않고 시킨 일만 적는다. 끝은 <see cref="FinishSend"/> 가 낸다.</summary>
+    public Task<SendNote> SendTextAsync(BarGame game, string text, SendSpot? spot)
+    {
+        Asked.Add($"send:{text}:{(spot is null ? "자리없음" : "자리있음")}");
+        _sending = new TaskCompletionSource<SendNote>();
+        return _sending.Task;
+    }
+
+    public void FinishSend(SendVerdict verdict, DateTimeOffset at) => _sending?.SetResult(new SendNote(ChatEmulators.BlueStacks, verdict, 0, at, ByBar: true));
+
+    /// <summary>게임 창에서 Alt + Enter 를 누른 것처럼.</summary>
+    public void PressBarKey() => _pressed?.Invoke(new BarGame(1, ChatEmulators.BlueStacks));
+
+    public void BarProblem(string why) => _problem?.Invoke(why);
 
     /// <summary>엔터 한 번을 처리한 것처럼 창에 알린다.</summary>
     public void Fire(SendVerdict verdict, DateTimeOffset at) => _report?.Invoke(new SendNote(ChatEmulators.BlueStacks, verdict, verdict == SendVerdict.Press ? 4 : 61, at));

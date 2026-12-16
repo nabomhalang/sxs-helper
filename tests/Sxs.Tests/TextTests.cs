@@ -33,6 +33,12 @@ public sealed class TextTests
     [InlineData("0.0.1", "0.0.2", false)]
     [InlineData("0.0.1", "0.0.0-dev", true)]
     [InlineData("0.0.0-dev", "0.0.1", false)]
+    [InlineData("0.10.0-beta.3", "0.10.0-beta.2", true)]
+    [InlineData("0.10.0-beta.10", "0.10.0-beta.9", true)]
+    [InlineData("0.10.0", "0.10.0-beta.9", true)]
+    [InlineData("0.10.0-beta.9", "0.10.0", false)]
+    [InlineData("0.10.0-beta.2", "0.10.0-beta.2", false)]
+    [InlineData("0.10.0-beta.1", "0.10.0-dev", true)]
     [InlineData("이상한 글", "0.0.1", false)]
     [InlineData("0.0.1", null, false)]
     public void 새_버전인지(string? version, string? than, bool expected) =>

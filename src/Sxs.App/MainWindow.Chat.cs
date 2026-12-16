@@ -6,7 +6,7 @@ using Sxs.Core.Chat;
 namespace Sxs.App;
 
 /// <summary>
-/// 채팅 화면: 「이전 버전 입력기」 스위치(블루스택 한글 밀림) · 엔터로 채팅 보내기(발송 버튼 지정 · 최근).
+/// 채팅 화면: 「이전 버전 입력기」 스위치(블루스택 한글 밀림) · 한글 입력칸(Alt + Enter) · 엔터로 채팅 보내기(발송 버튼 지정 · 최근).
 /// 판단은 <see cref="SendGate"/> · <see cref="OldIme"/>, 윈도우에 닿는 일은 <see cref="IChatPlatform"/> 가 하고 여기는 칸에 적기만 한다.
 /// </summary>
 public partial class MainWindow
@@ -21,6 +21,13 @@ public partial class MainWindow
     private DispatcherTimer? _spotCountdown;
     private int _spotLeft;
     private int _chatQueued;
+    private KoreanBarWindow? _bar;
+    private BarGame _barGame;
+    private string _barDraft = "";          // 못 들어간 글 · 쓰다 만 글 (다음에 열 때 되살린다)
+    private bool _barSending;
+    private BarGame? _barQueued;            // 보내는 중에 누른 Alt + Enter → 다 보낸 뒤에 연다
+    private string _barError = "";
+    private string _barProblem = "";
 
     /// <summary>발송 버튼 지정까지 기다리는 초 (그동안 마우스를 게임의 발송 버튼 위로).</summary>
     private const int SpotSeconds = 3;
@@ -32,6 +39,8 @@ public partial class MainWindow
         ImeToggle.Click += (_, _) => SetOldIme(ImeToggle.IsChecked == true);
         EnterToggle.IsChecked = _settings.Chat.EnterSend;
         EnterToggle.Click += (_, _) => SetEnterSend(EnterToggle.IsChecked == true);
+        BarToggle.IsChecked = _settings.Chat.KoreanBar;
+        BarToggle.Click += (_, _) => SetKoreanBar(BarToggle.IsChecked == true);
         SpotBtn.Click += (_, _) => StartSpotCountdown();
         SpotClearBtn.Click += (_, _) =>
         {
@@ -44,8 +53,11 @@ public partial class MainWindow
         {
             _spotCountdown?.Stop();
             _chat.StopEnterSend();
+            _chat.StopBarKey();
+            _bar?.Close();
         };
         if (_settings.Chat.EnterSend) StartEnterSend();
+        if (_settings.Chat.KoreanBar) StartKoreanBar();
         RenderChat();
     }
 
@@ -68,6 +80,89 @@ public partial class MainWindow
             _imeError = "바꾸지 못했어요 · " + e.Message;
         }
         RenderChat();
+    }
+
+    // ───── 한글 입력칸 ─────
+
+    private void SetKoreanBar(bool on)
+    {
+        Save(_settings with { Chat = _settings.Chat with { KoreanBar = on } });
+        if (on) StartKoreanBar();
+        else
+        {
+            _chat.StopBarKey();
+            _bar?.Dismiss();
+            _barQueued = null;
+            _barError = _barProblem = "";
+        }
+        RenderChat();
+    }
+
+    private void StartKoreanBar()
+    {
+        _barError = _barProblem = "";
+        try
+        {
+            _chat.StartBarKey(
+                game => Dispatcher.BeginInvoke(() => OpenBar(game)),
+                problem => Dispatcher.BeginInvoke(() => { _barProblem = problem; RenderChat(); }));
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            _barError = "켜지 못했어요 · " + e.Message;
+            Save(_settings with { Chat = _settings.Chat with { KoreanBar = false } });
+        }
+    }
+
+    private void OpenBar(BarGame game)
+    {
+        if (!_settings.Chat.KoreanBar) return;
+        if (_barSending)
+        {
+            _barQueued = _barQueued is null ? game : null;
+            return;
+        }
+        if (_bar is null)
+        {
+            _bar = new KoreanBarWindow();
+            _bar.Sending += SendFromBar;
+            // Esc 로 닫으면 쓰던 글도 지운다. 다른 창을 눌러서 닫혔으면 다음에 그대로 이어 쓴다
+            _bar.Cancelled += () =>
+            {
+                _barDraft = "";
+                _chat.FocusGame(_barGame);
+            };
+            _bar.LeftBehind += text => _barDraft = text;
+        }
+        _barGame = game;
+        var (box, work) = _chat.BarPlace(game);
+        _bar.Open(box, work, _barDraft, show: AskEmulator);
+    }
+
+    private async void SendFromBar(string text)
+    {
+        if (_barSending) return;
+        _barSending = true;
+        _barDraft = text;
+        var game = _barGame;
+        // 입력칸을 숨기기 전에 게임을 앞으로 (먼저 숨기면 윈도우가 우리 다른 창을 게임 앞에 세운다)
+        _chat.FocusGame(game);
+        _bar?.Dismiss();
+        try
+        {
+            var note = await _chat.SendTextAsync(game, text, _settings.Chat.Spots.TryGetValue(game.EmulatorId, out var spot) ? spot : null);
+            if (KoreanBarPlan.Landed(note.Verdict)) _barDraft = "";
+            OnSendNote(note);
+        }
+        finally
+        {
+            _barSending = false;
+        }
+        if (_barQueued is { } next)
+        {
+            _barQueued = null;
+            OpenBar(next);
+        }
     }
 
     // ───── 엔터로 보내기 ─────
@@ -175,6 +270,14 @@ public partial class MainWindow
             : "블루스택에서 한글이 「안녀녕하」처럼 겹칠 때 켜요";
         SetSub(ImeSub, imeSub, _imeError.Length > 0 ? "Red" : null);
 
+        // 한글 입력칸
+        BarToggle.IsChecked = _settings.Chat.KoreanBar;
+        bool barBad = _barError.Length > 0 || _barProblem.Length > 0;
+        SetSub(BarSub, _barError.Length > 0 ? _barError
+            : _barProblem.Length > 0 ? _barProblem
+            : _settings.Chat.KoreanBar ? "켜져 있어요 · 게임 창에서 Alt + Enter 를 누르면 떠요"
+            : "게임에서 한글이 안 써지거나 겹칠 때 켜요", barBad ? "Red" : null);
+
         // 엔터로 보내기
         var spots = _settings.Chat.Spots;
         bool on = _settings.Chat.EnterSend;
@@ -219,10 +322,15 @@ public partial class MainWindow
 
     // ───── 창 없이 시험할 때 ─────
 
-    /// <summary>chat:ime · chat:enter (스위치를 누른 것처럼) · chat:pick (기다리지 않고 바로 지정) · chat:clear.</summary>
+    /// <summary>chat:ime · chat:enter · chat:bar (스위치를 누른 것처럼) · chat:pick (기다리지 않고 바로 지정) · chat:clear · chat:say:글 (입력칸에 쓰고 Enter) · chat:esc.</summary>
     private void PressChat(string what)
     {
         var click = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
+        if (what.StartsWith("say:", StringComparison.Ordinal))
+        {
+            _bar?.Type(what[4..]);
+            return;
+        }
         switch (what)
         {
             case "ime":
@@ -234,6 +342,11 @@ public partial class MainWindow
                 EnterToggle.IsChecked = EnterToggle.IsChecked != true;
                 EnterToggle.RaiseEvent(click);
                 break;
+            case "bar":
+                BarToggle.IsChecked = BarToggle.IsChecked != true;
+                BarToggle.RaiseEvent(click);
+                break;
+            case "esc": _bar?.Cancel(); break;
             case "pick": PickSpot(); break;
             case "clear": SpotClearBtn.RaiseEvent(click); break;
             default: throw new ArgumentException("모르는 채팅 단추: " + what);
@@ -243,6 +356,7 @@ public partial class MainWindow
     /// <summary>채팅 화면의 칸들을 한 줄로.</summary>
     internal string DescribeChat() =>
         $"ime={ImeToggle.IsChecked} imeEnabled={ImeToggle.IsEnabled} restart={ImeRestartRow.Visibility == Visibility.Visible} imeSub=[{Korean.Plain(ImeSub.Text)}] " +
+        $"bar={BarToggle.IsChecked} barSub=[{Korean.Plain(BarSub.Text)}] barOpen={_bar?.IsOpen == true} barText=[{_bar?.Text}] " +
         $"enter={EnterToggle.IsChecked} enterSub=[{Korean.Plain(EnterSub.Text)}] spot=[{Korean.Plain(SpotText.Text)}] spotBtn={SpotBtn.Content} clear={SpotClearBtn.Visibility == Visibility.Visible} " +
         $"count=[{SendCount.Text}] last=[{Korean.Plain(SendLast.Text)}] head=[{Korean.Plain(SubTitle.Text)}] foot=[{Korean.Plain(ImeFoot.Text)}]";
 }

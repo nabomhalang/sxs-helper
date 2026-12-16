@@ -7,6 +7,7 @@
     <Project Path="src/Sxs.Windows/Sxs.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Sxs.BarCheck/Sxs.BarCheck.csproj" />
     <Project Path="tests/Sxs.Tests/Sxs.Tests.csproj" />
   </Folder>
 </Solution>

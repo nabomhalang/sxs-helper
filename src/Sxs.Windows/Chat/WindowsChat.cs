@@ -10,13 +10,13 @@ using Sxs.Core.Chat;
 namespace Sxs.Windows.Chat;
 
 /// <summary>
-/// 채팅 화면이 윈도우에 닿는 곳.
+/// 채팅 화면이 윈도우에 닿는 곳 (한글 입력칸 쪽은 WindowsChat.Bar.cs).
 /// - 이전 버전 입력기: HKCU 레지스트리 값 하나 (관리자 권한 없이).
 /// - 엔터로 보내기: 저수준 키보드 훅(따로 스레드 · 메시지 루프)으로 「사람이 누른 엔터」 만 보고, 맨 앞 창이 에뮬레이터면
 ///   잠깐 기다린 뒤 발송 버튼 자리 그림을 찍어 지정할 때와 비슷할 때만 그 자리를 누르고 마우스를 돌려 둔다.
 ///   엔터는 게임에도 그대로 간다 (한글 마지막 글자를 확정하게). 다른 키는 보지 않고, 키를 적거나 보내지 않는다.
 /// </summary>
-public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatform, IDisposable
+public sealed partial class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatform, IDisposable
 {
     private readonly EnterFilter _filter = new();
     private Thread? _thread;
@@ -147,7 +147,11 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
         thread.Join(TimeSpan.FromSeconds(2));
     }
 
-    public void Dispose() => StopEnterSend();
+    public void Dispose()
+    {
+        StopEnterSend();
+        StopBarKey();
+    }
 
     private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
     {
@@ -191,12 +195,16 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
 
     private SendNote SendNow(IntPtr front, string emu)
     {
+        var spots = _spots?.Invoke();
+        return SendNow(front, spots is not null && spots.TryGetValue(emu, out var s) ? s : null, emu);
+    }
+
+    private static SendNote SendNow(IntPtr front, SendSpot? spot, string emu)
+    {
         var old = SetThreadDpiAwarenessContext(PerMonitorV2);
         try
         {
             if (GetForegroundWindow() != front) return new SendNote(emu, SendVerdict.NotFront, 0, DateTimeOffset.Now);
-            var spots = _spots?.Invoke();
-            SendSpot? spot = spots is not null && spots.TryGetValue(emu, out var s) ? s : null;
             var check = Judge(spot, HostOf(front));
             if (check.Verdict == SendVerdict.Press) Click(check.X, check.Y);
             return new SendNote(emu, check.Verdict, check.Diff, DateTimeOffset.Now);

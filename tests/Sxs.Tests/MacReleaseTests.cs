@@ -20,6 +20,29 @@ public class MacReleaseTests
     public void NewerReleaseWithMacBundleIsOffered() =>
         Assert.Equal(new UpdateOffer("0.10.1", "- 고친 것", 61_000_000), MacRelease.Offer(Json(new Rel("v0.10.1")), "0.10.0"));
 
+    private static string OneAsset(string extra) =>
+        """[{"tag_name":"v0.10.1","assets":[{"name":"SxsHelper-0.10.1-mac.zip","size":5""" + extra + "}]}]";
+
+    [Fact]
+    public void AddressAndDigestComeWithTheBundle()
+    {
+        string sha = new('A', 64);
+        var found = MacRelease.Find(OneAsset(""","browser_download_url":"https://example.com/a.zip","digest":"sha256:""" + sha + "\""), "0.10.0");
+        Assert.Equal(new MacPackage(new UpdateOffer("0.10.1", "", 5), "https://example.com/a.zip", sha.ToLowerInvariant()), found);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(""","digest":null""")]
+    [InlineData(""","digest":"md5:abc" """)]
+    [InlineData(""","digest":"sha256:abc" """)]
+    public void WithoutAUsableDigestItIsStillOfferedButNotReplaceable(string extra)
+    {
+        var found = MacRelease.Find(OneAsset(extra), "0.10.0");
+        Assert.Equal("0.10.1", found?.Offer.Version);
+        Assert.Equal("", found?.Sha256);
+    }
+
     [Theory]
     [InlineData("v0.10.0")]   // 같은 버전
     [InlineData("v0.9.9")]    // 더 옛 버전

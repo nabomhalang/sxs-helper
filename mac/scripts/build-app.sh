@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # 맥 앱으로 묶는다 (Apple 실리콘 · 맥에서만 돈다 — CI 가 부른다):
 #   창 = .NET 단일 파일(src/Sxs.Desktop) · 일꾼 = Swift(mac/) · 화면 자료 → .app → ad-hoc 서명 → zip
-#   mac/scripts/build-app.sh 0.10.0       # 버전 (기본 0.0.0-dev)
-# 결과: mac/build/소드 x 스태프 도우미.app · mac/build/SxsHelper-<버전>-mac.zip
+#   mac/scripts/build-app.sh 0.10.0 [나올 폴더]      # 버전 (기본 0.0.0-dev) · 폴더 (기본 mac/build · 먼저 비운다)
+# 결과: <폴더>/소드 x 스태프 도우미.app · <폴더>/SxsHelper-<버전>-mac.zip
 set -euo pipefail
 VERSION="${1:-0.0.0-dev}"
 MAC="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$MAC/.." && pwd)"
 : "${MAC:?}" "${REPO:?}"
-OUT="$MAC/build"
+OUT="${2:-$MAC/build}"
+# 비우고 시작하니, 우리가 만든 폴더이거나 아직 없는 폴더일 때만
+if [ -e "$OUT" ] && [ ! -e "$OUT/소드 x 스태프 도우미.app" ] && [ -n "$(ls -A "$OUT")" ]; then echo "비울 수 없는 폴더예요: $OUT"; exit 1; fi
 APP="$OUT/소드 x 스태프 도우미.app"
 
-rm -rf "$OUT"
+rm -rf "${OUT:?}"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # 1) 창 (실행 파일 하나 + 맥 라이브러리 셋 · .NET 이 안에 들어 있어서 따로 깔 것 없음)

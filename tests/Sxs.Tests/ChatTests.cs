@@ -421,4 +421,61 @@ public sealed class ChatTests : IDisposable
         Assert.Equal(spot, back.Spots[ChatEmulators.BlueStacks]);
         Assert.Equal(Patch(42), back.Spots[ChatEmulators.BlueStacks].PatchBytes());
     }
+    // ───── 한글 입력칸 ─────
+
+    [Theory]
+    [InlineData("  안녕하세요 ", "안녕하세요")]
+    [InlineData("두 줄\r\n이에요\n", "두 줄 이에요")]
+    [InlineData("   ", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void BarTextIsOneTrimmedLine(string? text, string? want) => Assert.Equal(want, KoreanBarPlan.Clean(text));
+
+    private static readonly WindowBox Work = new(0, 0, 1920, 1040);
+
+    [Fact]
+    public void BarSitsJustBelowTheGame() => Assert.Equal((300 + (800 - 480) / 2, 100 + 450 + 8), KoreanBarPlan.Origin(new WindowBox(300, 100, 800, 450), Work));
+
+    [Fact]
+    public void BarGoesInsideAtTheTopWhenThereIsNoRoomBelow()
+    {
+        Assert.Equal((720, 83), KoreanBarPlan.Origin(new WindowBox(0, 0, 1920, 1040), Work));            // 전체 화면
+        Assert.Equal((460, 600 + 44), KoreanBarPlan.Origin(new WindowBox(300, 600, 800, 450), Work));      // 아래가 막힘 (작은 창은 44 아래)
+    }
+
+    [Theory]
+    [InlineData(-700, 200)]
+    [InlineData(1800, 900)]
+    [InlineData(-5000, -5000)]
+    [InlineData(5000, 5000)]
+    public void BarNeverLeavesTheScreen(int left, int top)
+    {
+        foreach (double scale in (double[])[1, 1.5, 2])
+        {
+            var (x, y) = KoreanBarPlan.Origin(new WindowBox(left, top, 800, 450), Work, scale);
+            Assert.InRange(x, 8, 1920 - 480 * scale - 8);
+            Assert.InRange(y, 8, 1040 - 52 * scale - 8);
+        }
+    }
+
+    [Fact]
+    public void BarNotesCoverEveryVerdictAndKeepTheTextOnlyWhenItDidNotLand()
+    {
+        foreach (var verdict in Enum.GetValues<SendVerdict>())
+        {
+            var note = new SendNote(ChatEmulators.BlueStacks, verdict, 0, DateTimeOffset.UnixEpoch, ByBar: true);
+            Assert.NotEqual("", note.Text);
+            Assert.NotEqual("", (note with { ByBar = false }).Text);
+            Assert.Equal(note.Text.StartsWith("붙여 넣었어요", StringComparison.Ordinal) || verdict == SendVerdict.Press, KoreanBarPlan.Landed(verdict));
+        }
+    }
+
+    [Fact]
+    public void BarSwitchIsSavedAndStartsOff()
+    {
+        Assert.False(new ChatSettings().KoreanBar);
+        var store = new SettingsStore(File_);
+        store.Save(new AppSettings { Chat = new ChatSettings { KoreanBar = true } });
+        Assert.True(new SettingsStore(File_).Load().Chat.KoreanBar);
+    }
 }

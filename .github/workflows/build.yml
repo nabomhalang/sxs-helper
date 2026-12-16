@@ -122,6 +122,8 @@ jobs:
             'settings-bluestacks' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'bluestacks')
             'settings-nox' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'nox')
             'chat'     = @('--page', 'chat')
+            'chat-bar' = @('--page', 'chat', '--chat', 'bar')
+            'chat-pending' = @('--page', 'chat', '--chat', 'pending')
             'offer'    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer')
           }
           foreach ($name in $shots.Keys) {
@@ -173,7 +175,38 @@ jobs:
           if (Test-Path (Join-Path $env:SXS_DATA_DIR 'settings.json')) { throw '단추 점검이 진짜 설정 파일에 적었어요' }
           if (Test-Path (Join-Path $env:SXS_DATA_DIR 'captures')) { throw '단추 점검이 모르는 화면 폴더를 만들었어요' }
 
+      - name: 화면에 안 뜨는 창의 채팅 단추를 눌러 보기 (가짜 채팅 — 레지스트리 · 키보드 · 클립보드는 안 건드림)
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-chat
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'click-chat.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-chat', '--out', $out -Wait -PassThru
+          Get-Content $out
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path $out -Pattern '^ok$' -Quiet)) { throw "채팅 화면 단추가 기대대로 안 움직였어요 ($($p.ExitCode))" }
+
+      - name: 한글 입력기 준비 (두벌식 · 새로 켜는 프로그램부터)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $list = New-WinUserLanguageList ko-KR
+          $list.Add('en-US')
+          Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+          Set-WinDefaultInputMethodOverride -InputTip '0412:{A028AE76-01B1-46C2-99C4-ACD9858AE02F}{B5FE1F02-D5F2-4445-9C03-C568F23C99A1}'
+          Get-WinUserLanguageList | Format-List LanguageTag, InputMethodTips
+          Get-WinDefaultInputMethodOverride
+          Get-ChildItem C:\Windows\System32\InputMethod -ErrorAction SilentlyContinue | Select-Object Name
+
+      - name: 한글 입력칸을 진짜 키보드로 끝까지 (가짜 게임 창 · 창 크기 셋)
+        shell: pwsh
+        run: |
+          dotnet build tests/Sxs.BarCheck -c Release -o barcheck -v q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          barcheck/HD-Player.exe "$PWD/publish/SxsHelper.exe" "$PWD/shot"
+          exit $LASTEXITCODE
+
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: window-shot
           path: shot

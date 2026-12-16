@@ -18,6 +18,8 @@ public enum SendVerdict
     Different,
     /// <summary>엔터를 누른 창이 이제 맨 앞에 없다.</summary>
     NotFront,
+    /// <summary>에뮬레이터가 관리자 권한으로 켜져 있어서 윈도우가 키 · 마우스를 막는다.</summary>
+    Elevated,
     /// <summary>찍거나 누르다가 윈도우 오류.</summary>
     Error,
 }
@@ -34,6 +36,7 @@ public readonly record struct SendCheck(SendVerdict Verdict, int X, int Y, doubl
         SendVerdict.NoScreen => "게임 화면을 못 찾아서 안 눌렀어요",
         SendVerdict.Different => "채팅창이 안 열려 있어서 안 눌렀어요",
         SendVerdict.NotFront => "게임 창이 앞에 없어서 안 눌렀어요",
+        SendVerdict.Elevated => "에뮬레이터가 관리자 권한으로 켜져 있어서 못 눌렀어요",
         SendVerdict.Error => "화면을 찍거나 누르다가 오류가 났어요",
         _ => "",
     };

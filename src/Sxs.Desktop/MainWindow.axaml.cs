@@ -86,8 +86,12 @@ public partial class MainWindow : Window
         CheckBtn.Click += async (_, _) => await CheckAsync(manual: true);
         AutoCheck.Click += (_, _) => Save(_settings with { CheckUpdatesOnStart = AutoCheck.IsChecked == true });
         OpenDataBtn.Click += (_, _) => OpenDataFolder();
-        SheetPrimary.Click += (_, _) => OpenReleasePage();
-        SheetSecondary.Click += (_, _) => SheetBack();
+        SheetPrimary.Click += async (_, _) =>
+        {
+            if (_flow.CanReplace) await _flow.AcceptAsync();
+            else OpenReleasePage();
+        };
+        SheetSecondary.Click += (_, _) => SheetSecondaryPressed();
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         NavDungeon.OnChecked(() => ShowPage());
         NavHomework.OnChecked(() => ShowPage());
@@ -232,6 +236,8 @@ public partial class MainWindow : Window
         {
             case "black": BlackBtn.RaiseEvent(click); break;
             case "back": BackBtn.RaiseEvent(click); break;
+            case "sheet:go": if (SheetPrimary.IsVisible) SheetPrimary.RaiseEvent(click); break;
+            case "sheet:back": if (SheetSecondary.IsVisible) SheetSecondary.RaiseEvent(click); break;
             case "add": BlackAdd.RaiseEvent(click); break;
             case "dungeon":
                 NavDungeon.IsChecked = true;
@@ -259,6 +265,10 @@ public partial class MainWindow : Window
     }
 
     internal void TypeName(string text) => BlackName.Text = text;
+
+    /// <summary>업데이트 알림 창을 한 줄로 (창 없이 시험할 때).</summary>
+    internal string DescribeSheet() =>
+        $"phase={_flow.Phase} sheet={_sheetShown} title=[{Plain(SheetTitle)}] go={(SheetPrimary.IsVisible ? SheetPrimary.Content : "-")} back={(SheetSecondary.IsVisible ? SheetSecondary.Content : "-")} progress={SheetProgress.IsVisible}:{SheetPercent.Text}";
 
     /// <summary>지금 화면 이름 (제목 줄).</summary>
     internal string PageName => PageTitle.Text ?? "";
@@ -464,7 +474,7 @@ public partial class MainWindow : Window
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
     }
 
-    /// <summary>맥 판은 아직 스스로 바꿔 끼우지 않는다 — 받는 곳(릴리스)을 열고 알림 창은 닫는다.</summary>
+    /// <summary>스스로 바꿔 끼울 수 없을 때: 받는 곳(릴리스)을 열고 알림 창은 닫는다.</summary>
     private void OpenReleasePage()
     {
         if (_flow.Offer is not { } offer) return;
@@ -480,6 +490,13 @@ public partial class MainWindow : Window
     {
         if (_flow.Phase == UpdatePhase.Downloading) _flow.Cancel();
         else _flow.Later();
+    }
+
+    /// <summary>왼쪽 단추: 보통은 「나중에」 · 「취소」, 업데이트에 실패한 뒤에는 「직접 받기」.</summary>
+    private void SheetSecondaryPressed()
+    {
+        if (_flow.Phase == UpdatePhase.DownloadFailed) OpenReleasePage();
+        else SheetBack();
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -1298,11 +1315,12 @@ public partial class MainWindow : Window
 
         var (title, hint, progress, primary, secondary) = phase switch
         {
-            UpdatePhase.Offer => ("새 버전이 나왔어요", "받은 앱을 응용 프로그램 폴더에 덮어쓰면 돼요. 설정 · 블랙리스트는 그대로예요.", false, "받는 곳 열기", "나중에"),
+            UpdatePhase.Offer when !_flow.CanReplace => ("새 버전이 나왔어요", "받은 앱을 응용 프로그램 폴더에 덮어쓰면 돼요. 설정 · 블랙리스트는 그대로예요.", false, "받는 곳 열기", "나중에"),
+            UpdatePhase.Offer => ("새 버전이 나왔어요", "설정 · 블랙리스트는 그대로예요. 채팅 권한은 다시 켜진 뒤에 한 번 더 허용해 주세요.", false, "지금 업데이트", "나중에"),
             UpdatePhase.Downloading => ("새 버전을 내려받고 있어요", null, true, null, "취소"),
             UpdatePhase.Waiting => ("업데이트 준비가 끝났어요", "매크로가 끝나면 바로 바꿔 끼우고 다시 켤게요.", false, null, "닫기"),
             UpdatePhase.Applying => ("다시 켜는 중이에요", "잠깐이면 새 버전으로 다시 열려요.", true, null, null),
-            UpdatePhase.DownloadFailed => ("업데이트하지 못했어요", FailText(), false, "다시 시도", "닫기"),
+            UpdatePhase.DownloadFailed => ("업데이트하지 못했어요", FailText(), false, "다시 시도", "직접 받기"),
             _ => ((string?)null, (string?)null, false, (string?)null, (string?)null),
         };
         if (title is null) { HideSheet(); return; }
@@ -1350,7 +1368,7 @@ public partial class MainWindow : Window
 
     /// <summary>실패한 까닭을 사람이 할 수 있는 일로 바꿔 말한다. 원래 오류 글은 도움말(마우스를 올리면)로.</summary>
     private static string FailText() =>
-        "내려받다가 멈췄어요. 인터넷 연결을 살펴본 뒤 다시 시도해 주세요. 지금 버전은 그대로 쓸 수 있어요.";
+        "다시 시도해도 안 되면 「직접 받기」 로 받은 앱을 응용 프로그램 폴더에 덮어써 주세요. 지금 버전은 그대로 쓸 수 있어요.";
 
     private void ShowSheet()
     {

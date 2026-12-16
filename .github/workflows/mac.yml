@@ -130,6 +130,9 @@ jobs:
           if [ "$code" = 3 ]; then echo "::warning::권한이 없는 러너라 한글 입력칸을 끝까지 못 봤어요"; exit 0; fi
           exit "$code"
 
+      - name: 스스로 업데이트 (다음 버전을 따로 묶어서 받기 → 맞춰 보기 → 바꿔 끼우기 → 새 앱이 켜지나 · 파일이 다르면 그대로 있나)
+        run: mac/scripts/update-check.sh "$PWD/mac/build"
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
