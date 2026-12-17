@@ -35,7 +35,18 @@ public partial class MiniWindow : Window
         ActBtn.Click += (_, _) => Acted?.Invoke();
         OpenBtn.Click += (_, _) => Opened?.Invoke();
         HideBtn.Click += (_, _) => Dismissed?.Invoke();
-        SourceInitialized += (_, _) => WindowFrame.MakeQuiet(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) =>
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            WindowFrame.MakeQuiet(handle);
+            // 창 속성만으로는 이 앱의 다른 창이 앞에 있을 때 초점을 가져온다 → 누를 때마다 안 나온다고 답한다
+            HwndSource.FromHwnd(handle)?.AddHook((IntPtr _, int message, IntPtr _, IntPtr _, ref bool handled) =>
+            {
+                if (message != WindowFrame.WmMouseActivate) return IntPtr.Zero;
+                handled = true;
+                return new IntPtr(WindowFrame.MouseNoActivate);
+            });
+        };
         // 초점을 안 받는 창은 DragMove 로 못 옮긴다 → 마우스를 따라 직접 옮긴다
         Card.MouseLeftButtonDown += (_, e) =>
         {

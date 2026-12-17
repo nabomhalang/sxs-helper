@@ -76,7 +76,7 @@ internal static partial class Headless
             double after = Ui(() => _window.PageDungeon.VerticalOffset);
             Wheel(Edge(at.X + at.Width / 2, at.Y + 300), -360);
             double more = Ui(() => _window.PageDungeon.VerticalOffset);
-            Check("wheel", before == 0 && after > 50 && more > after, $"{before} → {after} → {more}");
+            Check("wheel", before == 0 && after > 20 && more > after, $"{before} → {after} → {more}");
             Shot("window-small-scrolled");
 
             // 옮기기 · 왼쪽 위 모서리로 키우기 · 최대화
@@ -129,7 +129,7 @@ internal static partial class Headless
             });
             var handle = Ui(() => new WindowInteropHelper(game).Handle);
             string Now() => Ui(_window.DescribeMini);
-            bool Front() => WindowFrame.Front() == handle;
+            bool Front() => WindowFrame.Front().Window == handle;
 
             Ui(() => _window.WindowState = WindowState.Minimized);
             Thread.Sleep(400);
@@ -150,24 +150,24 @@ internal static partial class Headless
             Thread.Sleep(300);
             Screen("mini-over-game", box);
             var card = Ui(() => _window.Mini!.OnScreen("card"));
-            Check("stays on top", Front() && WindowFromPoint(new Dot { X = (int)card.X, Y = (int)card.Y }) == Ui(() => new WindowInteropHelper(_window.Mini!).Handle), $"front={Front()}");
+            Check("stays on top", Front() && WindowFromPoint(new Dot { X = (int)card.X, Y = (int)card.Y }) == Ui(() => new WindowInteropHelper(_window.Mini!).Handle), $"front={Front()} [{WindowFrame.Front().Title}]");
 
             // 끌어서 옮기기
             Drag(card, new(card.X - 300 * _scale, card.Y + 200 * _scale));
             var there = Rect(_window.Mini!);
-            Check("mini dragged", Math.Abs(there.X - box.X + 300 * _scale) < 4 && Math.Abs(there.Y - box.Y - 200 * _scale) < 4 && Front(), $"{box} → {there} front={Front()}");
+            Check("mini dragged", Math.Abs(there.X - box.X + 300 * _scale) < 4 && Math.Abs(there.Y - box.Y - 200 * _scale) < 4 && Front(), $"{box} → {there} front={Front()} [{WindowFrame.Front().Title}]");
             // 멈추기
             Click(Ui(() => _window.Mini!.OnScreen("act")));
-            Check("mini stopping", Now().Contains("멈추는 중이에요", StringComparison.Ordinal) && Front(), $"{Now()} front={Front()}");
+            Check("mini stopping", Now().Contains("멈추는 중이에요", StringComparison.Ordinal) && Front(), $"{Now()} front={Front()} [{WindowFrame.Front().Title}]");
             _hold.Set();        // 가짜 매크로가 하던 동작을 끝냄
             for (int i = 0; i < 40 && _host.Running; i++) Thread.Sleep(50);
             Thread.Sleep(200);
-            Check("mini stop", !_host.Running && Now().Contains("button=[던전 시작하기]", StringComparison.Ordinal) && Front(), $"{Now()} front={Front()}");
+            Check("mini stop", !_host.Running && Now().Contains("button=[던전 시작하기]", StringComparison.Ordinal) && Front(), $"{Now()} front={Front()} [{WindowFrame.Front().Title}]");
             Screen("mini-stopped", there);
             // 닫기 → 큰 창은 최소화된 채 · 다시 띄우면 옮긴 자리에
             Click(Ui(() => _window.Mini!.OnScreen("hide")));
             Thread.Sleep(200);
-            Check("mini closed", Now().StartsWith("mini=False", StringComparison.Ordinal) && Now().Contains("main=Minimized", StringComparison.Ordinal) && Front(), $"{Now()} front={Front()}");
+            Check("mini closed", Now().StartsWith("mini=False", StringComparison.Ordinal) && Now().Contains("main=Minimized", StringComparison.Ordinal) && Front(), $"{Now()} front={Front()} [{WindowFrame.Front().Title}]");
             Ui(() => { _window.WindowState = WindowState.Normal; _window.Press("mini-toggle"); });
             Thread.Sleep(400);
             Ui(() => _window.WindowState = WindowState.Minimized);

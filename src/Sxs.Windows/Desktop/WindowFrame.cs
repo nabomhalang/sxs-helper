@@ -7,6 +7,10 @@ namespace Sxs.Windows.Desktop;
 public static class WindowFrame
 {
     public const int WmGetMinMaxInfo = 0x0024;
+
+    /// <summary>창을 누를 때 「앞으로 나올까」 하고 묻는 신호 · 「나오지 말고 누른 것만 받아라」 라는 답.</summary>
+    public const int WmMouseActivate = 0x0021, MouseNoActivate = 3;
+
     private const uint MonitorDefaultToNearest = 2, MonitorPrimary = 1;
     private const int GwlExStyle = -20;
     private const long WsExToolWindow = 0x80, WsExNoActivate = 0x08000000;
@@ -45,7 +49,12 @@ public static class WindowFrame
     public static (int X, int Y) Mouse() => GetCursorPos(out var at) ? (at.X, at.Y) : (0, 0);
 
     /// <summary>지금 맨 앞 창 (시험에서 초점을 뺏었나 볼 때).</summary>
-    public static IntPtr Front() => GetForegroundWindow();
+    public static (IntPtr Window, string Title) Front()
+    {
+        var window = GetForegroundWindow();
+        var title = new char[200];
+        return (window, new string(title, 0, Math.Max(0, GetWindowText(window, title, title.Length))));
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Dot
@@ -84,4 +93,5 @@ public static class WindowFrame
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Dot at);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetWindowTextW")] private static extern int GetWindowText(IntPtr hwnd, [Out] char[] text, int max);
 }
