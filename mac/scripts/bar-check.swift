@@ -239,13 +239,14 @@ func drive() {
             window.makeFirstResponder(view.field)
         }
         let before = sent.count
+        let told = now("sent") as? Int ?? 0      // 도우미가 센 횟수: 글이 같은 「최근 줄」 만 보면 바로 앞 것을 보고 지나간다
         check("\(what): 뜬다", openBar())
         want = typeKorean(useIme)
         key(kVK_Return)
         wait(4) { onMain { sent.count } > before }
         check("\(what): 보냄", onMain { sent.count } == before + 1 && onMain { sent.last } == want, "\(onMain { sent })")
-        wait(2) { (now("last") as? String ?? "").contains("한글 입력칸에서 보냈어요") }
-        check("\(what): 최근 줄", (now("last") as? String ?? "").contains("한글 입력칸에서 보냈어요"), "\(now("last") ?? "")")
+        wait(3) { (now("sent") as? Int ?? 0) > told }
+        check("\(what): 최근 줄", now("sent") as? Int == told + 1 && (now("last") as? String ?? "").contains("한글 입력칸에서 보냈어요"), "\(now("last") ?? "")")
     }
     sendOnce("보내기")
     onMain { window.setFrame(NSRect(x: 20, y: 120, width: 980, height: 579), display: true) }
@@ -266,7 +267,7 @@ func drive() {
     let before = onMain { sent.count }
     key(kVK_Return)
     wait(4) { onMain { sent.count } > before }
-    check("엔터로 보내기", onMain { sent.last } == "hello" && onMain { sent.count } == before + 1, "\(onMain { sent })")
+    check("엔터로 보내기", onMain { sent.last } == "hello" && onMain { sent.count } == before + 1, "\(onMain { sent }) · \(now("last") ?? "")")
 
     // 4) 보내는 중에 바로 눌러도 (다 보낸 뒤에) 뜬다 · Esc · 다른 앱
     check("보내자마자 눌러도 뜬다", openBar())
