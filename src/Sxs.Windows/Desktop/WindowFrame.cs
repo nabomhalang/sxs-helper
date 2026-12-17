@@ -48,6 +48,13 @@ public static class WindowFrame
     /// <summary>지금 마우스 자리.</summary>
     public static (int X, int Y) Mouse() => GetCursorPos(out var at) ? (at.X, at.Y) : (0, 0);
 
+    /// <summary>지금 처리하는 메시지가 생긴 순간의 마우스 자리 (버벅여서 늦게 처리해도 누른 그 자리).</summary>
+    public static (int X, int Y) MouseThen()
+    {
+        uint at = GetMessagePos();
+        return ((short)(at & 0xFFFF), (short)(at >> 16));
+    }
+
     /// <summary>지금 맨 앞 창 (시험에서 초점을 뺏었나 볼 때).</summary>
     public static (IntPtr Window, string Title) Front()
     {
@@ -92,6 +99,7 @@ public static class WindowFrame
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Dot at);
+    [DllImport("user32.dll")] private static extern uint GetMessagePos();
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetWindowTextW")] private static extern int GetWindowText(IntPtr hwnd, [Out] char[] text, int max);
 }

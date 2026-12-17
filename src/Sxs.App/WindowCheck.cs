@@ -163,6 +163,13 @@ internal static partial class Headless
             Drag(card, new(card.X - 300 * _scale, card.Y + 200 * _scale));
             var there = Rect(_window.Mini!);
             Check("mini dragged", Math.Abs(there.X - box.X + 300 * _scale) < 4 && Math.Abs(there.Y - box.Y - 200 * _scale) < 4 && Front(), $"{box} → {there} front={Front()} [{WindowFrame.Front().Title}]");
+            // 창이 잠깐 버벅여서 누른 것을 늦게 처리해도, 잡은 자리 그대로 따라온다
+            card = new(card.X - 300 * _scale, card.Y + 200 * _scale);
+            app.Dispatcher.BeginInvoke(() => Thread.Sleep(400));
+            Drag(card, new(card.X + 120 * _scale, card.Y + 60 * _scale));
+            var late = Rect(_window.Mini!);
+            Check("mini dragged late", Math.Abs(late.X - there.X - 120 * _scale) < 4 && Math.Abs(late.Y - there.Y - 60 * _scale) < 4 && Front(), $"{there} → {late} front={Front()}");
+            there = late;
             // 멈추기
             Click(Ui(() => _window.Mini!.OnScreen("act")));
             Check("mini stopping", Now().Contains("멈추는 중이에요", StringComparison.Ordinal) && Front(), $"{Now()} front={Front()} [{WindowFrame.Front().Title}]");

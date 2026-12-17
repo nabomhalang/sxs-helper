@@ -57,7 +57,7 @@ public partial class MiniWindow : Window
                 Opened?.Invoke();
                 return;
             }
-            var (x, y) = Mouse();
+            var (x, y) = InWindowUnits(WindowFrame.MouseThen());
             _grab = (x - Left, y - Top);
             _moved = false;
             Card.CaptureMouse();
@@ -65,7 +65,7 @@ public partial class MiniWindow : Window
         Card.MouseMove += (_, _) =>
         {
             if (_grab is not { } grab) return;
-            var (x, y) = Mouse();
+            var (x, y) = InWindowUnits(WindowFrame.Mouse());
             if (!_moved && Math.Abs(x - grab.X - Left) < 3 && Math.Abs(y - grab.Y - Top) < 3) return;       // 누르다 손이 조금 떨린 것
             _moved = true;
             (Left, Top) = (x - grab.X, y - grab.Y);
@@ -118,11 +118,10 @@ public partial class MiniWindow : Window
         AutomationProperties.SetName(ActBtn, view.Action);
     }
 
-    private (double X, double Y) Mouse()
+    private (double X, double Y) InWindowUnits((int X, int Y) at)
     {
         double scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
-        var (x, y) = WindowFrame.Mouse();
-        return (x / scale, y / scale);
+        return (at.X / scale, at.Y / scale);
     }
 
     internal string Describe() => $"tone={_view?.Tone} title=[{MiniTitle.Text}] sub=[{MiniSub.Text}] button=[{_view?.Action}] enabled={ActBtn.IsEnabled}";
