@@ -65,6 +65,13 @@ internal static partial class Headless
             Check("right edge", Math.Abs(at.Width - 820) < 12, $"{at} {Ui(_window.DescribeLayout)}");
             Check("rail", Ui(_window.DescribeLayout).StartsWith("rail=True narrow=False", StringComparison.Ordinal), Ui(_window.DescribeLayout));
             Shot("window-two");
+            // 계산기는 이 폭에서도 한 줄이라 화면째 굴러간다 (안쪽 칸 위에서도)
+            Ui(() => { _window.Press("calc"); _window.Press("calc:type:level=95"); });
+            Wheel(Edge(at.X + at.Width / 2, at.Y + 300), -360);
+            double calc = Ui(() => _window.PageCalc.VerticalOffset);
+            Check("calc wheel", calc > 20, $"0 → {calc}");
+            Shot("window-calc");
+            Ui(() => _window.Press("dungeon"));
             Drag(Edge(at.Right - 2, at.Bottom - 2), Edge(at.X + 200, at.Y + 200));
             at = Seen();
             Check("smallest", Math.Abs(at.Width - WindowShape.MinWidth) < 2 && Math.Abs(at.Height - WindowShape.MinHeight) < 2, $"{at}");

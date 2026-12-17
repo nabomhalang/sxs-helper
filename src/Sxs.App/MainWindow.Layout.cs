@@ -164,7 +164,7 @@ public partial class MainWindow
     private void OnPageWheel(object sender, MouseWheelEventArgs e)
     {
         var page = (ScrollViewer)sender;
-        if (_shape is not { Narrow: true } || GatherMapBox.IsMouseOver) return;
+        if (page.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled || GatherMapBox.IsMouseOver) return;
         if (LogScroll.IsMouseOver && (e.Delta > 0 ? LogScroll.VerticalOffset > 0 : LogScroll.VerticalOffset < LogScroll.ScrollableHeight)) return;
         e.Handled = true;
         page.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = page });
