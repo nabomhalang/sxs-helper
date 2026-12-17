@@ -57,9 +57,9 @@ public partial class MainWindow : Window
 
     /// <param name="chat">채팅 화면이 맥에 닿는 곳 (없으면 아무것도 못 하는 것 — 창 없이 시험할 때)</param>
     internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate,
-        IMacChat? chat = null, Func<MapSiteView>? map = null)
+        IMacChat? chat = null, GatherSource? gather = null)
     {
-        _newMapSite = map;
+        _gather = gather;
         _store = store;
         _chat = chat ?? new NoChat();
         _settings = settings;
@@ -249,6 +249,7 @@ public partial class MainWindow : Window
                 break;
             case "settings": NavSettings.IsChecked = true; break;
             case "map": NavMap.IsChecked = true; break;
+            case var map when map.StartsWith("gather:", StringComparison.Ordinal): PressGather(map[7..]); break;
             case "map-site": MapTabSite.IsChecked = true; break;
             case "map-screens": MapTabScreens.IsChecked = true; break;
             case "map-reload": MapReloadBtn.RaiseEvent(click); break;
@@ -427,7 +428,7 @@ public partial class MainWindow : Window
         else if (NavMap.IsChecked == true)
         {
             PageTitle.Text = "지도";
-            sub = MapTabSite.IsChecked == true ? $"재료가 다시 나는 자리예요 · {GatherMap.SiteName} 사이트를 그대로 보여 드려요" : "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
+            sub = MapTabSite.IsChecked == true ? "재료가 다시 나는 자리예요 · 끌어서 옮기고 휠로 크게 봐요" : "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
         }
         else if (_blackOpen)
         {
@@ -1442,7 +1443,6 @@ public partial class MainWindow : Window
         if (_sheetShown) return;
         _sheetShown = true;
         Sheet.IsVisible = true;
-        RenderMapCover();
         // 알림 창이 떠 있는 동안에는 뒤 화면으로 초점이 안 넘어가게 한다
         KeyboardNavigation.SetTabNavigation(Body, KeyboardNavigationMode.None);
         Body.IsHitTestVisible = false;
@@ -1479,6 +1479,5 @@ public partial class MainWindow : Window
         Body.IsHitTestVisible = true;
         if (CheckBtn.IsEffectivelyVisible) CheckBtn.Focus();
         Sheet.IsVisible = false;
-        RenderMapCover();
     }
 }

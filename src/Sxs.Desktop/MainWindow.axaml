@@ -588,7 +588,7 @@
               </ScrollViewer>
             </Grid>
 
-            <!-- ===== 지도: 채집 지도(Purrwikimania 를 그대로) | 매크로가 아는 화면 ===== -->
+            <!-- ===== 지도: 채집 지도 | 매크로가 아는 화면 ===== -->
             <Grid x:Name="PageMap" Grid.Row="2" IsVisible="False">
               <Grid.RowDefinitions>
                 <RowDefinition Height="30"/>
@@ -601,21 +601,76 @@
                   <RadioButton x:Name="MapTabScreens" GroupName="maptab" Theme="{StaticResource Seg}" Content="매크로가 아는 화면" Padding="16,0" AutomationProperties.Name="매크로가 아는 화면"/>
                 </StackPanel>
               </Border>
-              <StackPanel x:Name="MapSiteTools" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="MapReloadBtn" Theme="{StaticResource BtnS}" Content="새로 고침" VerticalAlignment="Center"/>
-                <Button x:Name="MapBrowseBtn" Theme="{StaticResource BtnS}" Content="브라우저로 열기" VerticalAlignment="Center" Margin="8,0,0,0"/>
-              </StackPanel>
-
-              <!-- 채집 지도: 웹 화면(처음 열 때 만든다) · 불러오는 중이거나 못 띄울 때는 그 위에 글 -->
-              <Border x:Name="MapSite" Grid.Row="2" Classes="Group">
-                <Grid>
-                  <Border x:Name="MapWebSlot"/>
-                  <StackPanel x:Name="MapCover" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32,0" MaxWidth="420">
-                    <TextBlock x:Name="MapCoverTitle" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="MapCoverSub" Foreground="{StaticResource Muted}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" LineHeight="19" Margin="0,6,0,0"/>
-                  </StackPanel>
-                </Grid>
+              <!-- 왕국 고르기 (지도를 받은 뒤 코드가 채운다) -->
+              <Border x:Name="GatherKingdomBox" Classes="SegBox" HorizontalAlignment="Right">
+                <StackPanel x:Name="GatherKingdoms" Orientation="Horizontal"/>
               </Border>
+
+              <!-- 채집 지도: 왼쪽 = 지도(끌기 · 휠) / 오른쪽 = 재료 켜고 끄기 · 구역 -->
+              <Grid x:Name="MapSite" Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="14"/>
+                  <ColumnDefinition Width="254"/>
+                </Grid.ColumnDefinitions>
+                <Border Classes="Group" Background="#1B1B1F" ClipToBounds="True">
+                  <Grid>
+                    <Border x:Name="GatherSlot"/>
+                    <Border x:Name="GatherHead" Background="#E6222226" BorderBrush="{StaticResource Ring}" BorderThickness="1" CornerRadius="12" Padding="13,9" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top">
+                      <StackPanel Orientation="Horizontal">
+                        <StackPanel>
+                          <TextBlock x:Name="GatherTitle" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold"/>
+                          <TextBlock x:Name="GatherCount" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="GatherWhole" Theme="{StaticResource BtnS}" Content="전체 보기" VerticalAlignment="Center" Margin="14,0,0,0" IsVisible="False"/>
+                      </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="GatherZoom" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+                      <Button x:Name="GatherIn" Theme="{StaticResource MapBtn}" AutomationProperties.Name="크게" ToolTip.Tip="크게">
+                        <Path Data="M7,1 L7,13 M1,7 L13,7" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeLineCap="Round"/>
+                      </Button>
+                      <Button x:Name="GatherOut" Margin="0,6,0,0" Theme="{StaticResource MapBtn}" AutomationProperties.Name="작게" ToolTip.Tip="작게">
+                        <Path Data="M1,1 L13,1" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeLineCap="Round"/>
+                      </Button>
+                      <Button x:Name="GatherFit" Margin="0,6,0,0" Theme="{StaticResource MapBtn}" AutomationProperties.Name="화면에 맞추기" ToolTip.Tip="화면에 맞추기">
+                        <Path Data="M1,5 L1,1 L5,1 M9,1 L13,1 L13,5 M13,9 L13,13 L9,13 M5,13 L1,13 L1,9" Stroke="{StaticResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
+                      </Button>
+                    </StackPanel>
+                    <Canvas x:Name="GatherTipLayer" IsHitTestVisible="False">
+                      <Border x:Name="GatherTip" Background="#F22C2C31" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="11,8" MaxWidth="250" IsVisible="False">
+                        <StackPanel>
+                          <TextBlock x:Name="GatherTipTitle" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                          <TextBlock x:Name="GatherTipText" Foreground="{StaticResource Muted}" FontSize="12" LineHeight="18" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                      </Border>
+                    </Canvas>
+                    <StackPanel x:Name="MapCover" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32,0" MaxWidth="420">
+                      <TextBlock x:Name="MapCoverTitle" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                      <TextBlock x:Name="MapCoverSub" Foreground="{StaticResource Muted}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" LineHeight="19" Margin="0,6,0,0"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <ScrollViewer x:Name="GatherPanel" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Margin="0,0,8,0">
+                    <StackPanel x:Name="GatherLists">
+                      <TextBlock Text="재료" Classes="GroupHead" Margin="4,0,0,7"/>
+                      <Border Classes="Group" Padding="12,5">
+                        <StackPanel x:Name="GatherLayers"/>
+                      </Border>
+                      <TextBlock x:Name="GatherAreasHead" Text="많이 나는 구역" Classes="GroupHead" Margin="4,18,0,7"/>
+                      <Border x:Name="GatherAreasBox" Classes="Group" Padding="5">
+                        <StackPanel x:Name="GatherAreas"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="GatherFoot" Classes="Foot" Margin="4,12,4,0" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,4">
+                      <Button x:Name="MapReloadBtn" Theme="{StaticResource BtnS}" Content="다시 받기"/>
+                      <Button x:Name="MapBrowseBtn" Theme="{StaticResource BtnS}" Content="원래 사이트 열기" Margin="8,0,0,0"/>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
 
               <!-- 매크로가 아는 화면: 왼쪽 = 지금 화면 · 모르는 화면 모으기 / 오른쪽 = 아는 화면 (구역마다 이름 조각 · 지금 화면인 조각에 색) -->
               <Grid x:Name="MapScreens" Grid.Row="2" IsVisible="False">

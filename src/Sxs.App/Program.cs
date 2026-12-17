@@ -4,6 +4,7 @@ using System.Windows.Media;
 using Sxs.App.Updates;
 using Sxs.Core;
 using Sxs.Core.Homework;
+using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
@@ -35,22 +36,24 @@ internal static class Program
         };
 
         MacroLog.Trim();
+        SweepOldMap();
         // 숙제 대신 사기는 여기서만 진짜 길을 넘긴다 (창 없는 시험 · 그림은 가짜만 — 진짜 에뮬레이터 · 장부에 못 닿게)
         var host = new MacroHost(homework: HomeworkSession.RunAsync) { OnLine = MacroLog.Append };
         var flow = new UpdateFlow(CreateUpdater()) { IsBusy = () => host.Running };
         var people = new PeopleStore(AppPaths.PeopleDir);
         // 채팅 화면: 입력기 스위치 · 엔터로 보내기 (키보드 훅은 「엔터로 보내기」 를 켰을 때만 건다)
         using var chat = new WindowsChat();
-        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted, chat: chat, map: NewMap);
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted, chat: chat, gather: new GatherSource(new GatherStore(AppPaths.GatherDir, new GatherWeb())));
         return app.Run(window);
     }
 
-    /// <summary>채집 지도의 웹 화면 (처음 열 때만 만든다).</summary>
-    internal static MapSiteView NewMap()
+    /// <summary>시험판 4 가 지도 사이트를 통째로 띄울 때 쓰던 웹 자료 폴더(쿠키 · 캐시). 이제 안 쓰므로 치운다.</summary>
+    private static void SweepOldMap() => Task.Run(() =>
     {
-        var web = new WebMap(Path.Combine(AppPaths.DataRoot, "webview"), to => MainWindow.Browse(to));
-        return new MapSiteView(web, web.View);
-    }
+        var old = Path.Combine(AppPaths.DataRoot, "webview");
+        try { if (Directory.Exists(old)) Directory.Delete(old, recursive: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    });
 
     internal static IUpdater CreateUpdater()
     {

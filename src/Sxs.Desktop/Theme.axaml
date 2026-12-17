@@ -86,6 +86,38 @@
     <Style Selector="^:pointerover:not(:disabled) /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
   </ControlTheme>
 
+  <!-- 지도 위에 뜬 단추 (크게 · 작게 · 맞추기) -->
+  <ControlTheme x:Key="MapBtn" TargetType="Button">
+    <Setter Property="Width" Value="34"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="#E6222226" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="#F23A3A40"/></Style>
+    <Style Selector="^:pressed /template/ Border#b"><Setter Property="Background" Value="#F246464D"/></Style>
+  </ControlTheme>
+
+  <!-- 묶음 안의 낮은 한 줄이 단추인 것 (채집 지도의 구역) -->
+  <ControlTheme x:Key="ListBtn" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{TemplateBinding Background}" CornerRadius="9" Padding="9,0" Height="30">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
+  </ControlTheme>
+
   <!-- 묶음 한 줄이 통째로 단추인 것 (블랙리스트 들어가기) -->
   <ControlTheme x:Key="RowButton" TargetType="Button">
     <Setter Property="Cursor" Value="Hand"/>

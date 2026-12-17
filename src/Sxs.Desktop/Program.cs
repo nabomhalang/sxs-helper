@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Sxs.Core;
 using Sxs.Core.Homework;
 using Sxs.Core.Mac;
+using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
@@ -30,13 +31,6 @@ internal static class Program
             });
     }
 
-    /// <summary>채집 지도의 웹 화면 (처음 열 때만 만든다).</summary>
-    internal static MapSiteView NewMap()
-    {
-        var web = new WebMap(to => MainWindow.Browse(to));
-        return new MapSiteView(web, web.View);
-    }
-
     private static void Open(IClassicDesktopStyleApplicationLifetime desktop)
     {
         // 창을 쓰다가 뜻밖의 오류가 나도 꺼지지 않게 한다
@@ -54,7 +48,7 @@ internal static class Program
         var people = new PeopleStore(AppPaths.PeopleDir);
         // 채팅: 맥 일꾼 (엔터 보기는 「엔터로 보내기」 를 켜고 손쉬운 사용을 허용했을 때만)
         var chat = new MacChat(AppInfo.HelperFile);
-        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(AppInfo.DataDir), people, animate: true, chat: chat, map: NewMap);
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(AppInfo.DataDir), people, animate: true, chat: chat, gather: new GatherSource(new GatherStore(AppPaths.GatherDir, new GatherWeb())));
         desktop.Exit += (_, _) =>
         {
             chat.Dispose();

@@ -117,7 +117,9 @@ jobs:
             'black'    = @('--page', 'black', '--macro', 'running')
             'map'      = @('--page', 'map', '--macro', 'running', '--map-screen', 'notice')
             'gather'   = @('--page', 'gather')
-            'gather-failed' = @('--page', 'gather', '--web', 'failed')
+            'gather-area' = @('--page', 'gather', '--gather', 'gather:kingdom:14,gather:layer:refined,gather:area:0,gather:hover')
+            'gather-loading' = @('--page', 'gather', '--gather', 'loading')
+            'gather-failed' = @('--page', 'gather', '--gather', 'failed')
             'homework' = @('--page', 'homework', '--tier', 'mid')
             'settings' = @('--page', 'settings', '--state', 'uptodate')
             'settings-mumu' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'mumu')
@@ -187,13 +189,13 @@ jobs:
           Get-Content $out
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path $out -Pattern '^ok$' -Quiet)) { throw "채팅 화면 단추가 기대대로 안 움직였어요 ($($p.ExitCode))" }
 
-      - name: 채집 지도가 앱 안에 뜨나 (진짜 창 · 진짜 사이트)
+      - name: 채집 지도를 우리 창에 그리나 (진짜 창 · 진짜 사이트 · 진짜 마우스)
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'map.txt'
-          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--map-check', "$PWD\shot\gather-live.png", '--out', $out -Wait -PassThru
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--map-check', "$PWD\shot", '--out', $out -Wait -PassThru
           Get-Content $out
-          if ($p.ExitCode -ne 0) { throw "채집 지도가 안 떴어요 ($($p.ExitCode))" }
+          if ($p.ExitCode -ne 0) { throw "채집 지도가 기대대로 안 나왔어요 ($($p.ExitCode))" }
 
       - name: 한글 입력기 준비 (두벌식 · 새로 켜는 프로그램부터)
         shell: pwsh

@@ -28,7 +28,7 @@ namespace Sxs.Desktop;
 ///   --selftest                    단추를 하나씩 눌러 보고 기대와 맞춰 봄 (에뮬레이터 · 인터넷 · 진짜 설정은 안 건드림)
 ///   --ocr &lt;png&gt;              맥 글자 읽기로 한 장 읽기
 ///   --self-update &lt;주소&gt;       그 릴리스 목록으로 업데이트를 끝까지 (받기 · 맞춰 보기 · 바꿔 끼우기 · 새 앱 켜기 — CI 가 사본으로)
-///   --map-check &lt;png&gt;        창을 **진짜로 띄워** 채집 지도(인터넷)가 앱 안에 뜨는지 보고 화면을 찍음 (맥에서만)
+///   --map-check &lt;폴더&gt;       채집 지도 자료를 **진짜 사이트**에서 받아 읽히는지 · 끌기와 휠이 먹는지 보고 왕국마다 그림을 남김 (창 없이)
 ///   --check-update [버전]          새 버전 확인을 진짜로 한 번 (인터넷 · 버전을 주면 그 버전을 쓰는 것처럼)
 /// </summary>
 internal static class Headless
@@ -77,46 +77,69 @@ internal static class Headless
         return files.Data is not null && files.Atlas is not null && files.Homework is not null && (helper || !OperatingSystem.IsMacOS()) ? 0 : 1;
     }
 
-    /// <summary>진짜 창 · 진짜 웹 화면으로 채집 지도가 뜨는지 (설정은 임시 폴더).</summary>
+    /// <summary>진짜 사이트의 자료로 창(안 뜨는)을 열어 본다 (설정 · 받은 것은 임시 폴더).</summary>
     private static int MapCheck(string[] args)
     {
-        if (args.Length < 2) { Say("usage: --map-check <png>"); return 2; }
+        if (args.Length < 2) { Say("usage: --map-check <폴더>"); return 2; }
+        Directory.CreateDirectory(args[1]);
+        Setup();
         string temp = Path.Combine(Path.GetTempPath(), "sxs-map-" + Guid.NewGuid().ToString("N"));
         MainWindow.AskEmulator = false;
-        int code = 1;
-        AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime([], desktop =>
+        int failed = 0;
+        void Check(string what, bool ok, string now)
         {
-            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
-            desktop.Startup += async (_, _) =>
+            if (!ok) failed++;
+            Say($"{(ok ? "" : "FAIL ")}{what}: {now}");
+        }
+        try
+        {
+            var source = new GatherSource(new GatherStore(Path.Combine(temp, "gather"), new GatherWeb()));
+            int icons = 0;
+            source.IconArrived += _ => icons++;
+            var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
+            var window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, new UpdateFlow(new DemoUpdater("start")), new MacroHost(),
+                GameFiles.Load(AppInfo.DataDir), new PeopleStore(Path.Combine(temp, "people")), animate: false, chat: new NoChat(), gather: source) { Width = 1080, Height = 820 };
+            window.Show();
+            window.Press("map");
+            Pump(TimeSpan.FromSeconds(30), () => source.State is GatherState.Ready or GatherState.Failed);
+            if (source.Atlas is not { } atlas) { Say($"FAIL map {source.State}"); return 1; }
+            Check("map", GatherViews.Problems(atlas) is [], $"{source.State} kingdoms={atlas.Kingdoms.Count} spots={atlas.Kingdoms.Sum(k => k.Layers.Sum(l => l.Spots.Count))} problems=[{string.Join(" · ", GatherViews.Problems(atlas))}]");
+            foreach (var kingdom in atlas.Kingdoms)
             {
-                WebMap? web = null;
-                var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
-                var window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, new UpdateFlow(new DemoUpdater("start")), new MacroHost(),
-                    GameFiles.Load(AppInfo.DataDir), new PeopleStore(Path.Combine(temp, "people")), animate: false, chat: new NoChat(),
-                    map: () => { web = new WebMap(to => Say("browse " + to)); return new MapSiteView(web, web.View); }) { Topmost = true };
-                desktop.MainWindow = window;
-                window.Show();
-                window.Activate();
-                window.Press("map");
-                for (int i = 0; i < 160 && web is not { State: MapWebState.Ready or MapWebState.Failed }; i++) await Task.Delay(250);
-                string found = "";
-                if (web is { State: MapWebState.Ready })
-                {
-                    await Task.Delay(4000);       // 지도를 다 그릴 때까지
-                    found = (await web.RunAsync(GatherMap.Probe) ?? "?").Trim('"');
-                }
-                Say($"map {web?.State} at={web?.At} found=[{found}]");
-                Say($"map history {web?.History}");
+                int want = icons + kingdom.Layers.Count(l => l.Icon is not null && source.Icon(l.Icon) is null);
+                window.Press("gather:kingdom:" + kingdom.Id);
+                Pump(TimeSpan.FromSeconds(20), () => icons >= want);
+                Check("icons", icons >= want, $"{icons}/{want}");
+                Save(window, Path.Combine(args[1], $"gather-{kingdom.Id}.png"));
                 Say(window.DescribeMapSite());
-                using (var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture", ["-x", args[1]])) await shot.WaitForExitAsync();
-                bool ok = GatherMap.ProbeOk(found);
-                Say(ok ? "ok" : "failed");
-                code = ok ? 0 : 1;
-                desktop.Shutdown();
-            };
-        });
-        try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
-        return code;
+            }
+            // 진짜 마우스 길로: 휠로 크게 → 끌기 → 구역 누르기
+            var spot = window.GatherMiddle();
+            string before = window.DescribeBoard();
+            window.MouseWheel(spot, new Vector(0, 3));
+            string zoomed = window.DescribeBoard();
+            Check("wheel", zoomed != before, $"{before} → {zoomed}");
+            window.MouseDown(spot, MouseButton.Left);
+            window.MouseMove(spot + new Vector(60, 40));
+            window.MouseMove(spot + new Vector(90, 60));
+            window.MouseUp(spot + new Vector(90, 60), MouseButton.Left);
+            string dragged = window.DescribeBoard();
+            Check("drag", dragged != zoomed && dragged.Split(' ')[..2].SequenceEqual(zoomed.Split(' ')[..2]), $"{zoomed} → {dragged}");       // 옮겨지기만 (크기 · 구역은 그대로)
+            Save(window, Path.Combine(args[1], "gather-zoom.png"));
+            foreach (string press in new[] { "gather:kingdom:14", "gather:area:0", "gather:hover" }) window.Press(press);
+            Save(window, Path.Combine(args[1], "gather-area.png"));
+            window.Close();
+        }
+        finally { try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { } }
+        Say(failed == 0 ? "result ok" : $"result {failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static void Save(MainWindow window, string path)
+    {
+        Pump(TimeSpan.FromMilliseconds(120), () => false);
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("그림을 못 뽑았어요");
+        frame.Save(path);
     }
 
     private static int CheckUpdate(string current)
@@ -181,7 +204,7 @@ internal static class Headless
     }
 
     /// <summary>그림 하나의 모습.</summary>
-    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", MapWebState Web = MapWebState.Ready, MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true);
+    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", string Gather = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true);
 
     private static readonly MacChatSpot AirSpot = new("BlueStacks Air", "BlueStacks Air · 16:9 화면", true);
 
@@ -197,7 +220,10 @@ internal static class Headless
         yield return new("homework-confirm", "homework", Hw: "confirm");
         yield return new("homework-running", "homework", Hw: "running");
         yield return new("gather", "gather");
-        yield return new("gather-failed", "gather", Web: MapWebState.Failed);
+        yield return new("gather-area", "gather", Gather: "gather:kingdom:14,gather:layer:refined,gather:area:0,gather:hover");
+        yield return new("gather-one", "gather", Gather: "gather:kingdom:19,gather:layer:gem,gather:layer:rare,gather:layer:epic,gather:layer:refined");
+        yield return new("gather-loading", "gather", Gather: "hold");
+        yield return new("gather-failed", "gather", Gather: "down");
         yield return new("map", "map", MapScreen: "notice");
         yield return new("chat-first", "chat", Chat: new());
         yield return new("chat-asked", "chat", Chat: new() { Asked = true, EnterSend = true });
@@ -255,15 +281,23 @@ internal static class Headless
         var flow = new UpdateFlow(new DemoUpdater(shot.State));
         var people = DemoPeople(Path.Combine(temp, "people"));
         var chat = new NoChat(shot.Chat, shot.ChatProblem);
-        var web = new DemoMapWeb();
+        var site = new DemoGather { Down = shot.Gather == "down", Hold = shot.Gather == "hold" ? new() : null };
         var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat,
-            map: () => new MapSiteView(web, new Border { Background = new SolidColorBrush(Color.FromRgb(243, 241, 236)) })) { Width = width, Height = height };
+            gather: new GatherSource(new GatherStore(Path.Combine(temp, "gather"), site))) { Width = width, Height = height };
         window.Show();
         switch (shot.Page)
         {
             case "black": window.ShowBlackPage(); break;
             case "map": window.ShowMapPage(host.Running ? null : shot.MapScreen); break;
-            case "gather": window.Press("map"); web.Become(shot.Web); break;
+            case "gather":
+                window.Press("map");
+                Pump(TimeSpan.FromMilliseconds(400), () => false);
+                foreach (string press in shot.Gather.Split(',').Where(p => p.StartsWith("gather:", StringComparison.Ordinal)))
+                {
+                    window.Press(press);
+                    Pump(TimeSpan.FromMilliseconds(120), () => false);
+                }
+                break;
             case "homework": window.ShowHomeworkPage(shot.Tier); break;
             case "settings": window.ShowSettingsPage(); break;
             case "chat": window.Press("chat"); break;
@@ -418,8 +452,8 @@ internal static class Headless
         var flow = new UpdateFlow(new DemoUpdater("start")) { IsBusy = () => host.Running };
         var people = DemoPeople(Path.Combine(temp, "people"));
         var chat = new NoChat();
-        var web = new DemoMapWeb();
-        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat, map: () => new MapSiteView(web, new Border()));
+        var site = new DemoGather { Hold = new() };
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat, gather: new GatherSource(new GatherStore(Path.Combine(temp, "gather"), site)));
         window.Show();
         int failed = 0;
 
@@ -537,31 +571,20 @@ internal static class Headless
             int zones = files.Atlas is { } atlas ? MapViews.Zones(atlas).Count : 0;
             Step("reopen", () => window.Press("black"), "page=black");
             Step("menu-map", () => window.Press("map"), "page=map", "back=False", "title=지도");
-            // 채집 지도: 처음 열 때 첫 왕국부터 · 뜨면 글이 걷힘 · 보던 왕국을 적어 둠 · 못 뜨면 할 수 있는 것을 알림 · 다른 칸으로 가면 쉼
-            void Gather(string what, Action act, bool shown, int opened, params string[] want)
-            {
-                act();
-                Pump(TimeSpan.FromMilliseconds(80), () => false);
-                Check(what, window.DescribeMapSite() + $" shown={web.Shown} opened={web.Opened.Count}", [.. want, $"shown={shown} opened={opened}"]);
-            }
-            Gather("gather-open", () => { }, true, 1, "site=True screens=False tools=True web=Loading", "cover=[지도를 불러오는 중이에요]", "kingdom=11", "Purrwikimania 사이트를 그대로");
-            Gather("gather-ready", () => web.Become(MapWebState.Ready), true, 1, "web=Ready cover=[]", "reload=True");
-            Gather("gather-kingdom", () => web.Become(MapWebState.Ready, GatherMap.Page(14)), true, 1, "cover=[]", "kingdom=14");
-            Gather("gather-link", () => web.Become(MapWebState.Loading, new Uri("https://www.purrwikimania.com/blog")), true, 1, "web=Loading cover=[]", "kingdom=14");
-            Gather("gather-back", () => window.Press("map-reload"), true, 2, "web=Loading cover=[]");
-            Gather("gather-failed", () => web.Become(MapWebState.Failed), true, 2, "cover=[지도를 불러오지 못했어요]", "reload=True");
-            Gather("gather-retry", () => window.Press("map-reload"), true, 3, "cover=[지도를 불러오는 중이에요]");
+            // 채집 지도: 받는 중 → 못 받음 → 다시 받기 → 왕국 · 재료 · 구역 고르기 → 사이트가 안 돼도 받아 둔 지도
             var browsed = new List<Uri>();
             MainWindow.Browse = browsed.Add;
-            Gather("gather-browse", () => window.Press("map-browse"), true, 3);
-            Gather("gather-missing", () => web.Become(MapWebState.Missing), true, 3, "cover=[이 컴퓨터에서는 앱 안에 지도를 띄울 수 없어요]", "reload=False");
-            bool gatherOk = browsed is [var to] && to == GatherMap.Page(14) && web.Opened[^1] == GatherMap.Page(14).AbsoluteUri && store.Load().GatherKingdom == 14;
+            foreach (var (what, press, want) in DemoGather.Script)
+            {
+                if (press.Length > 0 && !site.Become(press)) window.Press(press);
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+                Check(what, window.DescribeMapSite(), want);
+            }
+            bool gatherOk = browsed is [var to] && to == GatherMap.Page(21) && store.Load() is { GatherKingdom: 21, GatherOff: "gem,rare,legendary,refined" } && site.Asked.Count(a => a.StartsWith("gathermap", StringComparison.Ordinal)) == 3;
             if (!gatherOk) failed++;
-            Say($"{(gatherOk ? "" : "FAIL ")}saved kingdom={store.Load().GatherKingdom} browsed={string.Join(",", browsed)} last={web.Opened[^1]}");
-            web.Become(MapWebState.Ready);
-            Gather("gather-leave", () => window.Press("dungeon"), false, 3);
-            Gather("gather-again", () => window.Press("map"), true, 3, "web=Ready cover=[]");
-            Gather("map-tab", () => window.Press("map-screens"), false, 3, "site=False screens=True tools=False", "head=지금 게임 화면이 어디인지");
+            Say($"{(gatherOk ? "" : "FAIL ")}saved kingdom={store.Load().GatherKingdom} off={store.Load().GatherOff} browsed={string.Join(",", browsed)} asked={string.Join(",", site.Asked)}");
+            window.Press("map-screens");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
             Check("map-running", window.DescribeMap(), "card=[매칭 기다리는 중]", $"sub=[{MapViews.DungeonScreen}]", "now= ", $"zones={zones} chips={screens}", $"count={screens}곳",
                 "collect=False", "collectEnabled=False", "unknown=모은 화면 0장", "probe=False", "head=지금 게임 화면이 어디인지");
             window.Press("collect");

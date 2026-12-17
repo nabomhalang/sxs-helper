@@ -56,9 +56,9 @@ public partial class MainWindow : Window
     /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
     /// <param name="chat">채팅 화면이 윈도우에 닿는 곳 (없으면 아무것도 못 하는 것 — 창 없이 시험할 때)</param>
     internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate, bool bringToFront = false,
-        IChatPlatform? chat = null, Func<MapSiteView>? map = null)
+        IChatPlatform? chat = null, GatherSource? gather = null)
     {
-        _newMapSite = map;
+        _gather = gather;
         _store = store;
         _chat = chat ?? new NoChat();
         _settings = settings;
@@ -249,6 +249,7 @@ public partial class MainWindow : Window
                 break;
             case "settings": NavSettings.IsChecked = true; break;
             case "map": NavMap.IsChecked = true; break;
+            case var map when map.StartsWith("gather:", StringComparison.Ordinal): PressGather(map[7..]); break;
             case "map-site": MapTabSite.IsChecked = true; break;
             case "map-screens": MapTabScreens.IsChecked = true; break;
             case "map-reload": MapReloadBtn.RaiseEvent(click); break;
@@ -413,7 +414,7 @@ public partial class MainWindow : Window
         else if (NavMap.IsChecked == true)
         {
             PageTitle.Text = "지도";
-            sub = MapTabSite.IsChecked == true ? $"재료가 다시 나는 자리예요 · {GatherMap.SiteName} 사이트를 그대로 보여 드려요" : "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
+            sub = MapTabSite.IsChecked == true ? "재료가 다시 나는 자리예요 · 끌어서 옮기고 휠로 크게 봐요" : "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
         }
         else if (_blackOpen)
         {
