@@ -13,6 +13,7 @@ using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Sxs.Core;
+using Sxs.Core.Calc;
 using Sxs.Core.Mac;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
@@ -100,6 +101,7 @@ public partial class MainWindow : Window
         NavDungeon.OnChecked(() => ShowPage());
         NavHomework.OnChecked(() => ShowPage());
         NavMap.OnChecked(() => ShowPage());
+        NavCalc.OnChecked(() => ShowPage());
         NavChat.OnChecked(() => ShowPage());
         NavSettings.OnChecked(() => ShowPage());
 
@@ -211,7 +213,7 @@ public partial class MainWindow : Window
     internal string DescribeBlack()
     {
         string page = PageBlack.IsVisible ? "black" : PageSettings.IsVisible ? "settings"
-            : PageMap.IsVisible ? "map" : PageHomework.IsVisible ? "homework"
+            : PageMap.IsVisible ? "map" : PageCalc.IsVisible ? "calc" : PageHomework.IsVisible ? "homework"
             : PageChat.IsVisible ? "chat" : "dungeon";
         static int Rows(Panel panel) => panel.Children.OfType<Border>().Count(b => b.Child is Grid);
         string msg = BlackMsg.IsVisible ? Plain(BlackMsg) : "";
@@ -259,6 +261,8 @@ public partial class MainWindow : Window
                 MiniToggle.RaiseEvent(click);
                 break;
             case "map": NavMap.IsChecked = true; break;
+            case "calc": NavCalc.IsChecked = true; break;
+            case var calc when calc.StartsWith("calc:", StringComparison.Ordinal): PressCalc(calc[5..]); break;
             case var map when map.StartsWith("gather:", StringComparison.Ordinal): PressGather(map[7..]); break;
             case "map-site": MapTabSite.IsChecked = true; break;
             case "map-screens": MapTabScreens.IsChecked = true; break;
@@ -387,18 +391,20 @@ public partial class MainWindow : Window
 
     private void ShowPage()
     {
-        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true;
-        if (settings || map || homework || chat) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
-        bool dungeon = !settings && !map && !homework && !chat;
+        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true, calc = NavCalc.IsChecked == true;
+        if (settings || map || homework || chat || calc) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
+        bool dungeon = !settings && !map && !homework && !chat && !calc;
         PageDungeon.IsVisible = dungeon && !_blackOpen;
         PageBlack.IsVisible = dungeon && _blackOpen;
         PageHomework.IsVisible = homework;
         PageMap.IsVisible = map;
+        PageCalc.IsVisible = calc;
         PageChat.IsVisible = chat;
         PageSettings.IsVisible = settings;
         BackBtn.IsVisible = _blackOpen;
         UpdateHeader();
         RenderMapSite();
+        RenderCalc();
         if (chat) RenderChat();
         if (map)
         {
@@ -425,6 +431,11 @@ public partial class MainWindow : Window
         {
             PageTitle.Text = "채팅";
             sub = "한글 입력칸 · 엔터로 채팅 보내기";
+        }
+        else if (NavCalc.IsChecked == true)
+        {
+            PageTitle.Text = "계산기";
+            sub = CalcViews.Head(CalcTab());
         }
         else if (NavMap.IsChecked == true)
         {
@@ -1122,6 +1133,7 @@ public partial class MainWindow : Window
             Save(_settings with { Dungeon = _settings.Dungeon with { CollectUnknown = CollectToggle.IsChecked == true } });
         };
         InitMapSite();
+        InitCalc();
         UnknownBtn.Click += (_, _) => OpenFolder(AppPaths.UnknownDir);
         MapProbeBtn.Click += async (_, _) => await CheckScreenAsync();
 

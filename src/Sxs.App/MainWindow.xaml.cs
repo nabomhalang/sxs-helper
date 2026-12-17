@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Sxs.Core;
+using Sxs.Core.Calc;
 using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
@@ -93,6 +94,7 @@ public partial class MainWindow : Window
         NavDungeon.Checked += (_, _) => ShowPage();
         NavHomework.Checked += (_, _) => ShowPage();
         NavMap.Checked += (_, _) => ShowPage();
+        NavCalc.Checked += (_, _) => ShowPage();
         NavChat.Checked += (_, _) => ShowPage();
         NavSettings.Checked += (_, _) => ShowPage();
 
@@ -209,7 +211,7 @@ public partial class MainWindow : Window
     internal string DescribeBlack()
     {
         string page = PageBlack.Visibility == Visibility.Visible ? "black" : PageSettings.Visibility == Visibility.Visible ? "settings"
-            : PageMap.Visibility == Visibility.Visible ? "map" : PageHomework.Visibility == Visibility.Visible ? "homework"
+            : PageMap.Visibility == Visibility.Visible ? "map" : PageCalc.Visibility == Visibility.Visible ? "calc" : PageHomework.Visibility == Visibility.Visible ? "homework"
             : PageChat.Visibility == Visibility.Visible ? "chat" : "dungeon";
         static int Rows(Panel panel) => panel.Children.OfType<Border>().Count(b => b.Child is Grid);
         string msg = BlackMsg.Visibility == Visibility.Visible ? Korean.Plain(BlackMsg.Text) : "";
@@ -256,6 +258,8 @@ public partial class MainWindow : Window
                 MiniToggle.RaiseEvent(click);
                 break;
             case "map": NavMap.IsChecked = true; break;
+            case "calc": NavCalc.IsChecked = true; break;
+            case var calc when calc.StartsWith("calc:", StringComparison.Ordinal): PressCalc(calc[5..]); break;
             case var map when map.StartsWith("gather:", StringComparison.Ordinal): PressGather(map[7..]); break;
             case "map-site": MapTabSite.IsChecked = true; break;
             case "map-screens": MapTabScreens.IsChecked = true; break;
@@ -369,18 +373,20 @@ public partial class MainWindow : Window
 
     private void ShowPage()
     {
-        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true;
-        if (settings || map || homework || chat) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
-        bool dungeon = !settings && !map && !homework && !chat;
+        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true, calc = NavCalc.IsChecked == true;
+        if (settings || map || homework || chat || calc) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
+        bool dungeon = !settings && !map && !homework && !chat && !calc;
         PageDungeon.Visibility = dungeon && !_blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageBlack.Visibility = dungeon && _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageHomework.Visibility = homework ? Visibility.Visible : Visibility.Collapsed;
         PageMap.Visibility = map ? Visibility.Visible : Visibility.Collapsed;
+        PageCalc.Visibility = calc ? Visibility.Visible : Visibility.Collapsed;
         PageChat.Visibility = chat ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         BackBtn.Visibility = _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         UpdateHeader();
         RenderMapSite();
+        RenderCalc();
         if (chat) RenderChat();
         if (map)
         {
@@ -407,6 +413,11 @@ public partial class MainWindow : Window
         {
             PageTitle.Text = "채팅";
             sub = "한글 밀림 고치기 · 한글 입력칸 · 엔터로 채팅 보내기";
+        }
+        else if (NavCalc.IsChecked == true)
+        {
+            PageTitle.Text = "계산기";
+            sub = CalcViews.Head(CalcTab());
         }
         else if (NavMap.IsChecked == true)
         {
@@ -1081,6 +1092,7 @@ public partial class MainWindow : Window
             Save(_settings with { Dungeon = _settings.Dungeon with { CollectUnknown = CollectToggle.IsChecked == true } });
         };
         InitMapSite();
+        InitCalc();
         UnknownBtn.Click += (_, _) => OpenFolder(AppPaths.UnknownDir);
         MapProbeBtn.Click += async (_, _) => await CheckScreenAsync();
 

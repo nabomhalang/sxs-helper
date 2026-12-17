@@ -13,6 +13,9 @@ public sealed record ScreenRow(
 public sealed record Combo(string Dungeon, string DungeonName, int Order, string Difficulty, string DiffName, Box Tab, Picture Title)
 {
     public string Shown => $"{DungeonName} · {DiffName}";
+
+    /// <summary>글자만 맞춰 보는 제목이면 그 글자들.</summary>
+    public TitleLetters? Letters { get; init; }
 }
 
 /// <summary>알아본 화면. Dy = 목록 카드가 원래 자리에서 세로로 밀린 양.</summary>
@@ -92,8 +95,10 @@ public sealed class ScreenTable
         var combos = new List<Combo>();
         foreach (var d in data.Dungeons)
             foreach (var df in d.Difficulties)
-                combos.Add(new Combo(d.Id, d.Name, d.Order, df.Id, df.Name, df.Tab,
-                    data.Picture(Path.Combine(d.Dir, "ref", df.Title), $"dungeons/{d.Id}/ref/{df.Title}")));
+            {
+                var title = data.Picture(Path.Combine(d.Dir, "ref", df.Title), $"dungeons/{d.Id}/ref/{df.Title}");
+                combos.Add(new Combo(d.Id, d.Name, d.Order, df.Id, df.Name, df.Tab, title) { Letters = df.Letters ? new TitleLetters(title) : null });
+            }
 
         // 화면: 던전 것 먼저, 그다음 공통. tap = "card_other" 인 줄은 다른 던전마다 한 줄씩으로 늘린다
         var rows = new List<ScreenRow>();
@@ -218,9 +223,10 @@ public sealed class ScreenTable
         return new Box(box.X0, Math.Max(box.Y0 + found.Dy, ListArea.Top), box.X1, Math.Min(box.Y1 + found.Dy, ListArea.Bottom));
     }
 
-    /// <summary>던전 화면의 제목 띠가 맞는 (던전, 난이도). 없으면 null.</summary>
+    /// <summary>던전 화면의 제목 띠가 맞는 (던전, 난이도). 없으면 null. 띠째 맞는 것이 먼저고, 글자만 보는 제목은 그다음.</summary>
     public Combo? FindCombo(Picture frame) =>
-        Combos.FirstOrDefault(c => Matcher.Diff(frame, c.Title, TitleAt.X, TitleAt.Y) <= Threshold);
+        Combos.FirstOrDefault(c => Matcher.Diff(frame, c.Title, TitleAt.X, TitleAt.Y) <= Threshold)
+        ?? Combos.FirstOrDefault(c => c.Letters is { } letters && letters.Worst(frame, TitleAt.X, TitleAt.Y) <= TitleLetters.Threshold);
 
     public bool IsTarget(Combo? combo) => combo is not null && combo.Dungeon == Target.Dungeon && combo.Difficulty == Target.Difficulty;
 

@@ -79,6 +79,18 @@
                     <TextBlock Text="지도" Margin="10,0,0,0" VerticalAlignment="Center"/>
                   </StackPanel>
                 </RadioButton>
+                <RadioButton x:Name="NavCalc" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="계산기">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 계산기 -->
+                      <Path Data="M5.5,3 H14.5 A1.5,1.5 0 0 1 16,4.5 V15.5 A1.5,1.5 0 0 1 14.5,17 H5.5 A1.5,1.5 0 0 1 4,15.5 V4.5 A1.5,1.5 0 0 1 5.5,3 Z M7,6.5 H13 M7.2,10.2 H7.3 M10,10.2 H10.1 M12.8,10.2 H12.9 M7.2,13.6 H7.3 M10,13.6 H10.1 M12.8,13.6 H12.9" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Stroke="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="계산기" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
                 <RadioButton x:Name="NavChat" GroupName="nav" Style="{StaticResource Nav}" AutomationProperties.Name="채팅">
                   <StackPanel Orientation="Horizontal">
                   <Viewbox Width="18" Height="18">
@@ -657,6 +669,153 @@
                   </StackPanel>
                 </Grid>
               </ScrollViewer>
+            </Grid>
+            </ScrollViewer>
+
+            <!-- ===== 계산기: 경험치 | 서버 일정 | 최초의 별 (칸 · 줄은 MainWindow.Calc.cs 가 채운다) ===== -->
+            <ScrollViewer x:Name="PageCalc" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="CalcBody" Typography.NumeralAlignment="Tabular">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="30"/>
+                <RowDefinition Height="14"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <Border Style="{StaticResource SegBox}" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="CalcTabExp" GroupName="calctab" Style="{StaticResource Seg}" Content="경험치" Padding="14,0" IsChecked="True" AutomationProperties.Name="경험치 계산기"/>
+                  <RadioButton x:Name="CalcTabServer" GroupName="calctab" Style="{StaticResource Seg}" Content="서버 일정" Padding="14,0" AutomationProperties.Name="서버 일정"/>
+                  <RadioButton x:Name="CalcTabStar" GroupName="calctab" Style="{StaticResource Seg}" Content="최초의 별" Padding="14,0" AutomationProperties.Name="최초의 별 계산기"/>
+                </StackPanel>
+              </Border>
+              <Button x:Name="CalcSiteBtn" Style="{StaticResource BtnS}" Content="레딘위키" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="셈을 맞춰 본 곳을 브라우저로 열어요"/>
+
+              <TextBlock x:Name="CalcProblem" Grid.Row="2" Style="{StaticResource Foot}" Visibility="Collapsed"/>
+
+              <Grid x:Name="CalcExp" Grid.Row="2">
+                <ScrollViewer x:Name="CalcExpLeft" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Style="{StaticResource Group}" Padding="16,10">
+                      <StackPanel x:Name="CalcExpForm"/>
+                    </Border>
+                    <TextBlock x:Name="CalcExpFoot" Style="{StaticResource Foot}" Margin="4,10,4,4"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="CalcExpRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Style="{StaticResource Group}" Padding="18,15">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcExpTitle" Foreground="{StaticResource Ink}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcExpSub" Style="{StaticResource Label}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                      </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="CalcMarks" Margin="0,16,0,0">
+                      <TextBlock Text="새로 열리는 날의 예상 레벨" Style="{StaticResource GroupHead}"/>
+                      <Border Style="{StaticResource Group}" Padding="16,5">
+                        <StackPanel x:Name="CalcMarkRows"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="레벨별 표" Style="{StaticResource GroupHead}" Margin="4,16,0,7"/>
+                    <Border Style="{StaticResource Group}" Padding="6,5">
+                      <StackPanel x:Name="CalcExpRows"/>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+
+              <Grid x:Name="CalcServer" Grid.Row="2" Visibility="Collapsed">
+                <ScrollViewer x:Name="CalcServerLeft" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Style="{StaticResource Group}" Padding="16,10">
+                      <StackPanel x:Name="CalcServerForm"/>
+                    </Border>
+                    <Border Style="{StaticResource Group}" Padding="18,15" Margin="0,12,0,0">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcServerTitle" Foreground="{StaticResource Ink}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcServerSub" Style="{StaticResource Label}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                      </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="CalcNext" Margin="0,16,0,0">
+                      <TextBlock Text="다음에 열리는 것" Style="{StaticResource GroupHead}"/>
+                      <Border Style="{StaticResource Group}" Padding="16,5">
+                        <StackPanel x:Name="CalcNextRows"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="CalcServerFoot" Style="{StaticResource Foot}" Margin="4,10,4,4"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="CalcServerRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <StackPanel x:Name="CalcMonthBox">
+                      <Border Style="{StaticResource Group}" Padding="10,8,10,10">
+                        <StackPanel>
+                          <Grid Height="34" Margin="6,0,0,4">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                              <TextBlock x:Name="CalcMonthTitle" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                              <TextBlock Text="작은 숫자 = 며칠째" Style="{StaticResource Label}" FontSize="11" Margin="9,1,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <Button x:Name="CalcMonthPrev" Style="{StaticResource Step}" AutomationProperties.Name="지난달" ToolTip="지난달">
+                                <Path Data="M6,1 L1,6 L6,11" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                              </Button>
+                              <Button x:Name="CalcMonthNow" Style="{StaticResource BtnS}" Content="오늘" Margin="4,0"/>
+                              <Button x:Name="CalcMonthNext" Style="{StaticResource Step}" AutomationProperties.Name="다음 달" ToolTip="다음 달">
+                                <Path Data="M1,1 L6,6 L1,11" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                              </Button>
+                            </StackPanel>
+                          </Grid>
+                          <UniformGrid x:Name="CalcWeek" Columns="7"/>
+                          <UniformGrid x:Name="CalcDays" Columns="7"/>
+                        </StackPanel>
+                      </Border>
+                      <Grid Margin="0,16,0,0">
+                        <TextBlock x:Name="CalcDayTitle" Style="{StaticResource GroupHead}"/>
+                        <TextBlock x:Name="CalcDaySub" Style="{StaticResource GroupSide}"/>
+                      </Grid>
+                      <Border Style="{StaticResource Group}" Padding="16,5">
+                        <StackPanel x:Name="CalcDayRows"/>
+                      </Border>
+                      <Border Height="16"/>
+                    </StackPanel>
+                    <StackPanel x:Name="CalcTimeline"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+
+              <Grid x:Name="CalcStar" Grid.Row="2" Visibility="Collapsed">
+                <ScrollViewer x:Name="CalcStarLeft" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Style="{StaticResource Group}" Padding="16,10">
+                      <StackPanel x:Name="CalcStarForm"/>
+                    </Border>
+                    <TextBlock x:Name="CalcStarFoot" Style="{StaticResource Foot}" Margin="4,10,4,4"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="CalcStarRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Style="{StaticResource Group}" Padding="18,15">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcStarTitle" Foreground="{StaticResource Ink}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcStarSub" Style="{StaticResource Label}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                        <Border Background="{StaticResource Fill}" CornerRadius="3" Height="6" Margin="0,13,0,0">
+                          <Border x:Name="CalcStarBar" Background="{StaticResource AccentRing}" CornerRadius="3" Height="6" Width="0" HorizontalAlignment="Left"/>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="다음 보상" Style="{StaticResource GroupHead}" Margin="4,16,0,7"/>
+                    <Border Style="{StaticResource Group}" Padding="18,14">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcStarNext" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcStarNextSub" Style="{StaticResource Label}" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                        <WrapPanel x:Name="CalcStarWays" Margin="0,10,0,0"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="CalcStarHead" Style="{StaticResource GroupHead}" Margin="4,16,0,7"/>
+                    <Border Style="{StaticResource Group}" Padding="6,5">
+                      <StackPanel x:Name="CalcStarRows"/>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
             </Grid>
             </ScrollViewer>
 

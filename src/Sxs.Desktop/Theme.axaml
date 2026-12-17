@@ -23,6 +23,7 @@
   <SolidColorBrush x:Key="SegOn" Color="#56565E"/>
   <SolidColorBrush x:Key="StopBg" Color="#33FF453A"/>
   <SolidColorBrush x:Key="Orange" Color="#FF9F0A"/>
+  <SolidColorBrush x:Key="CalcPink" Color="#FF8AB4"/>
   <SolidColorBrush x:Key="Gray" Color="#8E8E96"/>
   <SolidColorBrush x:Key="Shot" Color="#0D0D0F"/>
   <SolidColorBrush x:Key="ShotRing" Color="#14FFFFFF"/>
@@ -112,6 +113,24 @@
       <ControlTemplate>
         <Border Name="b" Background="{TemplateBinding Background}" CornerRadius="9" Padding="9,0" Height="30">
           <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
+  </ControlTheme>
+
+  <!-- 달력의 하루 (계산기 · 서버 일정) -->
+  <ControlTheme x:Key="DayBtn" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Height" Value="56"/>
+    <Setter Property="Margin" Value="1"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="9" Padding="5,4">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
         </Border>
       </ControlTemplate>
     </Setter>
@@ -266,15 +285,19 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="b" Background="#47000000" BorderBrush="#17FFFFFF" BorderThickness="1" CornerRadius="10" Padding="10,0">
+          <Panel>
+          <TextBlock Name="hint" Text="{TemplateBinding Watermark}" Foreground="#6FA6A6AE" FontSize="{TemplateBinding FontSize}" TextAlignment="{TemplateBinding TextAlignment}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" IsVisible="False"/>
           <ScrollViewer Name="PART_ScrollViewer" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
             <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}" CaretIndex="{TemplateBinding CaretIndex}"
                            SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" TextAlignment="{TemplateBinding TextAlignment}"
                            CaretBrush="{TemplateBinding CaretBrush}" SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"/>
           </ScrollViewer>
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
     <Style Selector="^:focus /template/ Border#b"><Setter Property="BorderBrush" Value="{StaticResource AccentRing}"/></Style>
+    <Style Selector="^:empty /template/ TextBlock#hint"><Setter Property="IsVisible" Value="True"/></Style>
   </ControlTheme>
 
   <!-- 동그란 단추 (돌아가기) -->

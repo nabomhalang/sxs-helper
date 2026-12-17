@@ -52,7 +52,7 @@ public partial class MainWindow
         Root.SizeChanged += (_, _) => FitLayout(Root.ActualWidth, Root.ActualHeight);
         SizeChanged += (_, _) => PlaceLater();
         LocationChanged += (_, _) => PlaceLater();
-        foreach (var page in new[] { PageDungeon, PageBlack, PageHomework, PageMap }) page.PreviewMouseWheel += OnPageWheel;
+        foreach (var page in new[] { PageDungeon, PageBlack, PageHomework, PageMap, PageCalc }) page.PreviewMouseWheel += OnPageWheel;
         SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(this).Handle;
@@ -85,20 +85,28 @@ public partial class MainWindow
         Arrange(HwSideBody, shape.Today);
         Arrange(MapSite, shape.Gather);
         Arrange(MapScreens, shape.Screens);
+        foreach (var calc in new[] { CalcExp, CalcServer, CalcStar }) Arrange(calc, shape.Calc);
         Arrange(ChatBody, shape.Forms);
         Arrange(SettingsBody, shape.Forms);
 
         // 좁으면 화면째 굴리고, 아니면 칸마다 굴린다
-        foreach (var page in new[] { PageDungeon, PageBlack, PageHomework, PageMap })
+        foreach (var page in new[] { PageDungeon, PageBlack, PageHomework, PageMap, PageCalc })
         {
-            page.VerticalScrollBarVisibility = shape.Narrow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-            if (!shape.Narrow) page.ScrollToTop();
+            bool whole = ReferenceEquals(page, PageCalc) ? shape.Calc.Stacked : shape.Narrow;
+            page.VerticalScrollBarVisibility = whole ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+            if (!whole) page.ScrollToTop();
         }
         foreach (var part in new[] { SettingsScroll, BlockedScroll, SeenScroll, HwScroll, HwSide, GatherPanel, MapNowScroll, MapScroll })
             part.VerticalScrollBarVisibility = shape.Narrow ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         LogScroll.MaxHeight = shape.Narrow ? 320 : double.PositiveInfinity;
         if (!shape.Narrow) GatherMapBox.Height = double.NaN;
+        // 칸마다 굴릴 때는 굴림 막대 자리를 남긴다
         ((FrameworkElement)GatherPanel.Content).Margin = new Thickness(0, 0, shape.Narrow ? 0 : 8, 0);
+        foreach (var part in new[] { CalcExpLeft, CalcExpRight, CalcServerLeft, CalcServerRight, CalcStarLeft, CalcStarRight })
+        {
+            part.VerticalScrollBarVisibility = shape.Calc.Stacked ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+            ((FrameworkElement)part.Content).Margin = new Thickness(0, 0, shape.Calc.Stacked ? 0 : 8, 0);
+        }
         // 왕국 고르기: 좁으면 탭 아래 줄로
         Grid.SetRow(GatherKingdomBox, shape.Narrow ? 1 : 0);
         GatherKingdomBox.HorizontalAlignment = shape.Narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
@@ -109,6 +117,7 @@ public partial class MainWindow
         var lane = new Thickness(0, 0, shape.Narrow ? 10 : 0, 0);
         Pages.Margin = shape.Narrow ? new Thickness(16, 8, 4, 8) : new Thickness(24, 8, 16, 8);
         foreach (var body in new[] { TitleBar, DungeonBody, BlackBody, HomeworkBody, MapBody, ChatBody, SettingsBody }) body.Margin = lane;
+        CalcBody.Margin = new Thickness(0, 0, shape.Calc.Stacked ? 10 : 0, 0);
         UpdatedBanner.Margin = new Thickness(0, 0, lane.Right, 16);
     }
 

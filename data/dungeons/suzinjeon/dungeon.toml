@@ -1,6 +1,8 @@
 # 칸 설명은 dungeons/haesingung/dungeon.toml 맨 위에 있다
 #
 # 12-14 열림. 12-17 실제 게임 화면으로 만듦 (목록 · 악몽)
+# 일반 · 어려움의 제목 그림은 진짜 화면을 아직 못 찍어서, 다른 던전 셋의 「일반」 「어려움」 글자를 떼어 붙인 것.
+#   배경은 진짜와 달라서 letters = true (글자만 맞춰 보기). 진짜 화면을 찍으면 그림을 바꾸고 letters 를 지운다
 
 name = "수신전"
 order = 4
@@ -10,6 +12,20 @@ modes = ["solo", "leader", "member"]
 file = "card.png"
 at = [300, 1183]
 tap = [160, 1128, 740, 1368]
+
+[[difficulties]]
+id = "normal"
+name = "일반"
+title = "title_normal.png"
+tab = [215, 1492, 405, 1555]
+letters = true
+
+[[difficulties]]
+id = "hard"
+name = "어려움"
+title = "title_hard.png"
+tab = [550, 1492, 635, 1555]
+letters = true
 
 [[difficulties]]
 id = "nightmare"

@@ -57,6 +57,9 @@ public sealed record WindowShape
     /// <summary>매크로가 아는 화면: 지금 화면 | 아는 화면.</summary>
     public required Split Screens { get; init; }
 
+    /// <summary>계산기: 적는 칸 | 셈한 것. 한 줄이면 이 화면은 화면째 굴린다.</summary>
+    public required Split Calc { get; init; }
+
     /// <summary>채팅 · 설정: 묶음 두 줄.</summary>
     public required Split Forms { get; init; }
 
@@ -72,6 +75,7 @@ public sealed record WindowShape
         Today = Split.Stack(14),
         Gather = Split.Stack(14),
         Screens = Split.Stack(20),
+        Calc = Split.Stack(16),
         Forms = Split.Stack(20),
     };
 
@@ -86,6 +90,7 @@ public sealed record WindowShape
         Today = Split.Stack(14),
         Gather = new(14, new(1), new(254, Share: false)),
         Screens = new(20, new(336, Min: 292, Max: 336), new(420, Min: 240)),
+        Calc = new(20, new(320, Min: 260, Max: 320), new(440, Min: 340)),
         Forms = new(20, new(1), new(1)),
     };
 
@@ -100,11 +105,13 @@ public sealed record WindowShape
         Today = new(14, new(1), new(1)),
         Gather = new(14, new(1), new(300, Share: false)),
         Screens = new(20, new(1, Max: 400), new(2.4)),
+        Calc = new(20, new(1, Max: 360), new(2.4, Max: 900)),
         // 줄의 이름과 스위치가 너무 멀어지지 않게
         Forms = new(20, new(1, Max: 600), new(1, Max: 600)),
     };
 
-    private static readonly WindowShape TwoRail = Two with { Rail = true };
+    // 달력 일곱 칸과 레벨 표는 이 폭에서 반으로 나누면 글자가 잘린다 → 계산기만 한 줄로
+    private static readonly WindowShape TwoRail = Two with { Rail = true, Calc = Split.Stack(16) };
 
     /// <param name="width">보이는 창의 폭 (그림자 자리 빼고).</param>
     public static WindowShape Of(double width) => width < TwoFrom ? One : width < MenuFrom ? TwoRail : width < WideFrom ? Two : Three;

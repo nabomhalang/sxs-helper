@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
 using Sxs.Core;
+using Sxs.Core.Calc;
 using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
@@ -199,6 +200,13 @@ internal static partial class Headless
         if (page == "black") window.ShowBlackPage();
         if (page == "map") window.ShowMapPage(host.Running ? null : mapScreen);
         if (page == "gather") window.Press("map");
+        // --calc exp|server|star|tab:star,type:Gear=110: 계산기에 지어낸 값을 적은 모습
+        if (page == "calc")
+        {
+            window.Press("calc");
+            string calc = Value(args, "--calc") ?? "";
+            foreach (string press in (calc switch { "exp" => CalcDemo.Exp, "server" => CalcDemo.Server, "star" => CalcDemo.Star, _ => calc }).Split(',', StringSplitOptions.RemoveEmptyEntries)) window.Press("calc:" + press);
+        }
         // --tier mid: 일일 숙제 화면에서 그 단계를 누른 모습 (설정은 그림용 임시 파일)
         if (page == "homework") window.ShowHomeworkPage(Value(args, "--tier"));
         if (hw is "confirm" or "running" or "stopping" or "done" or "stopped" or "warn")
@@ -636,6 +644,22 @@ internal static partial class Headless
             bool gatherOk = browsed is [var to] && to == GatherMap.Page(21) && store.Load() is { GatherKingdom: 21, GatherOff: "gem,rare,legendary,refined" } && site.Asked.Count(a => a.StartsWith("gathermap", StringComparison.Ordinal)) == 3;
             if (!gatherOk) failed++;
             Say($"{(gatherOk ? "" : "FAIL ")}saved kingdom={store.Load().GatherKingdom} off={store.Load().GatherOff} browsed={string.Join(",", browsed)} asked={string.Join(",", site.Asked)}");
+            // 계산기: 적기 · 잘못 적기 · 탭 · 달력
+            var clock = MainWindow.Clock;
+            MainWindow.Clock = () => DemoNow;
+            Step("menu-calc", () => window.Press("calc"), "page=calc", "title=계산기");
+            foreach (var (what, press, want) in CalcDemo.Script)
+            {
+                window.Press("calc:" + press);
+                Pump(TimeSpan.FromMilliseconds(30), () => false);
+                Check(what, window.DescribeCalc(), want);
+            }
+            window.Press("calc:site");
+            bool calcOk = browsed[^1] == CalcViews.Page("star") && store.Load().Calc is { Tab: "star", Level: "95", PerHour: "5.2만", Goal: "110", Open: "2026-11-20", Character: "112", Boost: true };
+            if (!calcOk) failed++;
+            Say($"{(calcOk ? "" : "FAIL ")}saved calc={store.Load().Calc}");
+            MainWindow.Clock = clock;
+            Step("menu-map-again", () => window.Press("map"), "page=map", "title=지도");
             window.Press("map-screens");
             Pump(TimeSpan.FromMilliseconds(100), () => false);
             Check("map-running", window.DescribeMap(), "card=[매칭 기다리는 중]", $"sub=[{MapViews.DungeonScreen}]", "now= ", $"zones={zones} chips={screens}", $"count={screens}곳",

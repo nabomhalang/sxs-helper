@@ -28,6 +28,7 @@ public sealed class SettingsStore(string path)
             if (settings.Dungeon is null) settings = settings with { Dungeon = new DungeonSettings() };
             if (settings.Homework is null) settings = settings with { Homework = new Homework.HomeworkSettings() };
             if (settings.Window is null) settings = settings with { Window = new Layout.WindowSettings() };
+            if (settings.Calc is null) settings = settings with { Calc = new Calc.CalcSettings() };
             if (settings.Emulator is null) settings = settings with { Emulator = new Emulators.EmulatorSettings() };
             if (settings.Chat is null) settings = settings with { Chat = new Chat.ChatSettings() };
             if (settings.Chat.Spots is null) settings = settings with { Chat = settings.Chat with { Spots = new Dictionary<string, Chat.SendSpot>(StringComparer.Ordinal) } };

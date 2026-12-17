@@ -120,6 +120,8 @@ jobs:
             'gather-area' = @('--page', 'gather', '--gather', 'gather:kingdom:14,gather:layer:refined,gather:area:0,gather:hover')
             'gather-loading' = @('--page', 'gather', '--gather', 'loading')
             'gather-failed' = @('--page', 'gather', '--gather', 'failed')
+            'calc-empty' = @('--page', 'calc')
+            'calc-bad' = @('--page', 'calc', '--calc', 'type:level=95,type:exp=99999999')
             'homework' = @('--page', 'homework', '--tier', 'mid')
             'settings' = @('--page', 'settings', '--state', 'uptodate')
             'settings-mumu' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'mumu')
@@ -145,6 +147,12 @@ jobs:
             $shots["chat-$w"]     = @('--page', 'chat', '--chat', 'bar', '--size', $size)
             $shots["settings-$w"] = @('--page', 'settings', '--state', 'uptodate', '--size', $size)
             $shots["offer-$w"]    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer', '--size', $size)
+          }
+          foreach ($calc in 'exp', 'server', 'star') {
+            $shots["calc-$calc"] = @('--page', 'calc', '--calc', $calc)
+            foreach ($size in '508x668', '788x628', '928x628', '1388x828', '1948x1068') {
+              $shots["calc-$calc-$($size.Split('x')[0] - 28)"] = @('--page', 'calc', '--calc', $calc, '--size', $size)
+            }
           }
           foreach ($name in $shots.Keys) {
             $out = Join-Path $env:RUNNER_TEMP "render-$name.txt"

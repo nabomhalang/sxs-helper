@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Sxs.Core;
+using Sxs.Core.Calc;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
 using Sxs.Core.Maps;
@@ -204,7 +205,7 @@ internal static class Headless
     }
 
     /// <summary>그림 하나의 모습.</summary>
-    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", string Gather = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true);
+    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", string Gather = "", string Calc = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true);
 
     private static readonly MacChatSpot AirSpot = new("BlueStacks Air", "BlueStacks Air · 16:9 화면", true);
 
@@ -225,6 +226,13 @@ internal static class Headless
         yield return new("gather-loading", "gather", Gather: "hold");
         yield return new("gather-failed", "gather", Gather: "down");
         yield return new("map", "map", MapScreen: "notice");
+        yield return new("calc-exp", "calc", Calc: CalcDemo.Exp);
+        yield return new("calc-exp-empty", "calc", Calc: "tab:exp");
+        yield return new("calc-exp-bad", "calc", Calc: "type:level=95,type:exp=99999999,type:rate=12000");
+        yield return new("calc-server", "calc", Calc: CalcDemo.Server);
+        yield return new("calc-server-empty", "calc", Calc: "tab:server");
+        yield return new("calc-star", "calc", Calc: CalcDemo.Star);
+        yield return new("calc-star-empty", "calc", Calc: "tab:star,season:calcstar=2");
         yield return new("chat-first", "chat", Chat: new());
         yield return new("chat-asked", "chat", Chat: new() { Asked = true, EnterSend = true });
         yield return new("chat-on", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, KoreanBar = true, Spots = [AirSpot], Last = "21:04:09 · 한글 입력칸에서 보냈어요", LastSent = true, Sent = 12, Skipped = 1 });
@@ -309,6 +317,10 @@ internal static class Headless
                     window.Press(press);
                     Pump(TimeSpan.FromMilliseconds(120), () => false);
                 }
+                break;
+            case "calc":
+                window.Press("calc");
+                foreach (string press in shot.Calc.Split(',')) window.Press("calc:" + press);
                 break;
             case "homework": window.ShowHomeworkPage(shot.Tier); break;
             case "settings": window.ShowSettingsPage(); break;
@@ -600,6 +612,22 @@ internal static class Headless
             bool gatherOk = browsed is [var to] && to == GatherMap.Page(21) && store.Load() is { GatherKingdom: 21, GatherOff: "gem,rare,legendary,refined" } && site.Asked.Count(a => a.StartsWith("gathermap", StringComparison.Ordinal)) == 3;
             if (!gatherOk) failed++;
             Say($"{(gatherOk ? "" : "FAIL ")}saved kingdom={store.Load().GatherKingdom} off={store.Load().GatherOff} browsed={string.Join(",", browsed)} asked={string.Join(",", site.Asked)}");
+            // 계산기: 적기 · 잘못 적기 · 탭 · 달력
+            var clock = MainWindow.Clock;
+            MainWindow.Clock = () => DemoNow;
+            Step("menu-calc", () => window.Press("calc"), "page=calc", "title=계산기");
+            foreach (var (what, press, want) in CalcDemo.Script)
+            {
+                window.Press("calc:" + press);
+                Pump(TimeSpan.FromMilliseconds(30), () => false);
+                Check(what, window.DescribeCalc(), want);
+            }
+            window.Press("calc:site");
+            bool calcOk = browsed[^1] == CalcViews.Page("star") && store.Load().Calc is { Tab: "star", Level: "95", PerHour: "5.2만", Goal: "110", Open: "2026-11-20", Character: "112", Boost: true };
+            if (!calcOk) failed++;
+            Say($"{(calcOk ? "" : "FAIL ")}saved calc={store.Load().Calc}");
+            MainWindow.Clock = clock;
+            Step("menu-map-again", () => window.Press("map"), "page=map", "title=지도");
             window.Press("map-screens");
             Pump(TimeSpan.FromMilliseconds(100), () => false);
             Check("map-running", window.DescribeMap(), "card=[매칭 기다리는 중]", $"sub=[{MapViews.DungeonScreen}]", "now= ", $"zones={zones} chips={screens}", $"count={screens}곳",

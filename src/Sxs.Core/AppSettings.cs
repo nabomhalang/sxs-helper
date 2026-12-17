@@ -37,6 +37,9 @@ public sealed record AppSettings
     /// <summary>채집 지도에서 끈 재료 갈래 (쉼표로 · 비어 있으면 다 켬).</summary>
     public string GatherOff { get; init; } = "";
 
+    /// <summary>계산기에 적어 둔 것.</summary>
+    public Calc.CalcSettings Calc { get; init; } = new();
+
     /// <summary>창 크기 · 자리 · 작은 창.</summary>
     public Layout.WindowSettings Window { get; init; } = new();
 

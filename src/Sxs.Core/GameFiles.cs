@@ -29,6 +29,10 @@ public sealed class GameFiles
     public ShopLayouts? Shop { get; init; }
     public string ShopProblem { get; init; } = "";
 
+    /// <summary>계산기 자료 (data/calc.toml).</summary>
+    public Calc.CalcTable? Calc { get; init; }
+    public string CalcProblem { get; init; } = "";
+
     public static string DefaultDir
     {
         get
@@ -96,10 +100,21 @@ public sealed class GameFiles
         {
             shopProblem = e.Message;
         }
+        Calc.CalcTable? calc = null;
+        string calcProblem = "";
+        try
+        {
+            calc = Sxs.Core.Calc.CalcTable.Load(dir);
+        }
+        catch (Exception e)
+        {
+            calcProblem = e.Message;
+        }
         return new GameFiles
         {
             Dir = dir, Data = data, Problem = problem, Atlas = atlas, AtlasProblem = atlasProblem,
             Homework = homework, HomeworkProblem = homeworkProblem, Shop = shop, ShopProblem = shopProblem,
+            Calc = calc, CalcProblem = calcProblem,
         };
     }
 }

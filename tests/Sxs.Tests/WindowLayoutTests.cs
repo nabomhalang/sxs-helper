@@ -24,6 +24,7 @@ public class WindowLayoutTests
         Assert.Equal((rail, narrow, wide), (shape.Rail, shape.Narrow, shape.Wide));
         Assert.Same(shape, WindowShape.Of(width));      // 같은 모양이면 다시 안 놓는다
         Assert.All(new[] { shape.Status, shape.Dungeon, shape.Black, shape.Homework, shape.Gather, shape.Screens, shape.Forms }, s => Assert.Equal(narrow, s.Stacked));
+        Assert.Equal(rail, shape.Calc.Stacked);     // 달력 · 레벨 표는 메뉴 글자가 나오는 폭부터 두 칸
     }
 
     /// <summary>그 모양이 시작하는 가장 좁은 폭에서도 두 칸의 최소 폭이 들어가야 오른쪽이 안 잘린다.</summary>
@@ -35,7 +36,7 @@ public class WindowLayoutTests
     {
         var shape = WindowShape.Of(width);
         double room = width - 14 - side - 24 - 16;
-        foreach (var split in new[] { shape.Dungeon, shape.Black, shape.Homework, shape.Screens, shape.Forms })
+        foreach (var split in new[] { shape.Dungeon, shape.Black, shape.Homework, shape.Screens, shape.Forms }.Concat(shape.Calc.Stacked ? [] : [shape.Calc]))
             Assert.True(split.Left.Min + split.Gap + split.Right.Min <= room, $"{split} > {room}");
         foreach (var split in new[] { shape.Status, shape.Gather })
             Assert.True(split.Right.Size + split.Gap + 200 <= room, $"{split} > {room}");

@@ -26,7 +26,8 @@ public sealed record ScreenDef(
     string Name, IReadOnlyList<string> Need, string Do, TapKind TapKind, Box? Tap, Box? Claim, Box? Decline,
     int After, bool Rest, bool Dawdle, bool Partner, string Opt, string Say);
 
-public sealed record DifficultyDef(string Id, string Name, string Title, Box Tab);
+/// <param name="Letters">제목 그림의 배경은 안 보고 글자만 맞춰 본다 (<see cref="Vision.TitleLetters"/>).</param>
+public sealed record DifficultyDef(string Id, string Name, string Title, Box Tab, bool Letters = false);
 
 public sealed record CardDef(string File, int X, int Y, Box Tap);
 

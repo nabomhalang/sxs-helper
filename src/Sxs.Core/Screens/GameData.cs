@@ -89,7 +89,7 @@ public sealed class GameData
             card = new CardDef(c.Text("file"), at[0], at[1], c.NeedBox("tap"));
         }
         var difficulties = node.Tables("difficulties", (t, i) => $"난이도 {i + 1}번째")
-            .Select(d => new DifficultyDef(d.Text("id"), d.Text("name"), d.Text("title"), d.NeedBox("tab"))).ToList();
+            .Select(d => new DifficultyDef(d.Text("id"), d.Text("name"), d.Text("title"), d.NeedBox("tab"), d.Flag("letters"))).ToList();
         return new DungeonDef(id, folder, node.Text("name"), node.Number("order"), node.Texts("modes"), card, difficulties, ReadScreens(node));
     }
 
