@@ -19,7 +19,10 @@ enum Sender {
         guard check.verdict == .press else { return check }
         // 찍는 동안 다른 창으로 갔으면 안 누른다
         guard await frontmost() == pid else { return SendCheck(.notFront, diff: check.diff) }
-        Clicker.click(at: globalPoint(window, image, check.x, check.y))
+        // 게임 창만 찍어서 보므로, 그 위에 우리 작은 창이 떠 있어도 그림에는 안 보인다 → 자리를 따로 본다
+        let point = globalPoint(window, image, check.x, check.y)
+        guard !GameWindows.covered(point, by: getppid()) else { return SendCheck(.covered, diff: check.diff) }
+        Clicker.click(at: point)
         return check
     }
 

@@ -42,6 +42,7 @@ public func barNote(_ verdict: SendVerdict, app: String) -> String {
     case .different: return "붙여 넣었지만 발송 버튼이 안 보여서 안 눌렀어요"
     case .notFront: return "게임 창이 앞에 없어서 안 넣었어요"
     case .noPermission: return "권한이 없어서 못 보냈어요 · 위에서 허용해 주세요"
+    case .covered: return "붙여 넣었지만 작은 창이 발송 버튼을 가려서 안 눌렀어요"
     case .error: return "붙여 넣거나 누르다가 오류가 났어요"
     }
 }

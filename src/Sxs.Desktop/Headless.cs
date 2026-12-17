@@ -232,6 +232,12 @@ internal static class Headless
         yield return new("chat-long", "chat", Chat: new() { Accessibility = true, Screen = true, EnterSend = true, Spots = [new("MuMu", "MuMuPlayer Pro — 소드 x 스태프 아주 긴 창 이름이 붙은 에뮬레이터 · 16:9 화면", true), new("x", "com.example.long · 다시 지정해 주세요", false)], Last = "21:04:09 · MuMuPlayer Pro — 소드 x 스태프 아주 긴 창 이름 · 버튼 모습이 달라서 안 눌렀어요", Skipped = 56, Sent = 1234 });
         yield return new("chat-dead", "chat", ChatProblem: "채팅 도우미가 꺼졌어요 · 앱을 껐다 켜 주세요");
         yield return new("settings", "settings");
+        yield return new("mini-idle", "mini");
+        yield return new("mini-running", "mini", "running");
+        yield return new("mini-break", "mini", "break");
+        yield return new("mini-off", "mini", "off");
+        yield return new("mini-stopped", "mini", "stopped");
+        yield return new("mini-homework", "mini", Hw: "running");
         yield return new("settings-bluestacks", "settings", Emulator: "bluestacks");
         yield return new("update-offer", "settings", State: "offer");
         yield return new("update-manual", "settings", State: "manual");
@@ -253,7 +259,7 @@ internal static class Headless
         foreach (var shot in Shots())
         {
             if (only.Length > 0 && shot.Name != only) continue;
-            foreach (var (w, h) in new[] { (880, 600), (1080, 820), (1440, 900) })
+            foreach (var (w, h) in shot.Page == "mini" ? [(1052, 792)] : Sizes(args))
             {
                 string path = Path.Combine(dir, $"{shot.Name}-{w}.png");
                 string title = RenderOne(shot, w, h, path);
@@ -264,6 +270,12 @@ internal static class Headless
         Say($"made {made}");
         return made > 0 ? 0 : 1;
     }
+
+    /// <summary>좁게(한 줄) · 아이콘 메뉴 · 낮게 · 기본 · 넓게. --sizes 480x460,1920x1080 으로 바꾼다.</summary>
+    private static (int, int)[] Sizes(string[] args) =>
+        args.SkipWhile(a => a != "--sizes").Skip(1).FirstOrDefault() is { } list
+            ? [.. list.Split(',').Select(s => s.Split('x')).Select(s => (int.Parse(s[0], CultureInfo.InvariantCulture), int.Parse(s[1], CultureInfo.InvariantCulture)))]
+            : [(480, 640), (760, 600), (900, 600), (1080, 820), (1440, 900)];
 
     private static string RenderOne(Shot shot, int width, int height, string path)
     {
@@ -318,7 +330,12 @@ internal static class Headless
         Pump(TimeSpan.FromMilliseconds(120), () => false);
         if (shot.Page == "map") window.ScrollMapToNow();
         Pump(TimeSpan.FromMilliseconds(80), () => false);
-        using (var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("그림을 못 뽑았어요"))
+        if (shot.Page == "mini")
+        {
+            window.Press("mini");
+            Pump(TimeSpan.FromMilliseconds(80), () => false);
+        }
+        using (var frame = (shot.Page == "mini" ? window.Mini! : (TopLevel)window).CaptureRenderedFrame() ?? throw new InvalidOperationException("그림을 못 뽑았어요"))
             frame.Save(path);
         string title = window.PageName;
         hold.Set();
@@ -791,6 +808,49 @@ internal static class Headless
             Update("manual", ("", ["sheet=True", "go=받는 곳 열기 back=나중에"]), ("go", ["phase=Offer", "sheet=False", "applied=0"]));
             Update("downloading", ("go", ["phase=Downloading", "go=- back=취소", "progress=True:42%"]), ("back", ["phase=Offer", "go=지금 업데이트", "applied=0"]));
             Update("failed", ("go", ["phase=DownloadFailed", "title=[업데이트하지 못했어요]", "go=다시 시도 back=직접 받기", "applied=0"]), ("back", ["sheet=False", "applied=0"]));
+
+            // 창 폭마다 칸이 다시 놓이나 · 크기를 기억하나 · 작은 창
+            void Look(string what, Action act, Func<string> read, params string[] want)
+            {
+                act();
+                Pump(TimeSpan.FromMilliseconds(200), () => false);
+                string now = read();
+                var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+                if (missing.Count > 0) failed++;
+                Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+            }
+            void Resize(double w, double h) { window.Width = w; window.Height = h; }
+            window.Press("dungeon");
+            Look("wide", () => Resize(1500, 900), window.DescribeLayout, "rail=False narrow=False wide=True", "columns=3/3", "page=Disabled inner=Auto");
+            Look("two", () => Resize(1000, 700), window.DescribeLayout, "rail=False narrow=False wide=False", "side=204", "columns=3/0");
+            Look("rail", () => Resize(800, 700), window.DescribeLayout, "rail=True narrow=False", "side=76");
+            Look("narrow", () => Resize(480, 460), window.DescribeLayout, "rail=True narrow=True", "columns=0/0", "page=Auto inner=Disabled");
+            // (저장을 미뤄 두는 타이머는 창 없이는 안 돌 때가 있다 → 바로 적게 한다 · 타이머는 click-check.swift 가 진짜 창에서 본다)
+            Look("kept", window.KeepPlace, () => store.Load().Window.ToString(), "Width = 480, Height = 460", "Maximized = False", "MiniOnMinimize = False");
+            Look("two again", () => Resize(1000, 700), window.DescribeLayout, "columns=3/0", "page=Disabled inner=Auto");
+            Look("minimize", () => window.WindowState = WindowState.Minimized, window.DescribeMini, "mini=none");
+            Look("restore", () => window.WindowState = WindowState.Normal, window.DescribeMini, "mini=none");
+            Look("mini", () => window.Press("mini"), window.DescribeMini, "mini=True", "main=Minimized", "toggle=False");
+            Look("mini close", () => window.Mini!.Press("hide"), window.DescribeMini, "mini=False", "main=Minimized");
+            Look("dock", window.Reopen, window.DescribeMini, "mini=False", "main=Normal");
+            Look("switch", () => { window.Press("mini-toggle"); window.WindowState = WindowState.Minimized; }, window.DescribeMini, "mini=True", "main=Minimized", "toggle=True");
+            Look("mini open", () => window.Mini!.Press("open"), window.DescribeMini, "mini=False", "main=Normal");
+            Look("max", () => { window.WindowState = WindowState.Maximized; window.Press("mini"); }, window.DescribeMini, "mini=True", "main=Minimized");
+            Look("max again", () => window.Mini!.Press("open"), window.DescribeMini, "mini=False", "main=Maximized");
+            Look("kept all", () => { window.WindowState = WindowState.Normal; Pump(TimeSpan.FromMilliseconds(100), () => false); window.KeepPlace(); }, () => store.Load().Window.ToString(), "Width = 1000, Height = 700", "MiniOnMinimize = True");
+            {
+                // 작은 창의 멈추기가 매크로에 이어져 있나
+                using var keep = new ManualResetEventSlim();
+                var running = DemoHost("running", files, keep);
+                var w = new MainWindow(new SettingsStore(Path.Combine(temp, "mini", "settings.json")), settings, new UpdateFlow(new DemoUpdater("start")), running, files, people, animate: false, chat: new NoChat(), gather: new GatherSource(new GatherStore(Path.Combine(temp, "gather"), site)));
+                w.Show();
+                Look("mini running", () => w.Press("mini"), w.DescribeMini, "mini=True tone=Run", "sub=[27바퀴", "button=[멈추기] enabled=True");
+                Look("mini stop", () => w.Mini!.Press("act"), w.DescribeMini, "tone=Warn title=[멈추는 중이에요]", "enabled=False");
+                keep.Set();     // 가짜 매크로가 하던 동작을 끝냄
+                Look("mini stopped", () => Pump(TimeSpan.FromSeconds(5), () => !running.Running), w.DescribeMini, "button=[던전 시작하기] enabled=True");
+                var small = w.Mini!;
+                Look("close", w.Close, () => $"mini={small.IsVisible}", "mini=False");
+            }
 
             // 장부 자체가 그렇게 바뀌었나
             string names = string.Join(",", people.Black().Select(p => p.Name.Length > 0 ? p.Name : "(그림만)"));

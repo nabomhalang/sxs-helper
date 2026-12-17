@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         if (ScreenText.Parent is Control titleBox) titleBox.SizeChanged += (_, e) => { if (e.WidthChanged) FitTitle(); };
         Opened += async (_, _) =>
         {
-            FitToScreen();
+            PlaceWindow();
             CheckEmulator();
             if (_settings.CheckUpdatesOnStart) await CheckAsync(manual: false);
         };
@@ -171,6 +171,11 @@ public partial class MainWindow : Window
                 RenderMacro();
             });
         };
+
+        InitLayout();
+        InitMini();
+        Closing += (_, _) => KeepPlace();
+        Closed += (_, _) => _mini?.Close();
 
         ShowPage();
         RenderUpdate();
@@ -248,6 +253,11 @@ public partial class MainWindow : Window
                 NavDungeon.RaiseEvent(click);
                 break;
             case "settings": NavSettings.IsChecked = true; break;
+            case "mini": MiniBtn.RaiseEvent(click); break;
+            case "mini-toggle":
+                MiniToggle.IsChecked = MiniToggle.IsChecked != true;
+                MiniToggle.RaiseEvent(click);
+                break;
             case "map": NavMap.IsChecked = true; break;
             case var map when map.StartsWith("gather:", StringComparison.Ordinal): PressGather(map[7..]); break;
             case "map-site": MapTabSite.IsChecked = true; break;
@@ -366,15 +376,6 @@ public partial class MainWindow : Window
         ScreenText.MaxHeight = oneLine ? 32 : 54;
         if (!string.Equals(Plain(ScreenText), _title, StringComparison.Ordinal)) ScreenText.Text = _title;
         Tip(ScreenText, _title);
-    }
-
-    /// <summary>화면이 작으면 창을 그만큼 줄인다 (설정 칸은 굴러가고 기록 칸은 줄어든다).</summary>
-    private void FitToScreen()
-    {
-        if (Screens.ScreenFromWindow(this) is not { } screen) return;
-        double width = screen.WorkingArea.Width / screen.Scaling, height = screen.WorkingArea.Height / screen.Scaling;
-        if (Height > height - 8) Height = Math.Max(MinHeight, height - 8);
-        if (Width > width - 8) Width = Math.Max(MinWidth, width - 8);
     }
 
     private void DragWindow(object? sender, PointerPressedEventArgs e)
@@ -872,7 +873,8 @@ public partial class MainWindow : Window
             false => (Korean.Josa(name, "이", "가") + " 꺼져 있어요", Br("Orange")),
             null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 설정에서 앱을 골라 주세요", Br("Gray")),
         };
-        Tip(LdText, !checking && problem.Length > 0 ? problem : null);
+        // 좁아서 글자가 숨으면 점에 마우스를 올려서 본다
+        Tip(EmuPanel, LdText.Text + (!checking && problem.Length > 0 ? "\n" + problem : ""));
     }
 
     // ───── 블랙리스트 화면 (던전에서 한 단계 들어간 화면) ─────
@@ -1267,7 +1269,7 @@ public partial class MainWindow : Window
         PillText.Text = view.Pill;
         RailDot.Fill = dot;
         RailText.Text = view.Pill;
-        Tip(RailText, view.Pill);
+        Tip(RailBox, view.Pill);
         SetTitle(view.Title);
         ScreenSub.Text = view.Sub;
         Tip(ScreenSub, view.Sub.Length > 0 ? view.Sub : null);
@@ -1288,6 +1290,9 @@ public partial class MainWindow : Window
         StartBtn.Content = s.Running ? "멈추기" : "시작하기";
         StartBtn.Theme = Th(s.Running ? "BtnStop" : "BtnPri");
         StartBtn.IsEnabled = s.Running ? !s.StopAsked : ready;
+
+        _miniView = MiniViews.Of(s, view, PickedLabel() ?? "", StartBtn.IsEnabled);
+        RenderMini();
 
         AppendLog(s);
         RenderMap(s);

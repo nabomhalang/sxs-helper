@@ -273,6 +273,7 @@ final class CheckTests: XCTestCase {
         XCTAssertEqual(sendNote(.press, app: "a"), "보냈어요")
         XCTAssertEqual(sendNote(.noSpot, app: "블루스택 에어"), "블루스택 에어 발송 버튼을 아직 지정하지 않았어요")
         XCTAssertEqual(sendNote(.different, app: "a"), "채팅창이 안 열려 있어서 안 눌렀어요")
+        XCTAssertEqual(sendNote(.covered, app: "a"), "작은 창이 발송 버튼을 가려서 안 눌렀어요 · 옮겨 주세요")
     }
 }
 

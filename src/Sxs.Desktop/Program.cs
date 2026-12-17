@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Platform;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
@@ -55,5 +56,7 @@ internal static class Program
             (Macros.Ocr as IDisposable)?.Dispose();
         };
         desktop.MainWindow = window;
+        if (Application.Current?.TryGetFeature<IActivatableLifetime>() is { } dock)
+            dock.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) window.Reopen(); };
     }
 }

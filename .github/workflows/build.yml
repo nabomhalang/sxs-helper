@@ -129,6 +129,22 @@ jobs:
             'chat-bar' = @('--page', 'chat', '--chat', 'bar')
             'chat-pending' = @('--page', 'chat', '--chat', 'pending')
             'offer'    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer')
+            'mini'     = @('--page', 'mini', '--macro', 'running', '--scale', '2')
+            'mini-break' = @('--page', 'mini', '--macro', 'break', '--scale', '2')
+            'mini-off' = @('--page', 'mini', '--macro', 'off', '--scale', '2')
+            'mini-homework' = @('--page', 'mini', '--macro', 'idle', '--hw', 'running', '--scale', '2')
+          }
+          # 창 폭마다: 좁게(한 줄) · 아이콘 메뉴 · 넓게 · 아주 넓게 (그림자 자리 28 을 더한 값)
+          foreach ($size in '508x668', '788x628', '1388x828', '1948x1068') {
+            $w = $size.Split('x')[0] - 28
+            $shots["dungeon-$w"]  = @('--page', 'dungeon', '--macro', 'running', '--size', $size)
+            $shots["black-$w"]    = @('--page', 'black', '--macro', 'running', '--size', $size)
+            $shots["homework-$w"] = @('--page', 'homework', '--tier', 'mid', '--size', $size)
+            $shots["gather-$w"]   = @('--page', 'gather', '--size', $size)
+            $shots["map-$w"]      = @('--page', 'map', '--macro', 'running', '--map-screen', 'notice', '--size', $size)
+            $shots["chat-$w"]     = @('--page', 'chat', '--chat', 'bar', '--size', $size)
+            $shots["settings-$w"] = @('--page', 'settings', '--state', 'uptodate', '--size', $size)
+            $shots["offer-$w"]    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer', '--size', $size)
           }
           foreach ($name in $shots.Keys) {
             $out = Join-Path $env:RUNNER_TEMP "render-$name.txt"
@@ -225,6 +241,15 @@ jobs:
           Set-ItemProperty -Path $key -Name NoTsf3Override5 -Value 1 -Type DWord
           barcheck/HD-Player.exe "$PWD/publish/SxsHelper.exe" "$PWD/shot/old-ime"
           exit $LASTEXITCODE
+
+      - name: 창 크기 바꾸기 · 최대화 · 작은 창 (진짜 창 · 진짜 마우스 · 매크로는 가짜)
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "화면 크기는 그대로: $_" }
+          $out = Join-Path $env:RUNNER_TEMP 'window.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--window-check', "$PWD\shot\window", '--out', $out -Wait -PassThru
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { throw "창이 기대대로 안 움직였어요 ($($p.ExitCode))" }
 
       - uses: actions/upload-artifact@v7
         if: always()

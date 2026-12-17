@@ -1,7 +1,7 @@
 <Window x:Class="Sxs.Desktop.MainWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="소드 x 스태프 도우미" Width="1080" Height="820" MinWidth="880" MinHeight="520"
+        Title="소드 x 스태프 도우미" Width="1052" Height="792" MinWidth="480" MinHeight="460"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="-1" ExtendClientAreaChromeHints="PreferSystemChrome,OSXThickTitleBar"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource Ink}" UseLayoutRounding="True">
@@ -36,7 +36,7 @@
                 <TextBlock Text="소드 x 스태프" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="Bold"/>
                 <TextBlock Text="도우미" Classes="Label" Margin="0,1,0,0"/>
               </StackPanel>
-              <StackPanel Grid.Row="1" Margin="0,18,0,0">
+              <StackPanel x:Name="NavPanel" Grid.Row="1" Margin="0,18,0,0">
                 <RadioButton x:Name="NavDungeon" GroupName="nav" Theme="{StaticResource Nav}" IsChecked="True" AutomationProperties.Name="던전">
                   <StackPanel Orientation="Horizontal">
                   <Viewbox Width="18" Height="18">
@@ -102,8 +102,17 @@
                 </RadioButton>
               </StackPanel>
 
-              <StackPanel x:Name="EmuPanel" Grid.Row="3" Margin="10,0,8,0">
-                <TextBlock Text="에뮬레이터" Foreground="{StaticResource Muted}" FontSize="11.5" FontWeight="SemiBold"/>
+              <StackPanel x:Name="EmuPanel" Background="Transparent" Grid.Row="3" Margin="10,0,8,0">
+                <!-- 메뉴가 아이콘만일 때: 화면 그림에 켜짐 점 -->
+                <Grid x:Name="EmuIcon" Width="26" Height="24" IsVisible="False">
+                  <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Canvas Width="20" Height="20">
+                      <Path Data="M4.5,4 H15.5 A1.5,1.5 0 0 1 17,5.5 V12 A1.5,1.5 0 0 1 15.5,13.5 H4.5 A1.5,1.5 0 0 1 3,12 V5.5 A1.5,1.5 0 0 1 4.5,4 Z M7.5,16.5 H12.5" Stroke="{StaticResource Muted}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
+                    </Canvas>
+                  </Viewbox>
+                  <Ellipse Width="8" Height="8" Fill="{Binding #LdDot.Fill}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                </Grid>
+                <TextBlock x:Name="EmuHead" Text="에뮬레이터" Foreground="{StaticResource Muted}" FontSize="11.5" FontWeight="SemiBold"/>
                 <TextBlock x:Name="EmuName" Text="MuMu 플레이어 Pro" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
                 <Grid Margin="0,4,0,0">
                   <Grid.ColumnDefinitions>
@@ -115,7 +124,7 @@
                 </Grid>
               </StackPanel>
               <!-- 다른 화면을 보고 있어도 매크로가 도는지 보이게 -->
-              <Border Grid.Row="4" Background="#3D000000" CornerRadius="9" Height="36" Padding="12,0" Margin="0,12,0,0">
+              <Border x:Name="RailBox" Grid.Row="4" Background="#3D000000" CornerRadius="9" Height="36" Padding="12,0" Margin="0,12,0,0">
                 <Grid VerticalAlignment="Center">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -129,7 +138,7 @@
           </Border>
 
           <!-- 오른쪽 -->
-          <Grid Grid.Column="1" Margin="24,8,16,8">
+          <Grid x:Name="Pages" Grid.Column="1" Margin="24,8,16,8">
             <Grid.RowDefinitions>
               <RowDefinition Height="66"/>
               <RowDefinition Height="Auto"/>
@@ -156,6 +165,14 @@
                 <TextBlock x:Name="PageTitle" Text="던전" Foreground="{StaticResource Ink}" FontSize="24" FontWeight="Bold"/>
                 <TextBlock x:Name="SubTitle" Text="일일 던전" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
               </StackPanel>
+              <Button x:Name="MiniBtn" Grid.Column="2" VerticalAlignment="Top" Theme="{StaticResource ChromeBtn}" ToolTip.Tip="작은 창으로 · 맨 위에 떠 있어요" AutomationProperties.Name="작은 창">
+                <Viewbox Width="14" Height="14">
+                  <Canvas Width="20" Height="20">
+                    <Path Data="M16.5,8.5 V6 A1.8,1.8 0 0 0 14.7,4.2 H4.8 A1.8,1.8 0 0 0 3,6 V13.5 A1.8,1.8 0 0 0 4.8,15.3 H8" Stroke="{StaticResource Ink}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"/>
+                    <Path Data="M11.6,11.4 H16.6 A0.9,0.9 0 0 1 17.5,12.3 V15.2 A0.9,0.9 0 0 1 16.6,16.1 H11.6 A0.9,0.9 0 0 1 10.7,15.2 V12.3 A0.9,0.9 0 0 1 11.6,11.4 Z" Fill="{StaticResource Ink}"/>
+                  </Canvas>
+                </Viewbox>
+              </Button>
             </Grid>
 
             <!-- 방금 업데이트했다는 알림 (버전이 바뀐 뒤 처음 켰을 때만) -->
@@ -178,7 +195,8 @@
             </Border>
 
             <!-- ===== 던전: 위 = 상태 띠(지금 상태 · 숫자 셋 · 버튼) / 아래 왼쪽 = 설정 · 오른쪽 = 기록 ===== -->
-            <Grid x:Name="PageDungeon" Grid.Row="2">
+            <ScrollViewer x:Name="PageDungeon" Grid.Row="2" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="DungeonBody">
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="16"/>
@@ -186,7 +204,7 @@
               </Grid.RowDefinitions>
 
               <Border Classes="Group" CornerRadius="16" Padding="20,18">
-                <Grid>
+                <Grid x:Name="StatusSplit">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="28"/>
@@ -235,8 +253,8 @@
                 </Grid>
               </Border>
 
-              <Grid Grid.Row="2">
-                <!-- 창이 좁아지면(작은 화면) 설정 칸이 먼저 336 까지 줄고, 나머지를 기록 칸이 쓴다 -->
+              <Grid x:Name="DungeonSplit" Grid.Row="2">
+                <!-- 칸 폭은 WindowShape 가 정한다 (창 폭마다 다름) -->
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="404*" MinWidth="336" MaxWidth="404"/>
                   <ColumnDefinition Width="20"/>
@@ -246,7 +264,13 @@
                 <!-- 설정 (창이 낮아서 다 안 보이면 이 칸만 굴러간다) -->
                 <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                  <StackPanel>
-                  <StackPanel x:Name="SettingsPanel">
+                  <Grid x:Name="SettingsPanel">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="16"/>
+                      <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
                     <!-- 던전 · 난이도: data\dungeons 를 읽어서 칸을 만든다 -->
                     <Border Classes="Group">
                       <StackPanel>
@@ -321,7 +345,9 @@
                       </StackPanel>
                     </Border>
 
-                    <Border Classes="Group" Margin="0,16,0,0">
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                    <Border Classes="Group">
                       <StackPanel>
                         <Border Classes="Row">
                           <Grid>
@@ -385,7 +411,8 @@
                         </Border>
                       </StackPanel>
                     </Border>
-                  </StackPanel>
+                    </StackPanel>
+                  </Grid>
 
                   <!-- 블랙리스트는 도는 중에도 고칠 수 있다 (매크로가 수락 화면마다 장부를 새로 읽음) — 그래서 잠기는 SettingsPanel 밖에 둔다 -->
                   <Button x:Name="BlackBtn" Theme="{StaticResource RowButton}" Margin="0,16,0,0" ToolTip.Tip="블랙리스트 보기 · 고치기" AutomationProperties.Name="블랙리스트">
@@ -437,9 +464,11 @@
                 </Grid>
               </Grid>
             </Grid>
+            </ScrollViewer>
 
             <!-- ===== 블랙리스트 (던전에서 한 단계 들어간 화면 · 제목 줄에 돌아가기) : 왼쪽 = 이름으로 추가 · 차단한 사람 / 오른쪽 = 최근 만난 사람 ===== -->
-            <Grid x:Name="PageBlack" Grid.Row="2" IsVisible="False">
+            <ScrollViewer x:Name="PageBlack" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="BlackBody">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="388*" MinWidth="300" MaxWidth="388"/>
                 <ColumnDefinition Width="20"/>
@@ -473,7 +502,7 @@
                   <TextBlock Text="차단한 사람" Classes="GroupHead"/>
                   <TextBlock x:Name="BlockedCount" Text="0명" Classes="GroupSide"/>
                 </Grid>
-                <Border Grid.Row="3" Classes="Group" VerticalAlignment="Top">
+                <Border x:Name="BlockedBox" Grid.Row="3" Classes="Group" VerticalAlignment="Top">
                   <ScrollViewer x:Name="BlockedScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="BlockedPanel"/>
                   </ScrollViewer>
@@ -498,9 +527,11 @@
                 </DockPanel>
               </Grid>
             </Grid>
+            </ScrollViewer>
 
             <!-- ===== 일일 숙제: 왼쪽 = 과금 단계 · 숙제 줄(체크 · − n +) / 오른쪽 = 오늘 숙제 진행 · 대신 사기 · 루나 안 드는 숙제. 숙제 줄은 data\homework.toml 을 읽어 코드에서 만든다 ===== -->
-            <Grid x:Name="PageHomework" Grid.Row="2" IsVisible="False">
+            <ScrollViewer x:Name="PageHomework" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="HomeworkBody">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="460*" MinWidth="336" MaxWidth="480"/>
                 <ColumnDefinition Width="20"/>
@@ -523,7 +554,13 @@
 
               <!-- 오른쪽 칸: 오늘 숙제(진행 · 남은 루나 · 묶음별) · 대신 하기 · 설명. 창이 낮으면 칸 전체가 굴러간다 -->
               <ScrollViewer x:Name="HwSide" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel>
+                <Grid x:Name="HwSideBody">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
                   <Border Classes="Group" CornerRadius="16" Padding="20,18,0,6">
                     <StackPanel>
                       <DockPanel Margin="0,0,20,0">
@@ -548,8 +585,10 @@
                       <StackPanel x:Name="HwBreak"/>
                     </StackPanel>
                   </Border>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
                   <!-- 대신 하기: 아래에서 고른 숙제를 한 번에 산다. 누르면 한 번 더 묻고(창 안에서), 사는 중엔 멈추기 -->
-                  <Border x:Name="HwAuto" Classes="Group" CornerRadius="16" Padding="20,16,20,16" Margin="0,14,0,0">
+                  <Border x:Name="HwAuto" Classes="Group" CornerRadius="16" Padding="20,16,20,16">
                     <StackPanel>
                       <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
@@ -584,14 +623,18 @@
                     </StackPanel>
                   </Border>
                   <TextBlock x:Name="HwNote" Classes="Foot" Margin="4,12,4,4"/>
-                </StackPanel>
+                  </StackPanel>
+                </Grid>
               </ScrollViewer>
             </Grid>
+            </ScrollViewer>
 
             <!-- ===== 지도: 채집 지도 | 매크로가 아는 화면 ===== -->
-            <Grid x:Name="PageMap" Grid.Row="2" IsVisible="False">
+            <ScrollViewer x:Name="PageMap" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="MapBody">
               <Grid.RowDefinitions>
                 <RowDefinition Height="30"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="14"/>
                 <RowDefinition Height="*"/>
               </Grid.RowDefinitions>
@@ -607,13 +650,13 @@
               </Border>
 
               <!-- 채집 지도: 왼쪽 = 지도(끌기 · 휠) / 오른쪽 = 재료 켜고 끄기 · 구역 -->
-              <Grid x:Name="MapSite" Grid.Row="2">
+              <Grid x:Name="MapSite" Grid.Row="3">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
                   <ColumnDefinition Width="14"/>
                   <ColumnDefinition Width="254"/>
                 </Grid.ColumnDefinitions>
-                <Border Classes="Group" Background="#1B1B1F" ClipToBounds="True">
+                <Border x:Name="GatherMapBox" Classes="Group" Background="#1B1B1F" ClipToBounds="True">
                   <Grid>
                     <Border x:Name="GatherSlot"/>
                     <Border x:Name="GatherHead" Background="#E6222226" BorderBrush="{StaticResource Ring}" BorderThickness="1" CornerRadius="12" Padding="13,9" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top">
@@ -673,13 +716,13 @@
               </Grid>
 
               <!-- 매크로가 아는 화면: 왼쪽 = 지금 화면 · 모르는 화면 모으기 / 오른쪽 = 아는 화면 (구역마다 이름 조각 · 지금 화면인 조각에 색) -->
-              <Grid x:Name="MapScreens" Grid.Row="2" IsVisible="False">
+              <Grid x:Name="MapScreens" Grid.Row="3" IsVisible="False">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="336*" MinWidth="292" MaxWidth="336"/>
                   <ColumnDefinition Width="20"/>
                   <ColumnDefinition Width="420*" MinWidth="240"/>
                 </Grid.ColumnDefinitions>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="MapNowScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel>
                     <Border Classes="Group" CornerRadius="16" Padding="20,18">
                       <StackPanel>
@@ -745,11 +788,12 @@
                 </Grid>
               </Grid>
             </Grid>
+            </ScrollViewer>
 
             <!-- ===== 설정: 왼쪽 = 업데이트 · 옛 판에서 가져오기 / 오른쪽 = 에뮬레이터 · 저장 위치 (창이 낮으면 굴러감) ===== -->
             <!-- ===== 채팅 (한글 밀림 고치기 · 엔터로 보내기) ===== -->
             <ScrollViewer x:Name="PageChat" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid ColumnDefinitions="*,20,*">
+            <Grid x:Name="ChatBody" ColumnDefinitions="*,20,*">
               <StackPanel>
                 <TextBlock Text="맥 권한" Classes="GroupHead"/>
                 <Border Classes="Group">
@@ -861,7 +905,7 @@
             </ScrollViewer>
 
             <ScrollViewer x:Name="PageSettings" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid>
+            <Grid x:Name="SettingsBody">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="20"/>
@@ -914,6 +958,25 @@
                   </StackPanel>
                 </Border>
                 <TextBlock Classes="Foot" Margin="4,9,4,0" Text="새 버전이 나오면 알려 드리고, 누르면 받아서 바꿔요. 설정 · 블랙리스트는 그대로예요."/>
+
+                <TextBlock Text="작은 창" Classes="GroupHead" Margin="4,20,0,7"/>
+                <Border Classes="Group">
+                  <Border Classes="Row">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="최소화하면 작은 창 띄우기" Classes="RowTitle"/>
+                        <TextBlock Text="맨 위에 떠서 지금 상태를 보여 줘요" Classes="RowSub" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <CheckBox x:Name="MiniToggle" Grid.Column="1" Theme="{StaticResource Switch}" VerticalAlignment="Center"
+                                AutomationProperties.Name="최소화하면 작은 창 띄우기"/>
+                    </Grid>
+                  </Border>
+                </Border>
+                <TextBlock Classes="Foot" Margin="4,9,4,0" Text="꺼 두어도 창 오른쪽 위의 작은 창 단추를 누르면 바로 떠요. 거기서 시작하기 · 멈추기를 누를 수 있고, 끌어서 옮기면 그 자리를 기억해요."/>
 
               </StackPanel>
 

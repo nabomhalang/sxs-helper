@@ -22,6 +22,7 @@ public sealed record DungeonView(
 public static class DungeonViews
 {
     public const string ReadyTitle = "준비됐어요";
+    public const string EndedTitle = "멈췄어요";
     public const string ReadySub = "게임을 저택 · 노트 · 일일 던전 화면 중 아무 데나 두고 시작하기를 눌러 주세요";
 
     /// <summary>매크로가 알리는 상태 이름 → (제목, 설명).</summary>
@@ -97,7 +98,7 @@ public static class DungeonViews
                     s.Outcome.Checks.Count > 0 ? s.Outcome.Checks[^1] : Korean.Josa(emulatorName, "을", "를") + " 쓸 수 없어요"),
                 LiveResult.NoCapture => Ended(ViewTone.Warn, "확인이 필요해요", "화면을 못 찍었어요", Korean.Josa(emulatorName, "을", "를") + " 껐다 켜 보세요"),
                 LiveResult.WrongSize => Ended(ViewTone.Warn, "확인이 필요해요", "화면 크기가 달라요", last),
-                _ => Ended(ViewTone.Stop, "멈춰 있어요", "멈췄어요", last),
+                _ => Ended(ViewTone.Stop, "멈춰 있어요", EndedTitle, last),
             };
         }
 

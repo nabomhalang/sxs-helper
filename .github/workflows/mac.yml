@@ -100,7 +100,7 @@ jobs:
       - name: 단추 점검 (묶은 앱 · 창 없이)
         run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper" --selftest | cut -c1-240'
 
-      - name: 화면마다 그림 (폭 셋)
+      - name: 화면마다 그림 (폭 다섯)
         run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper" --render mac/build/shots | tail -3'
 
       - name: 진짜로 켜 보기 (8초 동안 살아 있고 · 채팅 일꾼이 따라 켜지고 · 끄면 같이 꺼진다)
@@ -117,7 +117,10 @@ jobs:
           if [ -f "$SXS_DATA_DIR/crash.log" ]; then cat "$SXS_DATA_DIR/crash.log"; exit 1; fi
           kill -0 "$pid" || { echo "창이 켜지자마자 꺼졌어요"; exit 1; }
           # 진짜 마우스로 눌러 보기 (그림만 남긴다 — 러너가 막으면 화면이 안 바뀐 그림이 남는다)
-          swift mac/scripts/click-check.swift mac/build/shots || echo "마우스로 못 눌러 봤어요"
+          code=0
+          swift mac/scripts/click-check.swift mac/build/shots || code=$?
+          if [ "$code" = 5 ]; then kill "$pid"; echo "창 크기 · 작은 창이 기대대로 안 움직였어요"; exit 1; fi
+          [ "$code" = 0 ] || echo "마우스로 못 눌러 봤어요"
           pgrep -P "$pid" -fl sxs-mac-helper || { echo "채팅 일꾼이 안 켜졌어요"; exit 1; }
           kill "$pid"
           sleep 3

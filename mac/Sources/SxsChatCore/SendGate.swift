@@ -16,6 +16,8 @@ public enum SendVerdict: String, Codable, Sendable {
     case notFront
     /// 화면 기록 · 손쉬운 사용 권한이 없다.
     case noPermission
+    /// 우리 작은 창이 발송 버튼을 가리고 있다 (누르면 작은 창이 눌린다).
+    case covered
     /// 찍거나 누르다가 오류.
     case error
 }
@@ -45,6 +47,7 @@ public func sendNote(_ verdict: SendVerdict, app: String) -> String {
     case .different: return "채팅창이 안 열려 있어서 안 눌렀어요"
     case .notFront: return "게임 창이 앞에 없어서 안 눌렀어요"
     case .noPermission: return "권한이 없어서 안 눌렀어요 · 위에서 허용해 주세요"
+    case .covered: return "작은 창이 발송 버튼을 가려서 안 눌렀어요 · 옮겨 주세요"
     case .error: return "화면을 찍거나 누르다가 오류가 났어요"
     }
 }

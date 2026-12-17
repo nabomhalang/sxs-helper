@@ -35,6 +35,11 @@ enum GameWindows {
         onScreen().first { $0.layer == 0 && $0.pid != pid && $0.bounds.contains(point) }
     }
 
+    /// 그 자리를 그 앱의 떠 있는 창(보통 창보다 위)이 가리고 있나.
+    static func covered(_ point: CGPoint, by pid: pid_t) -> Bool {
+        onScreen().contains { $0.pid == pid && $0.layer > 0 && $0.bounds.contains(point) }
+    }
+
     /// 그 앱의 가장 큰 보통 창.
     static func largest(of pid: pid_t) -> WindowInfo? {
         onScreen()

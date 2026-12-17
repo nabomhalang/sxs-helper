@@ -25,17 +25,18 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|black|homework|map|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id] [--hw 모습] [--ticks id,id:auto]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|black|homework|gather|map|chat|settings|mini] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id] [--hw 모습] [--ticks id,id:auto]   창을 그림으로 뽑음 (화면에는 안 뜸)
 ///   --homework-look [--seconds 30] [--ld-dir 폴더] [--items arena_ticket:1]   일일 숙제 대신 사기를 **누르지 않고** 돌려 봄 (창과 같은 조립 · 잠금 · 점검 · 글자 읽기 뒤 지금 화면과 갈 길만)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 ///   --chat-check                   채팅: 이전 버전 입력기 값 · 다시 시작 기다림 · 에뮬레이터 창 · 저장한 발송 버튼 자리 판단 (**누르지 않음** · 키보드 훅 안 걺 · 레지스트리 안 씀)
 ///   --chat-ime-test                채팅: 입력기 스위치 쓰기 · 읽기 · 지우기를 시험 키(HKCU\Software\SxsHelperTest)에서만 해 봄 (진짜 값은 안 건드림)
 ///   --map-check 폴더               창을 **진짜로 띄워** 채집 지도 자료를 사이트에서 받아 그리고, 진짜 마우스로 휠 · 끌기 · 누르기를 해 보며 화면을 찍음
+///   --window-check 폴더            창을 **진짜로 띄워** 진짜 마우스로 크기 바꾸기 · 최대화 · 작은 창을 해 봄 (매크로는 가짜)
 ///   --click-chat                   채팅: 화면에 안 뜨는 창의 스위치 · 지정 · 지우기 단추를 가짜 채팅으로 눌러 봄
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
 /// </summary>
-internal static class Headless
+internal static partial class Headless
 {
     private static string? _outFile;
 
@@ -61,6 +62,7 @@ internal static class Headless
                 case "--chat-ime-test": code = ChatImeTest(); return true;
                 case "--click-chat": code = ClickChat(); return true;
                 case "--map-check": code = MapCheck(args); return true;
+                case "--window-check": code = WindowCheck(args); return true;
                 default: return false;
             }
         }
@@ -178,6 +180,7 @@ internal static class Headless
         {
             window.Width = Math.Clamp(width, 400, 4000);
             window.Height = Math.Clamp(height, 300, 4000);
+            window.FitLayout(window.Width - 28, window.Height - 28);        // 둘레 14 는 그림자 자리
         }
         if (page == "settings") window.ShowSettingsPage();
         if (page == "chat")
@@ -220,8 +223,9 @@ internal static class Headless
         }
         window.Refresh();
 
-        var root = (FrameworkElement)window.Content;
-        var size = new Size(window.Width, window.Height);
+        Window shown = page == "mini" ? window.MakeMini() : window;
+        var root = (FrameworkElement)shown.Content;
+        var size = new Size(shown.Width, shown.Height);
         root.Measure(size);
         root.Arrange(new Rect(size));
         root.UpdateLayout();

@@ -81,8 +81,6 @@ public partial class MainWindow : Window
         DataPathText.ToolTip = AppPaths.DataRoot;
         ShowUpdatedBanner(settings.LastRunVersion, flow.CurrentVersion);
 
-        TitleBar.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
-        Brand.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
         CloseBtn.Click += (_, _) => Close();
         BannerClose.Click += (_, _) => UpdatedBanner.Visibility = Visibility.Collapsed;
@@ -104,7 +102,6 @@ public partial class MainWindow : Window
             if (Dispatcher.CheckAccess()) RenderUpdate();
             else Dispatcher.BeginInvoke(RenderUpdate);
         };
-        SourceInitialized += (_, _) => FitToScreen();
         if (ScreenText.Parent is FrameworkElement titleBox) titleBox.SizeChanged += (_, e) => { if (e.WidthChanged) FitTitle(); };
         Loaded += async (_, _) =>
         {
@@ -173,6 +170,10 @@ public partial class MainWindow : Window
                 RenderMacro();
             });
         };
+
+        InitLayout();
+        InitMini();
+        Closing += (_, _) => KeepPlace();
 
         ShowPage();
         RenderUpdate();
@@ -248,6 +249,12 @@ public partial class MainWindow : Window
                 NavDungeon.RaiseEvent(click);
                 break;
             case "settings": NavSettings.IsChecked = true; break;
+            case "mini": MiniBtn.RaiseEvent(click); break;
+            case "max": MaxBtn.RaiseEvent(click); break;
+            case "mini-toggle":
+                MiniToggle.IsChecked = MiniToggle.IsChecked != true;
+                MiniToggle.RaiseEvent(click);
+                break;
             case "map": NavMap.IsChecked = true; break;
             case var map when map.StartsWith("gather:", StringComparison.Ordinal): PressGather(map[7..]); break;
             case "map-site": MapTabSite.IsChecked = true; break;
@@ -358,16 +365,6 @@ public partial class MainWindow : Window
         ScreenText.MaxHeight = oneLine ? 32 : 54;
         if (!string.Equals(Korean.Plain(ScreenText.Text), _title, StringComparison.Ordinal)) ScreenText.Text = _title;
         ScreenText.ToolTip = _title;
-    }
-
-    /// <summary>화면이 작으면 창을 그만큼 줄인다 (설정 칸은 굴러가고 기록 칸은 줄어든다).</summary>
-    private void FitToScreen()
-    {
-        var area = SystemParameters.WorkArea;
-        if (Height > area.Height - 8) Height = Math.Max(460, area.Height - 8);
-        if (Width > area.Width - 8) Width = Math.Max(860, area.Width - 8);
-        Left = area.Left + (area.Width - Width) / 2;
-        Top = area.Top + (area.Height - Height) / 2;
     }
 
     private void ShowPage()
@@ -835,7 +832,8 @@ public partial class MainWindow : Window
             false => (Korean.Josa(name, "이", "가") + " 꺼져 있어요", (Brush)FindResource("Orange")),
             null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 설정에서 폴더를 골라 주세요", (Brush)FindResource("Gray")),
         };
-        LdText.ToolTip = !checking && problem.Length > 0 ? problem : null;
+        // 좁아서 글자가 숨으면 점에 마우스를 올려서 본다
+        EmuPanel.ToolTip = LdText.Text + (!checking && problem.Length > 0 ? "\n" + problem : "");
     }
 
     // ───── 블랙리스트 화면 (던전에서 한 단계 들어간 화면) ─────
@@ -1326,7 +1324,7 @@ public partial class MainWindow : Window
         PillText.Text = view.Pill;
         RailDot.Fill = dot;
         RailText.Text = view.Pill;
-        RailText.ToolTip = view.Pill;
+        RailBox.ToolTip = view.Pill;
         SetTitle(view.Title);
         ScreenSub.Text = view.Sub;
         ScreenSub.ToolTip = view.Sub.Length > 0 ? view.Sub : null;
@@ -1350,6 +1348,9 @@ public partial class MainWindow : Window
         StartBtn.Content = s.Running ? "멈추기" : "시작하기";
         StartBtn.Style = (Style)FindResource(s.Running ? "BtnStop" : "BtnPri");
         StartBtn.IsEnabled = s.Running ? !s.StopAsked : ready;
+
+        _miniView = MiniViews.Of(s, view, PickedLabel() ?? "", StartBtn.IsEnabled);
+        RenderMini();
 
         AppendLog(s);
         RenderMap(s);

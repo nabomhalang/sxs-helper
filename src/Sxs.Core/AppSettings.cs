@@ -37,6 +37,9 @@ public sealed record AppSettings
     /// <summary>채집 지도에서 끈 재료 갈래 (쉼표로 · 비어 있으면 다 켬).</summary>
     public string GatherOff { get; init; } = "";
 
+    /// <summary>창 크기 · 자리 · 작은 창.</summary>
+    public Layout.WindowSettings Window { get; init; } = new();
+
     /// <summary>LD플레이어가 깔린 폴더 (ld.exe 가 있는 곳). 비어 있으면 기본 자리(<see cref="DefaultLdDir"/>).</summary>
     public string? LdDir { get; init; }
 
