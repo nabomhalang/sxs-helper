@@ -429,6 +429,7 @@ public partial class MainWindow
         var fresh = HomeworkTodo.For(_today, Clock(), table.ResetHour);
         if (ReferenceEquals(fresh, _today)) return;
         _today = fresh;
+        SaveToday();
         if (render) RenderHomework();
     }
 

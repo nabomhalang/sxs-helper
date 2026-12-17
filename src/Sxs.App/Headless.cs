@@ -584,8 +584,12 @@ internal static class Headless
                 now = new DateTime(2026, 12, 13, 7, 59, 0);
                 window.CheckHomeworkDay();
                 Hw("todo-before-reset", "", "ticks=[arena_ticket]");
-                now = new DateTime(2026, 12, 13, 9, 10, 0);       // 다음 날 08시가 지났다 (창은 켜 둔 채)
-                window.CheckHomeworkDay();
+                now = new DateTime(2026, 12, 13, 9, 10, 0);       // 다음 날 08시가 지났다 (창은 켜 둔 채) → 창의 시계가 스스로 풀 때까지 기다린다
+                var waited = System.Diagnostics.Stopwatch.StartNew();
+                Pump(TimeSpan.FromSeconds(40), () => window.DescribeHomework().Contains("ticks=[]", StringComparison.Ordinal));
+                bool emptied = HomeworkTodo.Load(todayFile, now, files.Homework.ResetHour) is { Ticks.Count: 0 } && File.ReadAllText(todayFile).Contains("2026-12-13", StringComparison.Ordinal);
+                if (!emptied) failed++;
+                Say($"{(emptied ? "" : "FAIL ")}reset by itself after {waited.Elapsed.TotalSeconds:0}s");
                 Hw("todo-after-reset", "", "ticks=[]", "todo=0/15", "marks=[]", "card=blocked", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
                 var hw = store.Load().Homework;
                 bool hwSaved = !hw.Guild && hw.Options?.GetValueOrDefault("guild_tool") == "gold" && hw.Counts?.GetValueOrDefault("realm_monster") == 4
