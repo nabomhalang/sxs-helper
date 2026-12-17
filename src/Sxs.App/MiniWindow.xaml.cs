@@ -62,15 +62,13 @@ public partial class MiniWindow : Window
             _moved = false;
             Card.CaptureMouse();
         };
-        Card.MouseMove += (_, _) =>
+        Card.MouseMove += (_, _) => Follow(WindowFrame.Mouse());
+        Card.MouseLeftButtonUp += (_, _) =>
         {
-            if (_grab is not { } grab) return;
-            var (x, y) = InWindowUnits(WindowFrame.Mouse());
-            if (!_moved && Math.Abs(x - grab.X - Left) < 3 && Math.Abs(y - grab.Y - Top) < 3) return;       // 누르다 손이 조금 떨린 것
-            _moved = true;
-            (Left, Top) = (x - grab.X, y - grab.Y);
+            // 창이 같이 움직여서 창 안의 마우스 자리가 그대로면 WPF 가 움직임을 안 알릴 때가 있다 → 뗀 자리에 한 번 더 맞춘다
+            Follow(WindowFrame.MouseThen());
+            Card.ReleaseMouseCapture();
         };
-        Card.MouseLeftButtonUp += (_, _) => Card.ReleaseMouseCapture();
         Card.LostMouseCapture += (_, _) =>
         {
             bool moved = _moved && _grab is not null;
@@ -116,6 +114,16 @@ public partial class MiniWindow : Window
         ActBtn.IsEnabled = view.CanPress;
         ActBtn.ToolTip = view.Action;
         AutomationProperties.SetName(ActBtn, view.Action);
+    }
+
+    /// <summary>끄는 중이면 잡은 자리가 마우스 밑에 오게 옮긴다.</summary>
+    private void Follow((int X, int Y) mouse)
+    {
+        if (_grab is not { } grab) return;
+        var (x, y) = InWindowUnits(mouse);
+        if (!_moved && Math.Abs(x - grab.X - Left) < 3 && Math.Abs(y - grab.Y - Top) < 3) return;       // 누르다 손이 조금 떨린 것
+        _moved = true;
+        (Left, Top) = (x - grab.X, y - grab.Y);
     }
 
     private (double X, double Y) InWindowUnits((int X, int Y) at)
