@@ -1,6 +1,7 @@
 # 맥 판 (src/Sxs.Desktop + mac/): 시험 → 단추 점검 → .app 으로 묶기 → 켜지는지 · 글자 읽기 · 창 그림.
 # v0.10.0-beta.1 꼴 태그면 윈도우 설치 파일도 같이 묶어서, 둘 다 통과했을 때만 「시험판(pre-release)」 으로 Releases 에 올린다.
 # 시험판은 「가장 새 릴리스」 가 되지 않는다 → 정식판을 쓰는 윈도우 앱의 업데이트 확인에는 안 잡힌다.
+# 정식판(v0.10.0)은 release.yml 이 이 파일의 mac 일감을 불러서 같은 점검을 거친 묶음을 쓴다.
 name: mac
 
 on:
@@ -11,12 +12,18 @@ on:
   pull_request:
     paths: ['mac/**', 'src/Sxs.Desktop/**', 'src/Sxs.Core/**', 'data/**', '.github/workflows/mac.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: 묶을 버전 (예 0.10.0)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: mac-${{ github.ref }}
+  group: mac-${{ inputs.version }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -34,13 +41,17 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: 버전 정하기 (시험판 태그면 v 를 뗀 것 · 아니면 0.0.0-ci.번호)
+      - name: 버전 정하기 (release.yml 이 부르면 받은 것 · 시험판 태그면 v 를 뗀 것 · 아니면 0.0.0-ci.번호)
         env:
+          GIVEN: ${{ inputs.version }}
           REF_TYPE: ${{ github.ref_type }}
           TAG: ${{ github.ref_name }}
         run: |
           version="0.0.0-ci.$GITHUB_RUN_NUMBER"
-          if [ "$REF_TYPE" = tag ]; then
+          if [ -n "$GIVEN" ]; then
+            version="$GIVEN"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "버전이 1.2.3 꼴이 아니에요: $version"; exit 1; }
+          elif [ "$REF_TYPE" = tag ]; then
             version="${TAG#v}"
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || { echo "태그가 v1.2.3-beta.1 꼴이 아니에요: $TAG"; exit 1; }
             test -f "release-notes/$version.md" || { echo "release-notes/$version.md 가 없어요. 바뀐 점을 먼저 적어 주세요"; exit 1; }
@@ -156,7 +167,7 @@ jobs:
 
   # 시험판 태그에서만: 윈도우 설치 파일 (release.yml 과 같은 방법 · 지난 판과의 차이 묶음은 안 만든다)
   win:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && !inputs.version
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -212,7 +223,7 @@ jobs:
 
   # 시험판 태그에서만: 둘 다 통과한 바로 그 묶음들을 올린다
   beta:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && !inputs.version
     needs: [mac, win]
     runs-on: ubuntu-latest
     permissions:

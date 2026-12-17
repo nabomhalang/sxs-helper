@@ -1,10 +1,17 @@
-# v1.2.3 꼴 태그를 올리면: 시험 → 묶기 → 설치 파일 · 업데이트 묶음을 만들어 Releases 에 올린다.
+# v1.2.3 꼴 태그를 올리면: 맥 점검 · 묶기(mac.yml) → 윈도우 시험 · 묶기 · 설치 파일 → 둘 다 통과했을 때만 한 릴리스로 올린다.
 # 앱은 이 Releases 를 보고 새 버전이 나왔는지 안다.
 name: release
 
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  # 태그를 올리기 전에 돌려 보기: 올리는 것만 빼고 다 한다
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 만들어 볼 버전 (예 0.10.0 · 올리지는 않아요)
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -25,8 +32,40 @@ env:
   VPK_RUNTIME: win-x64
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 버전 정하기 (태그에서 v 를 뗀 것)
+        id: ver
+        env:
+          GIVEN: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+        run: |
+          version="${GIVEN#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "버전이 1.2.3 꼴이 아니에요: $GIVEN"; exit 1; }
+          test -f "release-notes/$version.md" || { echo "release-notes/$version.md 가 없어요. 바뀐 점을 먼저 적어 주세요"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  mac:
+    needs: version
+    # 부르는 파일 안의 시험판 일감(여기서는 안 돈다)이 바라는 권한까지 열어 둬야 시작된다
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/mac.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
   release:
+    needs: [version, mac]
     runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -34,26 +73,19 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: 버전 정하기 (태그에서 v 를 뗀 것)
+      - name: 묶는 도구(vpk) 버전 — 앱에 든 Velopack 과 같은 것
         id: ver
         shell: pwsh
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
-          $version = $env:TAG.TrimStart('v')
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "태그가 v1.2.3 꼴이 아니에요: $env:TAG" }
-          if (-not (Test-Path "release-notes/$version.md")) { throw "release-notes/$version.md 가 없어요. 바뀐 점을 먼저 적어 주세요" }
-          # 묶는 도구(vpk)는 앱에 든 Velopack 과 같은 버전을 쓴다
           $velopack = (Select-Xml -Path src/Sxs.App/Sxs.App.csproj -XPath "//PackageReference[@Include='Velopack']").Node.Version
           if (-not $velopack) { throw 'Sxs.App.csproj 에서 Velopack 버전을 못 찾았어요' }
-          "version=$version" >> $env:GITHUB_OUTPUT
           "velopack=$velopack" >> $env:GITHUB_OUTPUT
 
       - name: 시험
         run: dotnet test -c Release
 
       - name: 윈도우용으로 묶기 (.NET 을 같이 넣음)
-        run: dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained -p:Version=${{ steps.ver.outputs.version }} -o publish
+        run: dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained -p:Version=${{ env.VERSION }} -o publish
 
       - name: 묶는 도구 깔기
         run: dotnet tool install -g vpk --version ${{ steps.ver.outputs.velopack }}
@@ -64,12 +96,10 @@ jobs:
         run: vpk download github --repoUrl $env:REPO_URL --channel win --token $env:GITHUB_TOKEN
 
       - name: 설치 파일 · 업데이트 묶음 만들기
-        run: vpk pack --packVersion ${{ steps.ver.outputs.version }} --packDir publish --icon assets/app.ico --releaseNotes release-notes/${{ steps.ver.outputs.version }}.md
+        run: vpk pack --packVersion ${{ env.VERSION }} --packDir publish --icon assets/app.ico --releaseNotes release-notes/${{ env.VERSION }}.md
 
       - name: 이번 버전 묶음 안 파일 이름이 전부 영어인지 보기
         shell: pwsh
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $bad = @()
@@ -82,7 +112,48 @@ jobs:
           Get-ChildItem Releases | Format-Table Name, Length
           if ($bad) { $bad; throw '묶음 안에 영어가 아닌 파일 이름이 있어요' }
 
-      - name: Releases 에 올리기
+      - name: 단추 점검 · 묶인 버전
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'click.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-black', '--out', $out -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $out; throw "단추 점검 실패 ($($p.ExitCode))" }
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--version', '--out', $out -Wait -PassThru
+          Get-Content $out
+          if (-not (Select-String -Path $out -SimpleMatch $env:VERSION -Quiet)) { throw '버전이 달라요' }
+
+      - name: 위에서 점검한 맥 묶음 받기 (늘 같은 이름으로 → 「가장 새 정식판」 주소가 안 바뀐다 · 앱은 끝이 -mac.zip 인 것을 찾는다)
+        uses: actions/download-artifact@v8
+        with:
+          name: SxsHelper-mac
+          path: mac-out
+
+      - name: 올릴 글 (release-notes/page.md 틀에 바뀐 점을 끼운다 · 윈도우 알림 창에는 바뀐 점만 보인다)
+        shell: pwsh
+        run: |
+          Copy-Item "mac-out/SxsHelper-$env:VERSION-mac.zip" SxsHelper-mac.zip
+          $page = Get-Content release-notes/page.md -Raw -Encoding utf8
+          $notes = (Get-Content "release-notes/$env:VERSION.md" -Raw -Encoding utf8).Trim()
+          $page.Replace('__FILES__', "$env:REPO_URL/releases/download/v$env:VERSION").Replace('__NOTES__', $notes) | Set-Content body.md -Encoding utf8NoBOM -NoNewline
+          Get-Content body.md -Encoding utf8
+          Get-Item SxsHelper-mac.zip | Format-Table Name, Length
+
+      - name: 윈도우 파일을 초안으로 올리기 (아직 아무에게도 안 보인다)
+        if: github.ref_type == 'tag'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: vpk upload github --repoUrl $env:REPO_URL --channel win --token $env:GITHUB_TOKEN --publish --releaseName v${{ steps.ver.outputs.version }} --tag v${{ steps.ver.outputs.version }}
+        run: vpk upload github --repoUrl $env:REPO_URL --channel win --token $env:GITHUB_TOKEN --releaseName v${{ env.VERSION }} --tag v${{ env.VERSION }}
+
+      - name: 맥 파일까지 붙이고 공개하기
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "v$env:VERSION" SxsHelper-mac.zip
+          if ($LASTEXITCODE) { throw '맥 파일을 못 붙였어요 (초안은 그대로 있어요)' }
+          gh release edit "v$env:VERSION" --draft=false --latest --title "$env:VERSION (윈도우 · 맥)" --notes-file body.md
+          if ($LASTEXITCODE) { throw '공개하지 못했어요 (초안은 그대로 있어요)' }
+          gh release view "v$env:VERSION"
