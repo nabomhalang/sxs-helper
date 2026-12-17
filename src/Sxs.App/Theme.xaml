@@ -23,6 +23,7 @@
   <SolidColorBrush x:Key="StopBg" Color="#33FF453A"/>
   <SolidColorBrush x:Key="Orange" Color="#FF9F0A"/>
   <SolidColorBrush x:Key="CalcPink" Color="#FF8AB4"/>
+  <SolidColorBrush x:Key="Clear" Color="Transparent"/>
   <SolidColorBrush x:Key="Gray" Color="#8E8E96"/>
   <!-- 이름 그림 칩 (어두운 판 · 옅은 테두리) -->
   <SolidColorBrush x:Key="Shot" Color="#0D0D0F"/>
