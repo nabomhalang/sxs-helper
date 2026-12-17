@@ -40,7 +40,7 @@ public static class CalcViews
 {
     private const double TooLong = 24 * 365 * 5;
 
-    public const string PlaceholderDate = "예: 11-21";
+    public const string PlaceholderDate = "예: 10-05";
     public const string ExpFoot = "새 던전 · 시즌이 열리는 날은 「서버 일정」 에 서버가 열린 날을 적으면 같이 보여요.";
     public const string ServerFoot = "날짜는 먼저 열린 글로벌 서버의 순서로 셈한 거예요. 서버를 합칠 때 며칠 달라질 수 있으니 게임 안의 남은 시간을 먼저 봐 주세요. 시즌 3부터의 던전 이름은 한국 서버에 열린 뒤에 적을게요.";
     public const string StarFoot = "한 칸에 레벨 하나만 적으면 평균으로 셈해요. 칸마다 적으면(예: 110 112 115 113 118) 더 정확해요.";
@@ -152,7 +152,7 @@ public static class CalcViews
         var today = DateOnly.FromDateTime(now);
         if (s.Open.Trim().Length == 0)
             return new(false, false, "내 서버가 언제 열렸나요?", "캐릭터를 만든 날이 아니라 서버가 열린 날을 적어 주세요", []);
-        if (CalcText.Date(s.Open, today) is not { } open) return new(false, true, "날짜를 못 읽었어요", "「11-21」 이나 「2026-11-21」 처럼 적어 주세요", []);
+        if (CalcText.Date(s.Open, today) is not { } open) return new(false, true, "날짜를 못 읽었어요", "「10-05」 이나 「2026-10-05」 처럼 적어 주세요", []);
         if (open > today) return new(false, true, "아직 안 온 날이에요", "서버가 열린 날을 적어 주세요", []);
 
         var days = new ServerDays(table, open);

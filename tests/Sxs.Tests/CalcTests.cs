@@ -81,14 +81,14 @@ public sealed class CalcTests
     public void 못_읽는_숫자(string? text) => Assert.Null(CalcText.Number(text));
 
     [Theory]
-    [InlineData("2026-11-21", "2026-11-21")]
-    [InlineData("2026.11.21.", "2026-11-21")]
-    [InlineData("2026년 11월 21일", "2026-11-21")]
-    [InlineData("20261121", "2026-11-21")]
-    [InlineData("11-21", "2026-11-21")]
-    [InlineData("11/21", "2026-11-21")]
-    [InlineData("11월 21일", "2026-11-21")]
-    [InlineData("1121", "2026-11-21")]
+    [InlineData("2026-10-05", "2026-10-05")]
+    [InlineData("2026.10.05.", "2026-10-05")]
+    [InlineData("2026년 10월 5일", "2026-10-05")]
+    [InlineData("20261005", "2026-10-05")]
+    [InlineData("10-05", "2026-10-05")]
+    [InlineData("10/5", "2026-10-05")]
+    [InlineData("10월 5일", "2026-10-05")]
+    [InlineData("1005", "2026-10-05")]
     [InlineData("12-12", "2026-12-12")]
     [InlineData("12-25", "2025-12-25")]       // 아직 안 온 날이면 지난해
     [InlineData("13-01", null)]

@@ -52,7 +52,7 @@ public static partial class CalcText
         return values;
     }
 
-    /// <summary>날짜: 「2026-11-21」 「11/21」 「11월 21일」 「1121」. 해를 안 적으면 오늘까지의 가장 가까운 그날. 못 읽으면 null.</summary>
+    /// <summary>날짜: 「2026-10-05」 「10/5」 「10월 5일」 「1005」. 해를 안 적으면 오늘까지의 가장 가까운 그날. 못 읽으면 null.</summary>
     public static DateOnly? Date(string? text, DateOnly today)
     {
         string s = (text ?? "").Trim();
