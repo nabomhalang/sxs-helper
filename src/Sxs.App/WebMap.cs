@@ -118,6 +118,13 @@ internal sealed class WebMap : IMapWeb, IDisposable
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;       // 위치 · 알림 · 마이크 …
         core.DownloadStarting += (_, e) => e.Cancel = true;
         core.SourceChanged += (_, _) => Changed?.Invoke();
+        // 글이 오면 바로 보여 준다 (그림 · 광고 하나가 안 와도 지도는 쓸 수 있다)
+        core.DOMContentLoaded += async (_, _) =>
+        {
+            if (At is not { Scheme: "https" }) return;
+            await ScrollAsync();
+            Set(MapWebState.Ready);
+        };
         core.NavigationCompleted += async (_, e) =>
         {
             // 막은 링크 · 다른 주소로 갈아탄 것은 실패가 아니다
@@ -128,11 +135,7 @@ internal sealed class WebMap : IMapWeb, IDisposable
                 Set(MapWebState.Failed);
                 return;
             }
-            if (GatherMap.IsMap(At))
-            {
-                try { await _view.ExecuteScriptAsync(GatherMap.ScrollToMap); }
-                catch (Exception x) when (x is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
-            }
+            await ScrollAsync();
             Set(MapWebState.Ready);
         };
         core.ProcessFailed += (_, e) =>
@@ -141,6 +144,13 @@ internal sealed class WebMap : IMapWeb, IDisposable
             Problem = e.ProcessFailedKind.ToString();
             Set(MapWebState.Failed);
         };
+    }
+
+    private async Task ScrollAsync()
+    {
+        if (!GatherMap.IsMap(At)) return;
+        try { await _view.ExecuteScriptAsync(GatherMap.ScrollToMap); }
+        catch (Exception x) when (x is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
     }
 
     private void Fail(MapWebState state, Exception e)

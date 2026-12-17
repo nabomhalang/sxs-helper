@@ -106,6 +106,7 @@ internal static class Headless
                     found = (await web.RunAsync(GatherMap.Probe) ?? "?").Trim('"');
                 }
                 Say($"map {web?.State} at={web?.At} found=[{found}]");
+                Say($"map history {web?.History}");
                 Say(window.DescribeMapSite());
                 using (var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture", ["-x", args[1]])) await shot.WaitForExitAsync();
                 bool ok = GatherMap.ProbeOk(found);

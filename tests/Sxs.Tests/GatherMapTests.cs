@@ -58,4 +58,35 @@ public sealed class GatherMapTests
         Assert.Contains("브라우저로 열기", MapWebViews.Note(MapWebState.Missing).Sub);
         Assert.True(MapWebViews.Note(MapWebState.Idle).Cover);
     }
+
+    [Theory]
+    [InlineData("complete https://www.purrwikimania.com/gathering-map#map=12&show=refined", true)]
+    [InlineData("\"interactive https://www.purrwikimania.com/gathering-map\"", true)]
+    [InlineData("loading https://www.purrwikimania.com/gathering-map", false)]
+    [InlineData("seen https://www.purrwikimania.com/gathering-map", false)]       // 새로 고침 전의 옛 쪽
+    [InlineData("complete about:blank", false)]
+    [InlineData("complete https://example.com/", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void 글이_왔는지_쪽에_물어본다(string? answer, bool landed) => Assert.Equal(landed, MapWait.Landed(answer) is not null);
+
+    [Fact]
+    public void 소식이_없으면_한_번_더_부르고_그래도_없으면_그만둔다()
+    {
+        var wait = new MapWait();
+        var steps = new List<MapWaitStep>();
+        for (int ms = 0; ms <= 25_000; ms += 500) steps.Add(wait.Next(TimeSpan.FromMilliseconds(ms), null));
+        Assert.Equal(1, steps.Count(s => s == MapWaitStep.Again));
+        Assert.Equal(20, steps.IndexOf(MapWaitStep.Again));
+        Assert.Equal(MapWaitStep.GiveUp, steps[^1]);
+        Assert.Equal(1, steps.Count(s => s == MapWaitStep.GiveUp));
+    }
+
+    [Fact]
+    public void 다시_부른_뒤에_와도_보여_준다()
+    {
+        var wait = new MapWait();
+        Assert.Equal(MapWaitStep.Again, wait.Next(MapWait.Retry, "complete about:blank"));
+        Assert.Equal(MapWaitStep.Arrived, wait.Next(MapWait.Retry + MapWait.Every, "interactive https://www.purrwikimania.com/gathering-map"));
+    }
 }

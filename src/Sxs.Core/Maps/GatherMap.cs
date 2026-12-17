@@ -34,15 +34,21 @@ public static partial class GatherMap
     /// </summary>
     public const string ScrollToMap = """
         (function(){
-          var stop=false,n=0;
-          ['wheel','mousedown','touchstart','keydown'].forEach(function(e){addEventListener(e,function(){stop=true;},{once:true,passive:true,capture:true});});
+          var s=window.__sxsMap;
+          if(!s){
+            s=window.__sxsMap={stop:false,on:false,n:0};
+            ['wheel','mousedown','touchstart','keydown'].forEach(function(e){addEventListener(e,function(){s.stop=true;},{once:true,passive:true,capture:true});});
+          }
+          s.n=0;
+          if(s.on)return 'map';
           (function go(){
             var m=document.getElementById('gm_app');
-            if(stop||!m)return;
+            s.on=!s.stop&&!!m&&s.n++<16;
+            if(!s.on)return;
             m.scrollIntoView({behavior:'instant',block:'start'});
-            if(++n<16)setTimeout(go,200);
+            setTimeout(go,200);
           })();
-          return n>0?'map':'none';
+          return s.on?'map':'none';
         })()
         """;
 
