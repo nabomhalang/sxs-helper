@@ -8,6 +8,7 @@
 #   need        이 조각이 다 맞아야(평균 색 차이 6 이하) 이 화면: { file = 조각 파일, at = [왼쪽 위 x, y] }
 #   back        나가는 법: { tap = [x, y], to = 가는 화면 } 또는 { key = 안드로이드 키(4 = 뒤로), to = 가는 화면 }
 #   links       여기서 누르면 가는 화면 = 누를 자리 [x, y]
+#   marks       그 길의 단추가 늘 있는 것이 아닐 때: 이 조각이 보여야 누른다 (일일 숙제 사기가 본다)
 #   note        조사하며 적어 둔 말 (누르면 안 되는 것 등)
 
 zone_name = "노트"
@@ -16,19 +17,51 @@ zone_name = "노트"
 id = "note"
 name = "노트"
 need = [{ file = "note.png", at = [248, 1564] }]
-note = "「일일 던전」 카드 (260,400) 는 v4 던전 흐름"
+note = "「일일 던전」 카드 (260,400) → 목록. 던전 한 판은 screens.toml 이 맡고, 지도는 보상 횟수를 사러 들어가는 길만"
 
 [screens.links]
 character    = [90, 1530]
 home         = [450, 1530]
 guild        = [630, 1530]
 world        = [810, 1530]
+dungeon_list = [260, 400]
 stairs       = [710, 400]
 map_explore  = [260, 750]
 contest      = [260, 990]
 material     = [260, 1280]
 daily_event  = [710, 820]
 weekly_event = [710, 1230]
+
+[[screens]]
+id = "dungeon_list"
+name = "일일 던전 목록"
+need = [{ file = "dungeon_title.png", at = [40, 40] }, { file = "dungeon_tab.png", at = [330, 1500] }]
+back = { tap = [60, 1522], to = "note" }
+note = "카드는 어느 것이든 보상 횟수가 같이 세어진다 → 가운데 카드로"
+
+[screens.links]
+dungeon_room = [450, 790]
+
+[[screens]]
+id = "dungeon_room"
+name = "던전 화면"
+need = [{ file = "dungeon_title.png", at = [40, 40] }, { file = "dungeon_match.png", at = [480, 1345] }]
+back = { tap = [60, 1522], to = "dungeon_list" }
+note = "「일일 보상 수령 횟수: n/2 ⊕」 의 ⊕ = 횟수 구매 창. 다 쓴 날은 ⊕ 가 없다 · 「매칭」 안 누름"
+
+[screens.links]
+buy_dungeon = [644, 1291]
+
+[screens.marks]
+buy_dungeon = { file = "dungeon_plus.png", at = [628, 1274] }
+
+[[screens]]
+id = "buy_dungeon"
+name = "던전 보상 횟수 구매"
+layer = "popup"
+need = [{ file = "buy_dungeon.png", at = [266, 644] }]
+back = { tap = [285, 930], to = "dungeon_room" }
+note = "「구매」(614,930) · 「−」(153,803) · 「+」(746,803) 는 일일 숙제 사기에서만"
 
 [[screens]]
 id = "stairs"

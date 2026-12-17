@@ -14,6 +14,9 @@ public interface IUpdater
 
     string CurrentVersion { get; }
 
+    /// <summary>받아서 바꿔 끼우는 것까지 스스로 할 수 있나. false 면 창이 받는 곳만 열어 준다 (맥에서 앱 폴더에 쓸 수 없을 때).</summary>
+    bool CanReplace => true;
+
     /// <summary>새 버전이 없으면 null.</summary>
     Task<UpdateOffer?> CheckAsync(CancellationToken ct);
 
@@ -64,6 +67,8 @@ public sealed class UpdateFlow(IUpdater updater)
     public bool SheetOpen { get; private set; }
 
     public string CurrentVersion => updater.CurrentVersion;
+
+    public bool CanReplace => updater.CanReplace;
 
     /// <summary>앱이 바쁜가 (매크로가 도는 중). 바쁘면 바꿔 끼우기를 미룬다.</summary>
     public Func<bool> IsBusy { get; set; } = () => false;

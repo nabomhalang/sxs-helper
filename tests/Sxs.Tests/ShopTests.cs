@@ -54,6 +54,22 @@ public class ShopTextTests
     public void 숫자만이_아니면_못_읽음(string text) => Assert.Null(ShopText.Amount(text));
 
     [Theory]
+    [InlineData("일일 보상 수령 횟수: 2/2", 2)]
+    [InlineData("수령횟수:4/2", 4)]
+    [InlineData("횟수 0/2", 0)]
+    public void 던전_받을_횟수를_읽는다(string text, int value) => Assert.Equal(value, ShopText.Reward(text));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("오늘 보상 수령 횟수 사용 완료")]
+    [InlineData("4/2")]
+    [InlineData("수령 횟수: 4/3")]
+    [InlineData("수령 횟수: 14/2")]
+    [InlineData("수령 횟수: 4/2 4/2")]
+    [InlineData("수령 횟수: 4/21")]
+    public void 이상한_받을_횟수는_못_읽음(string text) => Assert.Null(ShopText.Reward(text));
+
+    [Theory]
     [InlineData("무료 기부", true)]
     [InlineData("무료기부", true)]
     [InlineData("기부", false)]
@@ -120,7 +136,7 @@ public sealed class ShopLayoutTests : IDisposable
     public void 들어_있는_자리_파일을_읽는다()
     {
         var l = ShopLayouts.Load(Paint.DataDir);
-        Assert.Equal(["buy", "dungeon_buy", "donate", "donate_confirm", "tool"], l.Dialogs.Select(d => d.Id));
+        Assert.Equal(["buy", "dungeon_buy", "dungeon_room", "donate", "donate_confirm", "tool"], l.Dialogs.Select(d => d.Id));
         Assert.Equal(["count", "price"], l.Dialog("buy")!.Read.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(ShopInk.Light, l.Dialog("buy")!.Field("price")!.Ink);
         Assert.NotNull(l.Dialog("donate")!.Field("free"));

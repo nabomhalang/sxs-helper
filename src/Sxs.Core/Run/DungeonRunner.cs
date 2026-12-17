@@ -158,6 +158,7 @@ public sealed class DungeonRunner
         int cancelTaps = 0;                         // 다른 던전 매칭 취소를 누른 횟수 (매칭 중 화면을 벗어나면 0)
         bool matchWrong = false;                    // 마지막으로 본 매칭 중 화면이 고른 곳이 아니었음 → 그 매칭이 잡히면 거절
         int unknownTitle = 0;                       // 던전 화면 제목을 못 알아본 횟수 (넘어가는 중일 수 있어 두 번 보고 움직임)
+        bool triedTab = false;                      // 모르는 제목에서 고른 난이도 탭을 눌러 봤나 (다음은 화살표)
         string lastAtlas = "";                      // 마지막으로 기록에 적은 지도 화면 (같은 화면이면 다시 안 적음)
         DateTime? claimAt = null;                   // 보상 수령: 마지막으로 「보상 수령」 을 누른 때 (이 뒤 ClaimConfirmSec 초 안에만 확인 창을 찾음)
         var claimWait = DateTime.MinValue;          //   이때까지는 「보상 수령」 을 다시 안 누름 (확인 창 · 「획득 완료」 가 뜰 시간)
@@ -524,7 +525,7 @@ public sealed class DungeonRunner
                 }
 
                 // 던전 화면인데 고른 곳이 아니면 한 걸음 (탭 · 화살표) 옮기고 다시 본다
-                if (row.Do != "dungeon" || combo is not null) unknownTitle = 0;
+                if (row.Do != "dungeon" || combo is not null) { unknownTitle = 0; triedTab = false; }
                 if (row.Do == "dungeon" && !table.IsTarget(combo))
                 {
                     lastTap = "";
@@ -542,7 +543,9 @@ public sealed class DungeonRunner
                         Log($"{Korean.Josa(table.Target.Shown, "을", "를")} {navLimit}번 넘겨도 못 찾아서 멈춰요 (잠겨 있거나 아직 없는 던전일 수 있어요)");
                         break;
                     }
-                    var step = table.NextStep(combo);
+                    // 모르는 제목은 고른 던전의 다른 난이도일 수 있다 (자료에 없는 난이도) → 고른 난이도 탭을 먼저 눌러 보고, 그래도 모르면 화살표
+                    triedTab = combo is null && !triedTab;
+                    var step = triedTab ? table.TabStep : table.NextStep(combo);
                     await Sleep(LogNormal(600, 0.4, 250, 1800), ct);
                     string how = await Tap(Must(step.Box, row, "넘길"), ct);
                     Log($"  {table.Target.Shown} 쪽으로 {step.Say} ({how})");

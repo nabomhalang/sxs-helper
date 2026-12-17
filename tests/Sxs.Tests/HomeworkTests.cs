@@ -60,7 +60,9 @@ public sealed class HomeworkTableTests : IDisposable
         Assert.Equal(new HomeworkBuy(BuyKind.Buy, "s", "d", "buy", (670, 874), (612, 1042), null, null, null, false), t.Item("x")!.Buy);
         var real = HomeworkTableTests.Real.Item("guild_donate")!.Buy!;
         Assert.Equal((BuyKind.Donate, "donate_confirm", (615, 920)), (real.Kind, real.Confirm, real.ConfirmOk!.Value));
-        Assert.Null(HomeworkTableTests.Real.Item("dungeon_extra")?.Buy);
+        var dungeon = HomeworkTableTests.Real.Item("dungeon_extra")!.Buy!;
+        Assert.Equal((BuyKind.Slide, (153, 803), "dungeon_room", false, true), (dungeon.Kind, dungeon.Minus!.Value, dungeon.Room, dungeon.Verified, dungeon.Open));
+        Assert.Null(HomeworkTableTests.Real.Item("guild_tool")?.Buy);
     }
 
     private const string Tiers = """
@@ -79,6 +81,7 @@ public sealed class HomeworkTableTests : IDisposable
     [InlineData("", "루나 숙제")]
     [InlineData(Item + "\n[paid.buy]\nkind = \"sell\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nbutton = [1, 2]", "kind")]
     [InlineData(Item + "\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nbutton = [1, 2]", "plus")]
+    [InlineData(Item + "\n[paid.buy]\nkind = \"slide\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nplus = [1, 2]\nbutton = [1, 2]", "minus")]
     [InlineData(Item + "\n[paid.buy]\nkind = \"donate\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"donate\"\nbutton = [1, 2]", "confirm")]
     [InlineData(Item + "\n[paid.buy]\nkind = \"buy\"\nscreen = \"s\"\ndialog = \"d\"\nread = \"buy\"\nplus = [1, 2]\nbutton = [1]", "button")]
     [InlineData(Item + "\n[[free]]\nid = \"x\"\nname = \"안 드는 것\"", "두 번")]
@@ -205,7 +208,7 @@ public sealed class HomeworkPlanTests
 
 public sealed class HomeworkAutoBuyTests
 {
-    private static readonly HomeworkTable T = HomeworkTableTests.Real;
+    private static readonly HomeworkTable T = HomeworkTables.Locked;
 
     [Fact]
     public void 처음엔_자동으로_사기가_다_꺼져_있다()
@@ -280,7 +283,7 @@ public sealed class HomeworkAutoBuyTests
 
 public sealed class HomeworkAutoViewTests
 {
-    private static readonly HomeworkTable T = HomeworkTableTests.Real;
+    private static readonly HomeworkTable T = HomeworkTables.Locked;
     private static readonly HomeworkSettings On = HomeworkPlan.SetAutoBuy(T, HomeworkPlan.ChooseTier(T, new HomeworkSettings(), "heavy"), "arena_ticket", true);
     private static readonly DateTime At = new(2026, 12, 12, 8, 30, 0);
 

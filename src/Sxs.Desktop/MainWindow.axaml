@@ -1,0 +1,1247 @@
+<Window x:Class="Sxs.Desktop.MainWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="소드 x 스태프 도우미" Width="1052" Height="792" MinWidth="480" MinHeight="460"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="-1" ExtendClientAreaChromeHints="PreferSystemChrome,OSXThickTitleBar"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}"
+        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource Ink}" UseLayoutRounding="True">
+  <!-- 맥: 빨 · 노 · 초 단추는 왼쪽 메뉴 판 위에 뜬다 (그 자리만큼 메뉴 판 위를 비운다). 최소화 · 닫기 단추는 따로 두지 않는다 -->
+  <Grid x:Name="Root">
+        <!-- ===== 본 화면: 왼쪽 메뉴 판 | 오른쪽 화면 (던전 · 설정 중 하나만 보임) ===== -->
+        <Grid x:Name="Body" Margin="7">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="204"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+
+          <!-- 왼쪽 메뉴 판: 창 안에 떠 있는 판. 이름 · 메뉴 · 에뮬레이터 · 매크로 상태 -->
+          <Border CornerRadius="13" BoxShadow="0 5 16 0 #4D000000">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#27272C" Offset="0"/>
+                <GradientStop Color="#202024" Offset="1"/>
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+          <Border CornerRadius="13" BorderBrush="#0EFFFFFF" BorderThickness="1" Padding="7,42,7,7">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <StackPanel x:Name="Brand" Background="Transparent" Margin="10,2,10,0">
+                <TextBlock Text="소드 x 스태프" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="Bold"/>
+                <TextBlock Text="도우미" Classes="Label" Margin="0,1,0,0"/>
+              </StackPanel>
+              <StackPanel x:Name="NavPanel" Grid.Row="1" Margin="0,18,0,0">
+                <RadioButton x:Name="NavDungeon" GroupName="nav" Theme="{StaticResource Nav}" IsChecked="True" AutomationProperties.Name="던전">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <Path Data="M4.5,16.5 V9.5 A5.5,5.5 0 0 1 15.5,9.5 V16.5 M3,16.5 H17 M10,11.5 V13.5" StrokeThickness="1.6" StrokeJoin="Round" StrokeLineCap="Round"
+                            Stroke="{Binding $parent[RadioButton].BorderBrush}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="던전" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavHomework" GroupName="nav" Theme="{StaticResource Nav}" AutomationProperties.Name="일일 숙제">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 달력에 체크 -->
+                      <Path Data="M4,5 H16 V16.5 H4 Z M4,8.5 H16 M7.5,3.5 V6 M12.5,3.5 V6 M7.5,12.6 L9.2,14.2 L12.6,10.9" StrokeThickness="1.6" StrokeJoin="Round" StrokeLineCap="Round"
+                            Stroke="{Binding $parent[RadioButton].BorderBrush}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="일일 숙제" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavMap" GroupName="nav" Theme="{StaticResource Nav}" AutomationProperties.Name="지도">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 접힌 지도 -->
+                      <Path Data="M3,5.5 L7.5,3.5 L12.5,5.5 L17,3.5 V14.5 L12.5,16.5 L7.5,14.5 L3,16.5 Z M7.5,3.5 V14.5 M12.5,5.5 V16.5" StrokeThickness="1.6" StrokeJoin="Round" StrokeLineCap="Round"
+                            Stroke="{Binding $parent[RadioButton].BorderBrush}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="지도" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavCalc" GroupName="nav" Theme="{StaticResource Nav}" AutomationProperties.Name="계산기">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 계산기 -->
+                      <Path Data="M5.5,3 H14.5 A1.5,1.5 0 0 1 16,4.5 V15.5 A1.5,1.5 0 0 1 14.5,17 H5.5 A1.5,1.5 0 0 1 4,15.5 V4.5 A1.5,1.5 0 0 1 5.5,3 Z M7,6.5 H13 M7.2,10.2 H7.3 M10,10.2 H10.1 M12.8,10.2 H12.9 M7.2,13.6 H7.3 M10,13.6 H10.1 M12.8,13.6 H12.9" StrokeThickness="1.6" StrokeJoin="Round" StrokeLineCap="Round"
+                            Stroke="{Binding $parent[RadioButton].BorderBrush}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="계산기" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavChat" GroupName="nav" Theme="{StaticResource Nav}" AutomationProperties.Name="채팅">
+                  <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <!-- 말풍선 -->
+                      <Path Data="M4.5,4 H15.5 A2,2 0 0 1 17.5,6 V12 A2,2 0 0 1 15.5,14 H9.5 L6,16.6 V14 H4.5 A2,2 0 0 1 2.5,12 V6 A2,2 0 0 1 4.5,4 Z M6.5,7.8 H13.5 M6.5,10.4 H11" StrokeThickness="1.6" StrokeJoin="Round" StrokeLineCap="Round"
+                            Stroke="{Binding $parent[RadioButton].BorderBrush}"/>
+                    </Canvas>
+                  </Viewbox>
+                    <TextBlock Text="채팅" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavSettings" GroupName="nav" Theme="{StaticResource Nav}" AutomationProperties.Name="설정">
+                  <Grid>
+                    <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18">
+                    <Canvas Width="20" Height="20">
+                      <Path Data="M3,5.5 H9.5 M13.5,5.5 H17 M9.5,5.5 A2,2 0 1 0 13.5,5.5 A2,2 0 1 0 9.5,5.5 M3,14.5 H6.5 M10.5,14.5 H17 M6.5,14.5 A2,2 0 1 0 10.5,14.5 A2,2 0 1 0 6.5,14.5" StrokeThickness="1.6" StrokeJoin="Round" StrokeLineCap="Round"
+                            Stroke="{Binding $parent[RadioButton].BorderBrush}"/>
+                    </Canvas>
+                  </Viewbox>
+                      <TextBlock Text="설정" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <!-- 새 버전이 나와 있으면 점 하나 -->
+                    <Ellipse x:Name="NavSettingsDot" Width="7" Height="7" Fill="{StaticResource AccentText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0"
+                             IsVisible="False" ToolTip.Tip="새 버전이 나왔어요"/>
+                  </Grid>
+                </RadioButton>
+              </StackPanel>
+
+              <StackPanel x:Name="EmuPanel" Background="Transparent" Grid.Row="3" Margin="10,0,8,0">
+                <!-- 메뉴가 아이콘만일 때: 화면 그림에 켜짐 점 -->
+                <Grid x:Name="EmuIcon" Width="26" Height="24" IsVisible="False">
+                  <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Canvas Width="20" Height="20">
+                      <Path Data="M4.5,4 H15.5 A1.5,1.5 0 0 1 17,5.5 V12 A1.5,1.5 0 0 1 15.5,13.5 H4.5 A1.5,1.5 0 0 1 3,12 V5.5 A1.5,1.5 0 0 1 4.5,4 Z M7.5,16.5 H12.5" Stroke="{StaticResource Muted}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
+                    </Canvas>
+                  </Viewbox>
+                  <Ellipse Width="8" Height="8" Fill="{Binding #LdDot.Fill}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                </Grid>
+                <TextBlock x:Name="EmuHead" Text="에뮬레이터" Foreground="{StaticResource Muted}" FontSize="11.5" FontWeight="SemiBold"/>
+                <TextBlock x:Name="EmuName" Text="MuMu 플레이어 Pro" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+                <Grid Margin="0,4,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Ellipse x:Name="LdDot" Width="7" Height="7" Fill="{StaticResource Gray}" VerticalAlignment="Top" Margin="0,5,7,0"/>
+                  <TextBlock x:Name="LdText" Grid.Column="1" Text="확인하는 중이에요" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap"/>
+                </Grid>
+              </StackPanel>
+              <!-- 다른 화면을 보고 있어도 매크로가 도는지 보이게 -->
+              <Border x:Name="RailBox" Grid.Row="4" Background="#3D000000" CornerRadius="9" Height="36" Padding="12,0" Margin="0,12,0,0">
+                <Grid VerticalAlignment="Center">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Ellipse x:Name="RailDot" Width="7" Height="7" Fill="{StaticResource Gray}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock x:Name="RailText" Grid.Column="1" Text="멈춰 있어요" Foreground="{StaticResource Ink}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+              </Border>
+            </Grid>
+          </Border>
+
+          <!-- 오른쪽 -->
+          <Grid x:Name="Pages" Grid.Column="1" Margin="24,8,16,8">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="66"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- 제목 줄: 여기를 잡고 창을 옮긴다 -->
+            <Grid x:Name="TitleBar" Background="Transparent">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <!-- 돌아가기: 블랙리스트처럼 한 단계 들어간 화면에서만 -->
+              <Button x:Name="BackBtn" Theme="{StaticResource ChromeBtn}" ToolTip.Tip="돌아가기" AutomationProperties.Name="돌아가기"
+                      VerticalAlignment="Top" Margin="0,2,12,0" IsVisible="False">
+                <Viewbox Width="14" Height="14">
+                  <Canvas Width="20" Height="20">
+                    <Path Data="M12.5,4.5 L7,10 L12.5,15.5" Stroke="{StaticResource Ink}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"/>
+                  </Canvas>
+                </Viewbox>
+              </Button>
+              <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="0,1,12,0">
+                <TextBlock x:Name="PageTitle" Text="던전" Foreground="{StaticResource Ink}" FontSize="24" FontWeight="Bold"/>
+                <TextBlock x:Name="SubTitle" Text="일일 던전" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <Button x:Name="MiniBtn" Grid.Column="2" VerticalAlignment="Top" Theme="{StaticResource ChromeBtn}" ToolTip.Tip="작은 창으로 · 맨 위에 떠 있어요" AutomationProperties.Name="작은 창">
+                <Viewbox Width="14" Height="14">
+                  <Canvas Width="20" Height="20">
+                    <Path Data="M16.5,8.5 V6 A1.8,1.8 0 0 0 14.7,4.2 H4.8 A1.8,1.8 0 0 0 3,6 V13.5 A1.8,1.8 0 0 0 4.8,15.3 H8" Stroke="{StaticResource Ink}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"/>
+                    <Path Data="M11.6,11.4 H16.6 A0.9,0.9 0 0 1 17.5,12.3 V15.2 A0.9,0.9 0 0 1 16.6,16.1 H11.6 A0.9,0.9 0 0 1 10.7,15.2 V12.3 A0.9,0.9 0 0 1 11.6,11.4 Z" Fill="{StaticResource Ink}"/>
+                  </Canvas>
+                </Viewbox>
+              </Button>
+            </Grid>
+
+            <!-- 방금 업데이트했다는 알림 (버전이 바뀐 뒤 처음 켰을 때만) -->
+            <Border x:Name="UpdatedBanner" Grid.Row="1" Margin="0,0,0,16" Background="{StaticResource AccentSoft}" CornerRadius="12" Padding="14,9,8,9" IsVisible="False">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                  <Canvas Width="20" Height="20">
+                    <Path Data="M4.5,10.5 L8.5,14.5 L15.5,6" Stroke="{StaticResource AccentText}" StrokeThickness="2.2" StrokeJoin="Round" StrokeLineCap="Round"/>
+                  </Canvas>
+                </Viewbox>
+                <TextBlock x:Name="UpdatedText" Grid.Column="1" Text="0.0.2 버전으로 업데이트했어요" Foreground="{StaticResource AccentText}" FontSize="13" FontWeight="SemiBold"
+                           Margin="9,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <Button x:Name="BannerClose" Grid.Column="2" Theme="{StaticResource BtnTintS}" Background="Transparent" Content="닫기"/>
+              </Grid>
+            </Border>
+
+            <!-- ===== 던전: 위 = 상태 띠(지금 상태 · 숫자 셋 · 버튼) / 아래 왼쪽 = 설정 · 오른쪽 = 기록 ===== -->
+            <ScrollViewer x:Name="PageDungeon" Grid.Row="2" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="DungeonBody">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="16"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+
+              <Border Classes="Group" CornerRadius="16" Padding="20,18">
+                <Grid x:Name="StatusSplit">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="28"/>
+                    <ColumnDefinition Width="348"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <Border x:Name="Pill" CornerRadius="12" Height="24" Padding="9,0,10,0" HorizontalAlignment="Left" Background="{StaticResource Fill}">
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="PillDot" Width="7" Height="7" Fill="{StaticResource Gray}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="PillText" Text="멈춰 있어요" Foreground="{StaticResource Ink}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ScreenText" Text="준비됐어요" Classes="BigTitle" Margin="0,12,0,0" TextTrimming="CharacterEllipsis" LineHeight="32" MaxHeight="32"/>
+                    <TextBlock x:Name="ScreenSub" Text="게임을 저택 · 노트 · 일일 던전 화면 중 아무 데나 두고 시작하기를 눌러 주세요" Foreground="{StaticResource Muted}" FontSize="13"
+                               Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <UniformGrid Columns="3">
+                      <StackPanel>
+                        <TextBlock Text="끝낸 바퀴" Classes="RowSub" Margin="0"/>
+                        <TextBlock x:Name="CyclesText" Text="0" Classes="StatValue"/>
+                      </StackPanel>
+                      <Border BorderBrush="{StaticResource Hair}" BorderThickness="1,0,0,0" Padding="14,0,0,0">
+                        <StackPanel>
+                          <TextBlock Text="지난 시간" Classes="RowSub" Margin="0"/>
+                          <TextBlock x:Name="ElapsedText" Text="0:00:00" Classes="StatValue"/>
+                        </StackPanel>
+                      </Border>
+                      <Border BorderBrush="{StaticResource Hair}" BorderThickness="1,0,0,0" Padding="14,0,0,0">
+                        <StackPanel>
+                          <TextBlock x:Name="BreakLabel" Text="다음 쉬는 시간" Classes="RowSub" Margin="0"/>
+                          <TextBlock x:Name="BreakText" Text="-" Classes="StatValue"/>
+                        </StackPanel>
+                      </Border>
+                    </UniformGrid>
+                    <Grid Margin="0,16,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                      </Grid.ColumnDefinitions>
+                      <Button x:Name="ProbeBtn" Theme="{StaticResource Btn}" Content="지금 화면 확인"/>
+                      <Button x:Name="StartBtn" Grid.Column="2" Theme="{StaticResource BtnPri}" Content="시작하기"/>
+                    </Grid>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Grid x:Name="DungeonSplit" Grid.Row="2">
+                <!-- 칸 폭은 WindowShape 가 정한다 (창 폭마다 다름) -->
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="404*" MinWidth="336" MaxWidth="404"/>
+                  <ColumnDefinition Width="20"/>
+                  <ColumnDefinition Width="368*" MinWidth="200"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- 설정 (창이 낮아서 다 안 보이면 이 칸만 굴러간다) -->
+                <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                 <StackPanel>
+                  <Grid x:Name="SettingsPanel">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="16"/>
+                      <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                    <!-- 던전 · 난이도: data\dungeons 를 읽어서 칸을 만든다 -->
+                    <Border Classes="Group">
+                      <StackPanel>
+                        <Border Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="던전" Classes="RowTitle" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Border Grid.Column="1" Classes="SegBox">
+                              <WrapPanel x:Name="DungeonGrid"/>
+                            </Border>
+                          </Grid>
+                        </Border>
+                        <Border Classes="RowLine"/>
+                        <Border Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="난이도" Classes="RowTitle" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Border Grid.Column="1" Classes="SegBox">
+                              <WrapPanel x:Name="DiffGrid"/>
+                            </Border>
+                          </Grid>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+
+                    <Border Classes="Group" Margin="0,16,0,0">
+                      <StackPanel>
+                        <Border Classes="Row">
+                          <Grid>
+                            <TextBlock Text="시간 제한" Classes="RowTitle" VerticalAlignment="Center"/>
+                            <Border Classes="SegBox">
+                              <StackPanel x:Name="HoursBox" Orientation="Horizontal">
+                                <RadioButton GroupName="h" Content="없음" Tag="0" Theme="{StaticResource Seg}"/>
+                                <RadioButton GroupName="h" Content="1시간" Tag="1" Theme="{StaticResource Seg}"/>
+                                <RadioButton GroupName="h" Content="2시간" Tag="2" Theme="{StaticResource Seg}" IsChecked="True"/>
+                                <RadioButton GroupName="h" Content="4시간" Tag="4" Theme="{StaticResource Seg}"/>
+                              </StackPanel>
+                            </Border>
+                          </Grid>
+                        </Border>
+                        <Border Classes="RowLine"/>
+                        <Border Classes="Row">
+                          <Grid>
+                            <TextBlock Text="바퀴 제한" Classes="RowTitle" VerticalAlignment="Center"/>
+                            <Border Classes="SegBox">
+                              <StackPanel x:Name="CyclesBox" Orientation="Horizontal">
+                                <RadioButton GroupName="c" Content="없음" Tag="0" Theme="{StaticResource Seg}" IsChecked="True"/>
+                                <RadioButton GroupName="c" Content="100" Tag="100" Theme="{StaticResource Seg}"/>
+                                <RadioButton GroupName="c" Content="200" Tag="200" Theme="{StaticResource Seg}"/>
+                                <RadioButton GroupName="c" Content="300" Tag="300" Theme="{StaticResource Seg}"/>
+                                <RadioButton x:Name="CX" GroupName="c" Content="직접" Tag="-1" Theme="{StaticResource Seg}"/>
+                              </StackPanel>
+                            </Border>
+                          </Grid>
+                        </Border>
+                        <StackPanel x:Name="CustomRow" IsVisible="False">
+                          <Border Classes="RowLine"/>
+                          <Border Classes="Row">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <TextBox x:Name="CustomCycles" Theme="{StaticResource Input}" Width="64" Height="30" MaxLength="4" Text="50" TextAlignment="Center" FontWeight="SemiBold"
+                                       AutomationProperties.Name="바퀴 수"/>
+                              <TextBlock Text="바퀴 돌고 멈춰요" Foreground="{StaticResource Ink}" FontSize="13" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                            </StackPanel>
+                          </Border>
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                    <Border Classes="Group">
+                      <StackPanel>
+                        <Border Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                              <TextBlock Text="중간중간 쉬기" Classes="RowTitle"/>
+                              <TextBlock Text="5~11바퀴마다 2~8분 쉬어요" Classes="RowSub" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox x:Name="BreakToggle" Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="True" VerticalAlignment="Center"
+                                      AutomationProperties.Name="중간중간 쉬기"/>
+                          </Grid>
+                        </Border>
+                        <Border Classes="RowLine"/>
+                        <Border Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                              <TextBlock Text="마지막에 따봉 주기" Classes="RowTitle"/>
+                              <TextBlock Text="결과 화면에서 같이 한 사람들에게 따봉을 눌러요" Classes="RowSub" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ThumbToggle" Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="True" VerticalAlignment="Center"
+                                      AutomationProperties.Name="마지막에 따봉 주기"/>
+                          </Grid>
+                        </Border>
+                        <Border Classes="RowLine"/>
+                        <Border Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                              <TextBlock Text="파트너 매칭도 수락" Classes="RowTitle"/>
+                              <TextBlock Text="사람이 적을 때 뜨는 파트너 매칭 · 끄면 거절해요" Classes="RowSub" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox x:Name="PartnerToggle" Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="True" VerticalAlignment="Center"
+                                      AutomationProperties.Name="파트너 매칭도 수락"/>
+                          </Grid>
+                        </Border>
+                        <Border Classes="RowLine"/>
+                        <!-- 처음엔 꺼져 있다: 보상 수령 횟수를 쓰는 일이라 사람이 켰을 때만 누른다 -->
+                        <Border Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                              <TextBlock Text="결과에서 보상 받기" Classes="RowTitle"/>
+                              <TextBlock Text="횟수가 남았으면 「보상 수령 → 확인」을 눌러요&#x0a;끄면 누르지 않고 기다려요" Classes="RowSub" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ClaimToggle" Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="False" VerticalAlignment="Center"
+                                      AutomationProperties.Name="결과에서 보상 받기"/>
+                          </Grid>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+                    </StackPanel>
+                  </Grid>
+
+                  <!-- 블랙리스트는 도는 중에도 고칠 수 있다 (매크로가 수락 화면마다 장부를 새로 읽음) — 그래서 잠기는 SettingsPanel 밖에 둔다 -->
+                  <Button x:Name="BlackBtn" Theme="{StaticResource RowButton}" Margin="0,16,0,0" ToolTip.Tip="블랙리스트 보기 · 고치기" AutomationProperties.Name="블랙리스트">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="블랙리스트" Classes="RowTitle"/>
+                        <TextBlock x:Name="BlackSub" Text="매칭된 사람 중 있으면 수락 대신 거절해요" Classes="RowSub" TextTrimming="CharacterEllipsis" ToolTip.Tip="매칭된 사람 중 있으면 수락 대신 거절해요"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="BlackCountText" Text="0명" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center"/>
+                        <Viewbox Width="14" Height="14" Margin="4,0,0,0">
+                          <Canvas Width="20" Height="20">
+                            <Path Data="M7.5,4.5 L13,10 L7.5,15.5" Stroke="{StaticResource Muted}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"/>
+                          </Canvas>
+                        </Viewbox>
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                 </StackPanel>
+                </ScrollViewer>
+
+                <!-- 기록 -->
+                <Grid Grid.Column="2">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                  </Grid.RowDefinitions>
+                  <Border Classes="Group" Padding="16,14,16,12">
+                    <Grid>
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                      </Grid.RowDefinitions>
+                      <Grid Margin="0,0,0,8">
+                        <TextBlock Text="기록" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="LogCount" Text="" Classes="Label" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                      <TextBlock x:Name="LogEmpty" Grid.Row="1" Text="시작하면 매크로가 한 일이 여기에 차례로 적혀요" Classes="Label" TextWrapping="Wrap" VerticalAlignment="Top"/>
+                      <ScrollViewer x:Name="LogScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="LogPanel"/>
+                      </ScrollViewer>
+                    </Grid>
+                  </Border>
+                  <TextBlock Grid.Row="1" x:Name="Footer" Text="창을 닫으면 매크로도 같이 멈춰요" Classes="Foot" Margin="14,12,14,0"/>
+                </Grid>
+              </Grid>
+            </Grid>
+            </ScrollViewer>
+
+            <!-- ===== 블랙리스트 (던전에서 한 단계 들어간 화면 · 제목 줄에 돌아가기) : 왼쪽 = 이름으로 추가 · 차단한 사람 / 오른쪽 = 최근 만난 사람 ===== -->
+            <ScrollViewer x:Name="PageBlack" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="BlackBody">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="388*" MinWidth="300" MaxWidth="388"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="380*" MinWidth="240"/>
+              </Grid.ColumnDefinitions>
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="20"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                  <TextBlock Text="이름으로 추가" Classes="GroupHead"/>
+                  <Border Classes="Group" Padding="16,12">
+                    <StackPanel>
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="BlackName" Theme="{StaticResource Input}" Height="36" MaxLength="20" AutomationProperties.Name="차단할 이름"/>
+                        <Button x:Name="BlackAdd" Grid.Column="1" Theme="{StaticResource BtnPri}" Content="추가" MinWidth="64" Padding="16,0" Margin="8,0,0,0"/>
+                      </Grid>
+                      <TextBlock x:Name="BlackMsg" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" IsVisible="False"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="게임에 보이는 이름 그대로 적어 주세요 · 글자 읽기가 한 글자쯤 틀려도 잡아요" Classes="Foot" Margin="4,9,4,0"/>
+                </StackPanel>
+                <Grid Grid.Row="2">
+                  <TextBlock Text="차단한 사람" Classes="GroupHead"/>
+                  <TextBlock x:Name="BlockedCount" Text="0명" Classes="GroupSide"/>
+                </Grid>
+                <Border x:Name="BlockedBox" Grid.Row="3" Classes="Group" VerticalAlignment="Top">
+                  <ScrollViewer x:Name="BlockedScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="BlockedPanel"/>
+                  </ScrollViewer>
+                </Border>
+              </Grid>
+              <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid>
+                  <TextBlock Text="최근 만난 사람" Classes="GroupHead"/>
+                  <TextBlock Text="수락 화면에서 본 사람 · 40명까지" Classes="GroupSide" Margin="96,0,4,7"/>
+                </Grid>
+                <DockPanel Grid.Row="1" VerticalAlignment="Top">
+                  <TextBlock DockPanel.Dock="Bottom" Text="이름 그림째로 맞춰서, 글자를 잘못 읽은 사람도 정확히 잡아요" Classes="Foot" Margin="4,9,4,0"/>
+                  <Border Classes="Group">
+                    <ScrollViewer x:Name="SeenScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                      <StackPanel x:Name="SeenPanel"/>
+                    </ScrollViewer>
+                  </Border>
+                </DockPanel>
+              </Grid>
+            </Grid>
+            </ScrollViewer>
+
+            <!-- ===== 일일 숙제: 왼쪽 = 과금 단계 · 숙제 줄(체크 · − n +) / 오른쪽 = 오늘 숙제 진행 · 대신 사기 · 루나 안 드는 숙제. 숙제 줄은 data\homework.toml 을 읽어 코드에서 만든다 ===== -->
+            <ScrollViewer x:Name="PageHomework" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="HomeworkBody">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="460*" MinWidth="336" MaxWidth="480"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="320*" MinWidth="200"/>
+              </Grid.ColumnDefinitions>
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Classes="SegBox" HorizontalAlignment="Stretch">
+                  <UniformGrid x:Name="TierGrid" Rows="1"/>
+                </Border>
+                <TextBlock x:Name="TierSub" Grid.Row="1" Classes="Label" Margin="12,8,12,0" TextTrimming="CharacterEllipsis"/>
+                <ScrollViewer x:Name="HwScroll" Grid.Row="2" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel x:Name="HwPanel"/>
+                </ScrollViewer>
+              </Grid>
+
+              <!-- 오른쪽 칸: 오늘 숙제(진행 · 남은 루나 · 묶음별) · 대신 하기 · 설명. 창이 낮으면 칸 전체가 굴러간다 -->
+              <ScrollViewer x:Name="HwSide" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid x:Name="HwSideBody">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                  <Border Classes="Group" CornerRadius="16" Padding="20,18,0,6">
+                    <StackPanel>
+                      <DockPanel Margin="0,0,20,0">
+                        <TextBlock x:Name="HwReset" DockPanel.Dock="Right" Classes="Label" Margin="10,0,0,0"/>
+                        <TextBlock Text="오늘 숙제" Classes="Label" TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+                      <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <TextBlock x:Name="HwDoneNum" Text="0" Foreground="{StaticResource Ink}" FontSize="32" FontWeight="Bold"/>
+                        <TextBlock x:Name="HwDoneOf" Text="/ 0" Foreground="{StaticResource Muted}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="6,0,0,5"/>
+                        <TextBlock x:Name="HwDoneWord" Text="했어요" Foreground="{StaticResource Muted}" FontSize="14" VerticalAlignment="Bottom" Margin="8,0,0,7"/>
+                      </StackPanel>
+                      <!-- 진행 막대: 한 것 * | 남은 것 * -->
+                      <Grid x:Name="HwBar" Height="6" Margin="0,8,20,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="0*"/>
+                          <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.ColumnSpan="2" CornerRadius="3" Background="{StaticResource Fill}"/>
+                        <Border x:Name="HwBarFill" CornerRadius="3" Background="{StaticResource Accent}"/>
+                      </Grid>
+                      <TextBlock x:Name="HwLeft" Classes="Label" Margin="0,9,20,10" TextWrapping="Wrap" LineHeight="17"/>
+                      <StackPanel x:Name="HwBreak"/>
+                    </StackPanel>
+                  </Border>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                  <!-- 대신 하기: 아래에서 고른 숙제를 한 번에 산다. 누르면 한 번 더 묻고(창 안에서), 사는 중엔 멈추기 -->
+                  <Border x:Name="HwAuto" Classes="Group" CornerRadius="16" Padding="20,16,20,16">
+                    <StackPanel>
+                      <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                          <Ellipse x:Name="HwAutoDot" Width="7" Height="7" Fill="{StaticResource Gray}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                          <TextBlock x:Name="HwAutoPill" Foreground="{StaticResource Ink}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="대신 하기" Classes="Label" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+                      <TextBlock x:Name="HwAutoTitle" Foreground="{StaticResource Ink}" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="22" MaxHeight="44" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock x:Name="HwAutoSub" Classes="Label" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="18" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                      <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="HwAutoGo" Theme="{StaticResource BtnPri}" Content="시작하기"/>
+                        <Button x:Name="HwAutoCancel" Grid.Column="1" Theme="{StaticResource Btn}" Content="취소" Margin="8,0,0,0" IsVisible="False"/>
+                      </Grid>
+                      <!-- 고르기: 전체 선택 + 대신 하는 흐름이 있는 숙제마다 한 줄. 단추 아래에 둔다 — 창이 낮아도 단추가 먼저 보이게 -->
+                      <StackPanel x:Name="HwPicks" Margin="0,12,0,0">
+                        <Border Height="1" Background="{StaticResource Hair}" Margin="0,0,0,4"/>
+                        <ContentControl x:Name="HwPickAllHost" Focusable="False"/>
+                        <Border Height="1" Background="{StaticResource Hair}" Margin="28,2,0,2"/>
+                        <StackPanel x:Name="HwPickRows"/>
+                        <TextBlock x:Name="HwPickFoot" Classes="Foot" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <StackPanel x:Name="HwAutoResults" Margin="0,14,0,0" IsVisible="False">
+                        <Border Height="1" Background="{StaticResource Hair}" Margin="0,0,0,10"/>
+                        <TextBlock x:Name="HwAutoHead" Classes="Label" Margin="0,0,0,2"/>
+                        <StackPanel x:Name="HwAutoLines"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock x:Name="HwNote" Classes="Foot" Margin="4,12,4,4"/>
+                  </StackPanel>
+                </Grid>
+              </ScrollViewer>
+            </Grid>
+            </ScrollViewer>
+
+            <!-- ===== 계산기: 경험치 | 서버 일정 | 최초의 별 (칸 · 줄은 MainWindow.Calc.cs 가 채운다) ===== -->
+            <ScrollViewer x:Name="PageCalc" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="CalcBody">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="30"/>
+                <RowDefinition Height="14"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <Border Classes="SegBox" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="CalcTabExp" GroupName="calctab" Theme="{StaticResource Seg}" Content="경험치" Padding="14,0" IsChecked="True" AutomationProperties.Name="경험치 계산기"/>
+                  <RadioButton x:Name="CalcTabServer" GroupName="calctab" Theme="{StaticResource Seg}" Content="서버 일정" Padding="14,0" AutomationProperties.Name="서버 일정"/>
+                  <RadioButton x:Name="CalcTabStar" GroupName="calctab" Theme="{StaticResource Seg}" Content="최초의 별" Padding="14,0" AutomationProperties.Name="최초의 별 계산기"/>
+                </StackPanel>
+              </Border>
+              <Button x:Name="CalcSiteBtn" Theme="{StaticResource BtnS}" Content="레딘위키" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="셈을 맞춰 본 곳을 브라우저로 열어요"/>
+
+              <TextBlock x:Name="CalcProblem" Grid.Row="2" Classes="Foot" IsVisible="False"/>
+
+              <Grid x:Name="CalcExp" Grid.Row="2">
+                <ScrollViewer x:Name="CalcExpLeft" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Classes="Group" Padding="16,10">
+                      <StackPanel x:Name="CalcExpForm"/>
+                    </Border>
+                    <TextBlock x:Name="CalcExpFoot" Classes="Foot" Margin="4,10,4,4"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="CalcExpRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Classes="Group" Padding="18,15">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcExpTitle" Foreground="{StaticResource Ink}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcExpSub" Classes="Label" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                      </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="CalcMarks" Margin="0,16,0,0">
+                      <TextBlock Text="새로 열리는 날의 예상 레벨" Classes="GroupHead"/>
+                      <Border Classes="Group" Padding="16,5">
+                        <StackPanel x:Name="CalcMarkRows"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="레벨별 표" Classes="GroupHead" Margin="4,16,0,7"/>
+                    <Border Classes="Group" Padding="6,5">
+                      <StackPanel x:Name="CalcExpRows"/>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+
+              <Grid x:Name="CalcServer" Grid.Row="2" IsVisible="False">
+                <ScrollViewer x:Name="CalcServerLeft" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Classes="Group" Padding="16,10">
+                      <StackPanel x:Name="CalcServerForm"/>
+                    </Border>
+                    <Border Classes="Group" Padding="18,15" Margin="0,12,0,0">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcServerTitle" Foreground="{StaticResource Ink}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcServerSub" Classes="Label" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                      </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="CalcNext" Margin="0,16,0,0">
+                      <TextBlock Text="다음에 열리는 것" Classes="GroupHead"/>
+                      <Border Classes="Group" Padding="16,5">
+                        <StackPanel x:Name="CalcNextRows"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="CalcServerFoot" Classes="Foot" Margin="4,10,4,4"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="CalcServerRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <StackPanel x:Name="CalcMonthBox">
+                      <Border Classes="Group" Padding="10,8,10,10">
+                        <StackPanel>
+                          <Grid Height="34" Margin="6,0,0,4">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                              <TextBlock x:Name="CalcMonthTitle" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                              <TextBlock Text="작은 숫자 = 며칠째" Classes="Label" FontSize="11" Margin="9,1,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <Button x:Name="CalcMonthPrev" Theme="{StaticResource Step}" AutomationProperties.Name="지난달" ToolTip.Tip="지난달">
+                                <Path Data="M6,1 L1,6 L6,11" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeJoin="Round" StrokeLineCap="Round"/>
+                              </Button>
+                              <Button x:Name="CalcMonthNow" Theme="{StaticResource BtnS}" Content="오늘" Margin="4,0"/>
+                              <Button x:Name="CalcMonthNext" Theme="{StaticResource Step}" AutomationProperties.Name="다음 달" ToolTip.Tip="다음 달">
+                                <Path Data="M1,1 L6,6 L1,11" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeJoin="Round" StrokeLineCap="Round"/>
+                              </Button>
+                            </StackPanel>
+                          </Grid>
+                          <UniformGrid x:Name="CalcWeek" Columns="7"/>
+                          <UniformGrid x:Name="CalcDays" Columns="7"/>
+                        </StackPanel>
+                      </Border>
+                      <Grid Margin="0,16,0,0">
+                        <TextBlock x:Name="CalcDayTitle" Classes="GroupHead"/>
+                        <TextBlock x:Name="CalcDaySub" Classes="GroupSide"/>
+                      </Grid>
+                      <Border Classes="Group" Padding="16,5">
+                        <StackPanel x:Name="CalcDayRows"/>
+                      </Border>
+                      <Border Height="16"/>
+                    </StackPanel>
+                    <StackPanel x:Name="CalcTimeline"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+
+              <Grid x:Name="CalcStar" Grid.Row="2" IsVisible="False">
+                <ScrollViewer x:Name="CalcStarLeft" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Classes="Group" Padding="16,10">
+                      <StackPanel x:Name="CalcStarForm"/>
+                    </Border>
+                    <TextBlock x:Name="CalcStarFoot" Classes="Foot" Margin="4,10,4,4"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="CalcStarRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Classes="Group" Padding="18,15">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcStarTitle" Foreground="{StaticResource Ink}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcStarSub" Classes="Label" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                        <Border Background="{StaticResource Fill}" CornerRadius="3" Height="6" Margin="0,13,0,0">
+                          <Border x:Name="CalcStarBar" Background="{StaticResource AccentRing}" CornerRadius="3" Height="6" Width="0" HorizontalAlignment="Left"/>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="다음 보상" Classes="GroupHead" Margin="4,16,0,7"/>
+                    <Border Classes="Group" Padding="18,14">
+                      <StackPanel>
+                        <TextBlock x:Name="CalcStarNext" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CalcStarNextSub" Classes="Label" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                        <WrapPanel x:Name="CalcStarWays" Margin="0,10,0,0"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="CalcStarHead" Classes="GroupHead" Margin="4,16,0,7"/>
+                    <Border Classes="Group" Padding="6,5">
+                      <StackPanel x:Name="CalcStarRows"/>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+            </Grid>
+            </ScrollViewer>
+
+            <!-- ===== 지도: 채집 지도 | 매크로가 아는 화면 ===== -->
+            <ScrollViewer x:Name="PageMap" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="MapBody">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="30"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="14"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <Border Classes="SegBox" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="MapTabSite" GroupName="maptab" Theme="{StaticResource Seg}" Content="채집 지도" Padding="16,0" IsChecked="True" AutomationProperties.Name="채집 지도"/>
+                  <RadioButton x:Name="MapTabScreens" GroupName="maptab" Theme="{StaticResource Seg}" Content="매크로가 아는 화면" Padding="16,0" AutomationProperties.Name="매크로가 아는 화면"/>
+                </StackPanel>
+              </Border>
+              <!-- 왕국 고르기 (지도를 받은 뒤 코드가 채운다) -->
+              <Border x:Name="GatherKingdomBox" Classes="SegBox" HorizontalAlignment="Right">
+                <StackPanel x:Name="GatherKingdoms" Orientation="Horizontal"/>
+              </Border>
+
+              <!-- 채집 지도: 왼쪽 = 지도(끌기 · 휠) / 오른쪽 = 재료 켜고 끄기 · 구역 -->
+              <Grid x:Name="MapSite" Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="14"/>
+                  <ColumnDefinition Width="254"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="GatherMapBox" Classes="Group" Background="#1B1B1F" ClipToBounds="True">
+                  <Grid>
+                    <Border x:Name="GatherSlot"/>
+                    <Border x:Name="GatherHead" Background="#E6222226" BorderBrush="{StaticResource Ring}" BorderThickness="1" CornerRadius="12" Padding="13,9" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top">
+                      <StackPanel Orientation="Horizontal">
+                        <StackPanel>
+                          <TextBlock x:Name="GatherTitle" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold"/>
+                          <TextBlock x:Name="GatherCount" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="GatherWhole" Theme="{StaticResource BtnS}" Content="전체 보기" VerticalAlignment="Center" Margin="14,0,0,0" IsVisible="False"/>
+                      </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="GatherZoom" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+                      <Button x:Name="GatherIn" Theme="{StaticResource MapBtn}" AutomationProperties.Name="크게" ToolTip.Tip="크게">
+                        <Path Data="M7,1 L7,13 M1,7 L13,7" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeLineCap="Round"/>
+                      </Button>
+                      <Button x:Name="GatherOut" Margin="0,6,0,0" Theme="{StaticResource MapBtn}" AutomationProperties.Name="작게" ToolTip.Tip="작게">
+                        <Path Data="M1,1 L13,1" Stroke="{StaticResource Ink}" StrokeThickness="1.7" StrokeLineCap="Round"/>
+                      </Button>
+                      <Button x:Name="GatherFit" Margin="0,6,0,0" Theme="{StaticResource MapBtn}" AutomationProperties.Name="화면에 맞추기" ToolTip.Tip="화면에 맞추기">
+                        <Path Data="M1,5 L1,1 L5,1 M9,1 L13,1 L13,5 M13,9 L13,13 L9,13 M5,13 L1,13 L1,9" Stroke="{StaticResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/>
+                      </Button>
+                    </StackPanel>
+                    <Canvas x:Name="GatherTipLayer" IsHitTestVisible="False">
+                      <Border x:Name="GatherTip" Background="#F22C2C31" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="11,8" MaxWidth="250" IsVisible="False">
+                        <StackPanel>
+                          <TextBlock x:Name="GatherTipTitle" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                          <TextBlock x:Name="GatherTipText" Foreground="{StaticResource Muted}" FontSize="12" LineHeight="18" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                      </Border>
+                    </Canvas>
+                    <StackPanel x:Name="MapCover" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32,0" MaxWidth="420">
+                      <TextBlock x:Name="MapCoverTitle" Foreground="{StaticResource Ink}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                      <TextBlock x:Name="MapCoverSub" Foreground="{StaticResource Muted}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" LineHeight="19" Margin="0,6,0,0"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <ScrollViewer x:Name="GatherPanel" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Margin="0,0,8,0">
+                    <StackPanel x:Name="GatherLists">
+                      <TextBlock Text="재료" Classes="GroupHead" Margin="4,0,0,7"/>
+                      <Border Classes="Group" Padding="12,5">
+                        <StackPanel x:Name="GatherLayers"/>
+                      </Border>
+                      <TextBlock x:Name="GatherAreasHead" Text="많이 나는 구역" Classes="GroupHead" Margin="4,18,0,7"/>
+                      <Border x:Name="GatherAreasBox" Classes="Group" Padding="5">
+                        <StackPanel x:Name="GatherAreas"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="GatherFoot" Classes="Foot" Margin="4,12,4,0" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,4">
+                      <Button x:Name="MapReloadBtn" Theme="{StaticResource BtnS}" Content="다시 받기"/>
+                      <Button x:Name="MapBrowseBtn" Theme="{StaticResource BtnS}" Content="원래 사이트 열기" Margin="8,0,0,0"/>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+
+              <!-- 매크로가 아는 화면: 왼쪽 = 지금 화면 · 모르는 화면 모으기 / 오른쪽 = 아는 화면 (구역마다 이름 조각 · 지금 화면인 조각에 색) -->
+              <Grid x:Name="MapScreens" Grid.Row="3" IsVisible="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="336*" MinWidth="292" MaxWidth="336"/>
+                  <ColumnDefinition Width="20"/>
+                  <ColumnDefinition Width="420*" MinWidth="240"/>
+                </Grid.ColumnDefinitions>
+                <ScrollViewer x:Name="MapNowScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Classes="Group" CornerRadius="16" Padding="20,18">
+                      <StackPanel>
+                        <TextBlock Text="지금 화면" Classes="Label"/>
+                        <TextBlock x:Name="MapScreenText" Text="아직 확인 안 했어요" Classes="BigTitle" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" LineHeight="32" MaxHeight="32"/>
+                        <TextBlock x:Name="MapScreenSub" Text="게임 화면을 한 장 찍어서 어느 화면인지 알려 드려요 · 아무것도 누르지 않아요" Foreground="{StaticResource Muted}" FontSize="13"
+                                   Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                        <Button x:Name="MapProbeBtn" Theme="{StaticResource Btn}" Content="지금 화면 확인" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                      </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="모르는 화면" Classes="GroupHead" Margin="4,20,0,7"/>
+                    <Border Classes="Group">
+                      <StackPanel>
+                        <Border x:Name="CollectRow" Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                              <TextBlock Text="모르는 화면 모으기" Classes="RowTitle"/>
+                              <TextBlock x:Name="CollectSub" Text="매크로가 도는 중에 처음 보는 화면이 30초 넘게 그대로면 한 장 남겨요" Classes="RowSub" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox x:Name="CollectToggle" Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="False" VerticalAlignment="Center"
+                                      AutomationProperties.Name="모르는 화면 모으기"/>
+                          </Grid>
+                        </Border>
+                        <Border Classes="RowLine"/>
+                        <Border Classes="Row">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                              <TextBlock x:Name="UnknownCount" Text="모은 화면 0장" Classes="RowTitle"/>
+                              <TextBlock Text="이 맥에만 둬요" Classes="RowSub" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Button x:Name="UnknownBtn" Grid.Column="1" Theme="{StaticResource BtnS}" Content="폴더 열기" VerticalAlignment="Center"/>
+                          </Grid>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="찍은 화면 그대로라 같이 있던 사람 이름이 보일 수 있어요. 처음엔 꺼져 있어요. 아는 화면이 10분 넘게 안 나와서 멈출 때도 그 화면을 한 장 남겨요." Classes="Foot" Margin="4,9,4,0"/>
+                  </StackPanel>
+                </ScrollViewer>
+
+                <Grid Grid.Column="2">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                  </Grid.RowDefinitions>
+                  <Grid>
+                    <TextBlock Text="아는 화면" Classes="GroupHead"/>
+                    <TextBlock x:Name="MapCount" Text="0곳" Classes="GroupSide"/>
+                  </Grid>
+                  <Border Grid.Row="1" Classes="Group" VerticalAlignment="Top">
+                    <ScrollViewer x:Name="MapScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                      <StackPanel x:Name="MapPanel" Margin="0,4,0,6"/>
+                    </ScrollViewer>
+                  </Border>
+                </Grid>
+              </Grid>
+            </Grid>
+            </ScrollViewer>
+
+            <!-- ===== 설정: 왼쪽 = 업데이트 · 옛 판에서 가져오기 / 오른쪽 = 에뮬레이터 · 저장 위치 (창이 낮으면 굴러감) ===== -->
+            <!-- ===== 채팅 (한글 밀림 고치기 · 엔터로 보내기) ===== -->
+            <ScrollViewer x:Name="PageChat" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid x:Name="ChatBody" ColumnDefinitions="*,20,*">
+              <StackPanel>
+                <TextBlock Text="맥 권한" Classes="GroupHead"/>
+                <Border Classes="Group">
+                  <StackPanel>
+                    <Border Classes="Row">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="손쉬운 사용" Classes="RowTitle"/>
+                          <TextBlock Text="엔터를 보고 발송 버튼을 눌러요" Classes="RowSub" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="AxBtn" Grid.Column="1" Theme="{StaticResource BtnTintS}" Content="허용하기" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="AxOk" Grid.Column="1" Text="허용됨" Classes="RowValue" Foreground="{StaticResource Green}" FontSize="12.5" IsVisible="False"/>
+                      </Grid>
+                    </Border>
+                    <Border Classes="RowLine"/>
+                    <Border Classes="Row">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="화면 기록" Classes="RowTitle"/>
+                          <TextBlock Text="발송 버튼 자리가 맞는지 그림으로 비교해요 · 저장하거나 보내지 않아요" Classes="RowSub" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="ScreenBtn" Grid.Column="1" Theme="{StaticResource BtnTintS}" Content="허용하기" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ScreenOk" Grid.Column="1" Text="허용됨" Classes="RowValue" Foreground="{StaticResource Green}" FontSize="12.5" IsVisible="False"/>
+                      </Grid>
+                    </Border>
+                    <StackPanel x:Name="RelaunchRow" IsVisible="False">
+                      <Border Classes="RowLine"/>
+                      <Border Classes="Row">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="허용했는데 그대로예요?" Classes="RowTitle"/>
+                            <TextBlock Text="앱을 다시 열어야 적용될 때가 있어요" Classes="RowSub" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <Button x:Name="RelaunchBtn" Grid.Column="1" Theme="{StaticResource BtnS}" Content="다시 열기" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="PermFoot" Classes="Foot" Margin="4,9,4,0"
+                           Text="권한은 이 화면의 기능에만 써요. 던전 · 일일 숙제는 권한이 없어도 돼요. 앱을 새 버전으로 바꾸면 한 번 더 허용해야 해요."/>
+
+                <TextBlock Text="한글 입력" Classes="GroupHead" Margin="4,20,0,7"/>
+                <Border Classes="Group">
+                  <Border Classes="Row">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="한글 입력칸" Classes="RowTitle"/>
+                        <TextBlock x:Name="BarSub" Text="게임에서 한글이 안 써지거나 겹칠 때 켜요" Classes="RowSub" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <CheckBox x:Name="BarToggle" Grid.Column="1" Theme="{StaticResource Switch}" VerticalAlignment="Center" AutomationProperties.Name="한글 입력칸"/>
+                    </Grid>
+                  </Border>
+                </Border>
+                <TextBlock Classes="Foot" Margin="4,9,4,0"
+                           Text="쓰는 법: 게임의 채팅 입력칸을 한 번 누르고 ⌥ Option + Enter 를 누르면 게임 위에 작은 입력칸이 떠요. 거기에 쓰고 Enter 를 누르면 게임에 붙여 넣고, 발송 버튼을 지정해 뒀으면 보내기까지 해요."/>
+                <TextBlock Classes="Foot" Margin="4,8,4,0"
+                           Text="쓴 글은 클립보드에 남아요. 게임에 안 들어갔으면 입력칸에서 ⌘V 를 눌러 보세요. 블루스택 에어는 5.21.790 부터 글자가 겹쳐 들어가는 문제를 고쳤다고 하니 먼저 업데이트해 주세요."/>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="엔터로 채팅 보내기" Classes="GroupHead"/>
+                <Border Classes="Group">
+                  <StackPanel>
+                    <Border Classes="Row">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="엔터로 보내기" Classes="RowTitle"/>
+                          <TextBlock x:Name="EnterSub" Text="꺼져 있어요" Classes="RowSub" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <CheckBox x:Name="EnterToggle" Grid.Column="1" Theme="{StaticResource Switch}" VerticalAlignment="Center" AutomationProperties.Name="엔터로 보내기"/>
+                      </Grid>
+                    </Border>
+                    <Border Classes="RowLine"/>
+                    <Border Classes="Row">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="발송 버튼 자리" Classes="RowTitle"/>
+                          <TextBlock x:Name="SpotText" Text="아직 지정하지 않았어요" Classes="RowSub" TextWrapping="Wrap" MaxLines="3"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                          <Button x:Name="SpotClearBtn" Theme="{StaticResource BtnS}" Content="지우기" Margin="0,0,8,0" IsVisible="False"/>
+                          <Button x:Name="SpotBtn" Theme="{StaticResource BtnS}" Content="지정하기" MinWidth="76"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                    <Border Classes="RowLine"/>
+                    <Border Classes="Row">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="최근" Classes="RowTitle"/>
+                          <TextBlock x:Name="SendLast" Text="아직 엔터를 누르지 않았어요" Classes="RowSub"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SendCount" Grid.Column="1" Text="보냄 0 · 안 누름 0" Classes="RowValue" FontSize="12.5"/>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="SpotFoot" Classes="Foot" Margin="4,9,4,0"
+                           Text="지정하는 법: 게임에서 채팅창을 열고 입력칸에 아무 글자나 쓴 뒤 「지정하기」를 누르고, 3초 안에 마우스를 게임의 발송 버튼 위에 올려 두세요. 엔터를 누르면 그 자리가 지정할 때와 같은 모습일 때만 눌러요. 창 크기를 바꾸거나 전체 화면으로 바꿔도 그대로 써요."/>
+                <TextBlock Classes="Foot" Margin="4,8,4,0"
+                           Text="엔터 키가 눌렸는지만 보고, 누른 키를 적거나 보내지 않아요. 지정한 게임 창이 맨 앞에 있을 때만 움직여요."/>
+                <StackPanel Orientation="Horizontal" Margin="4,12,4,0">
+                  <Button x:Name="DiagBtn" Theme="{StaticResource BtnS}" Content="진단 정보 복사"/>
+                  <TextBlock x:Name="DiagText" Classes="Label" VerticalAlignment="Center" Margin="10,0,0,0" IsVisible="False"/>
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="PageSettings" Grid.Row="2" IsVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid x:Name="SettingsBody">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+
+              <StackPanel>
+                <TextBlock Text="업데이트" Classes="GroupHead"/>
+                <Border Classes="Group">
+                  <StackPanel>
+                    <Border Classes="Row">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="지금 버전" Classes="RowTitle" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="VersionText" Grid.Column="1" Text="0.0.0" Classes="RowValue"/>
+                      </Grid>
+                    </Border>
+                    <Border Classes="RowLine"/>
+                    <Border Classes="Row">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="새 버전" Classes="RowTitle"/>
+                          <TextBlock x:Name="StatusText" Text="아직 확인하지 않았어요" Classes="RowSub"/>
+                        </StackPanel>
+                        <Button x:Name="CheckBtn" Grid.Column="1" Theme="{StaticResource BtnS}" Content="업데이트 확인" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                    <Border Classes="RowLine"/>
+                    <Border Classes="Row">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock Text="켤 때 새 버전 확인하기" Classes="RowTitle"/>
+                          <TextBlock Text="끄면 「업데이트 확인」 을 눌렀을 때만 확인해요" Classes="RowSub"/>
+                        </StackPanel>
+                        <CheckBox x:Name="AutoCheck" Grid.Column="1" Theme="{StaticResource Switch}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="켤 때 새 버전 확인하기"/>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </Border>
+                <TextBlock Classes="Foot" Margin="4,9,4,0" Text="새 버전이 나오면 알려 드리고, 누르면 받아서 바꿔요. 설정 · 블랙리스트는 그대로예요."/>
+
+                <TextBlock Text="작은 창" Classes="GroupHead" Margin="4,20,0,7"/>
+                <Border Classes="Group">
+                  <Border Classes="Row">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="최소화하면 작은 창 띄우기" Classes="RowTitle"/>
+                        <TextBlock Text="맨 위에 떠서 지금 상태를 보여 줘요" Classes="RowSub" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <CheckBox x:Name="MiniToggle" Grid.Column="1" Theme="{StaticResource Switch}" VerticalAlignment="Center"
+                                AutomationProperties.Name="최소화하면 작은 창 띄우기"/>
+                    </Grid>
+                  </Border>
+                </Border>
+                <TextBlock Classes="Foot" Margin="4,9,4,0" Text="꺼 두어도 창 오른쪽 위의 작은 창 단추를 누르면 바로 떠요. 거기서 시작하기 · 멈추기를 누를 수 있고, 끌어서 옮기면 그 자리를 기억해요."/>
+
+              </StackPanel>
+
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="에뮬레이터" Classes="GroupHead"/>
+                <Border Classes="Group">
+                  <StackPanel x:Name="EmuGroup">
+                    <!-- 쓰는 에뮬레이터: 매크로 · 화면 확인 · 숙제 사기가 이것으로 간다 (채팅은 상관없음) -->
+                    <Border Classes="Row" Padding="16,12">
+                      <StackPanel>
+                        <TextBlock Text="쓰는 에뮬레이터" Classes="RowTitle"/>
+                        <!-- 창이 좁아도 세 칸이 다 보이게 폭을 나눠 쓴다 -->
+                        <Border Classes="SegBox" HorizontalAlignment="Stretch" Margin="0,9,0,0">
+                          <UniformGrid x:Name="EmuKindBox" Rows="1">
+                            <RadioButton GroupName="emu" Content="MuMu Pro" Tag="mumu" Theme="{StaticResource Seg}" Padding="4,0" ToolTip.Tip="MuMu 플레이어 Pro" AutomationProperties.Name="MuMu 플레이어"/>
+                            <RadioButton GroupName="emu" Content="블루스택 에어" Tag="bluestacks" Theme="{StaticResource Seg}" Padding="4,0" ToolTip.Tip="블루스택 에어" AutomationProperties.Name="블루스택"/>
+                          </UniformGrid>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+                    <Border Classes="RowLine"/>
+                    <Border Classes="Row">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <TextBlock x:Name="EmuDirTitle" Text="MuMu 플레이어 Pro 앱" Classes="RowTitle"/>
+                          <TextBlock x:Name="EmuDirText" Text="저절로 찾아요" Classes="RowSub"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                          <Button x:Name="EmuDirAutoBtn" Theme="{StaticResource BtnS}" Content="저절로 찾기" Margin="0,0,8,0" IsVisible="False"/>
+                          <Button x:Name="EmuDirBtn" Theme="{StaticResource BtnS}" Content="앱 고르기"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="EmuFoot" Classes="Foot" Margin="4,9,4,0"/>
+                <TextBlock Classes="Foot" Margin="4,8,4,0" Text="LD플레이어 · 녹스는 윈도우에서만 고를 수 있어요. 애플 칩 맥에서 도는 판이 없어요."/>
+
+                <TextBlock Text="저장 위치" Classes="GroupHead" Margin="4,20,0,7"/>
+                <Border Classes="Group">
+                  <Border Classes="Row">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="설정 · 기록이 저장되는 곳" Classes="RowTitle"/>
+                        <TextBlock x:Name="DataPathText" Text="" Classes="RowSub"/>
+                      </StackPanel>
+                      <Button x:Name="OpenDataBtn" Grid.Column="1" Theme="{StaticResource BtnS}" Content="폴더 열기" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </Border>
+                <TextBlock Classes="Foot" Margin="4,9,4,0" Text="설정 · 매크로 기록(macro.log) · 블랙리스트는 프로그램 폴더 밖에 따로 두어서, 업데이트해도 그대로 남아요."/>
+              </StackPanel>
+            </Grid>
+            </ScrollViewer>
+          </Grid>
+        </Grid>
+
+        <!-- ===== 업데이트 알림 창 (본 화면 위를 덮는다) ===== -->
+        <Grid x:Name="Sheet" IsVisible="False">
+          <Border x:Name="SheetScrim" Background="{StaticResource Scrim}"/>
+          <Grid x:Name="SheetCard" Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" RenderTransformOrigin="50%,50%">
+            <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
+            <Border CornerRadius="18" Background="{StaticResource Raised}" BoxShadow="0 8 28 0 #8C000000"/>
+            <Border CornerRadius="18" Background="{StaticResource Raised}" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="22,22,22,18">
+              <StackPanel>
+                <TextBlock x:Name="SheetTitle" Text="새 버전이 나왔어요" Foreground="{StaticResource Ink}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="SheetMeta" Text="0.0.1 → 0.0.2 · 3.2 MB" Foreground="{StaticResource Muted}" FontSize="12.5" FontWeight="Medium" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+
+                <!-- 바뀐 점 -->
+                <Border x:Name="SheetNotesBox" Margin="0,16,0,0" Background="#14FFFFFF" CornerRadius="12" Padding="14,11">
+                  <ScrollViewer MaxHeight="148" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="SheetNotes"/>
+                  </ScrollViewer>
+                </Border>
+
+                <!-- 안내 한 줄 (기다리는 까닭 · 실패한 까닭) -->
+                <TextBlock x:Name="SheetHint" Margin="0,14,0,0" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" LineHeight="18" IsVisible="False"/>
+
+                <!-- 내려받는 정도 -->
+                <Grid x:Name="SheetProgress" Margin="0,18,0,0" IsVisible="False">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Border Height="6" CornerRadius="3" Background="{StaticResource Fill}" VerticalAlignment="Center">
+                    <Border x:Name="SheetBar" Height="6" CornerRadius="3" Background="{StaticResource AccentRing}" HorizontalAlignment="Left" Width="0"/>
+                  </Border>
+                  <TextBlock x:Name="SheetPercent" Grid.Column="1" Text="0%" Foreground="{StaticResource Muted}" FontSize="12" FontWeight="Medium" MinWidth="38" TextAlignment="Right"
+                             Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+
+                <StackPanel x:Name="SheetButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                  <Button x:Name="SheetSecondary" Theme="{StaticResource Btn}" Content="나중에"/>
+                  <Button x:Name="SheetPrimary" Theme="{StaticResource BtnPri}" Content="지금 업데이트" Margin="8,0,0,0"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+  </Grid>
+</Window>

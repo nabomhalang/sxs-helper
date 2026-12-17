@@ -23,6 +23,11 @@ public sealed class TextTests
         Assert.Equal(["0.0.2", "· 업데이트 알림 창을 넣었어요", "· 설정 이 남아요", "그냥 줄"], ReleaseNotes.ToLines(md));
     }
 
+    [Fact]
+    public void 바뀐_점의_링크는_글만_남긴다() =>
+        Assert.Equal(["· 윈도우 10: SxsHelper-win-Setup.exe", "[괄호] 는 그대로"],
+            ReleaseNotes.ToLines("- **윈도우** 10: [**SxsHelper-win-Setup.exe**](https://example.com/a.exe)\n[괄호] 는 그대로"));
+
     [Theory]
     [InlineData("0.0.2", "0.0.1", true)]
     [InlineData("0.1.0", "0.0.9", true)]
@@ -33,6 +38,12 @@ public sealed class TextTests
     [InlineData("0.0.1", "0.0.2", false)]
     [InlineData("0.0.1", "0.0.0-dev", true)]
     [InlineData("0.0.0-dev", "0.0.1", false)]
+    [InlineData("0.10.0-beta.3", "0.10.0-beta.2", true)]
+    [InlineData("0.10.0-beta.10", "0.10.0-beta.9", true)]
+    [InlineData("0.10.0", "0.10.0-beta.9", true)]
+    [InlineData("0.10.0-beta.9", "0.10.0", false)]
+    [InlineData("0.10.0-beta.2", "0.10.0-beta.2", false)]
+    [InlineData("0.10.0-beta.1", "0.10.0-dev", true)]
     [InlineData("이상한 글", "0.0.1", false)]
     [InlineData("0.0.1", null, false)]
     public void 새_버전인지(string? version, string? than, bool expected) =>

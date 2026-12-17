@@ -1,0 +1,73 @@
+namespace Sxs.Core.Maps;
+
+/// <summary>
+/// 채집 지도의 우리말. 왕국 이름은 한국 서버에서 쓰는 말이고, 재료 이름은 한국어 자료를 못 찾아 영어판을 옮긴 것이다 (지어낸 이름은 소리 나는 대로)
+/// — 그래서 창에 게임 그림을 같이 보인다. 모르는 이름은 적힌 그대로 둔다.
+/// </summary>
+public static class GatherNames
+{
+    /// <summary>왕국 이름: 짧게(고르는 칸) · 다.</summary>
+    public static (string Short, string Full) Kingdom(GatherKingdom kingdom) => kingdom.Id switch
+    {
+        11 => ("숲", "숲의 나라"),
+        12 => ("바위", "바위의 나라"),
+        13 => ("안개", "안개의 나라"),
+        14 => ("비늘", "비늘의 나라"),
+        17 => ("바람", "바람의 나라"),
+        19 => ("하파디", "하파디"),
+        21 => ("이그니스", "이그니스"),
+        _ => (kingdom.Name, kingdom.Name),
+    };
+
+    /// <summary>구역 이름: 「Verdantglade XVII」 → 「숲의 나라 17」.</summary>
+    public static string Area(GatherKingdom kingdom, int area) =>
+        AreaNumber(kingdom, area) is { } n ? $"{Kingdom(kingdom).Full} {n}" : kingdom.Areas[area];
+
+    /// <summary>지도 위에 적을 구역 번호 (번호가 아닌 이름이면 null).</summary>
+    public static int? AreaNumber(GatherKingdom kingdom, int area)
+    {
+        string name = kingdom.Areas[area];
+        return name.StartsWith(kingdom.Name + " ", StringComparison.Ordinal) ? Roman(name[(kingdom.Name.Length + 1)..]) : null;
+    }
+
+    public static string Item(string english) => Items.GetValueOrDefault(english, english);
+
+    public static int? Roman(string text)
+    {
+        int sum = 0, last = 0;
+        for (int i = text.Length - 1; i >= 0; i--)
+        {
+            int value = text[i] switch { 'I' => 1, 'V' => 5, 'X' => 10, 'L' => 50, _ => 0 };
+            if (value == 0) return null;
+            sum += value < last ? -value : value;
+            last = Math.Max(last, value);
+        }
+        return sum > 0 ? sum : null;
+    }
+
+    private static readonly Dictionary<string, string> Items = new(StringComparer.Ordinal)
+    {
+        ["Mine"] = "보석 광산", ["T1 Gem"] = "1티어 보석", ["Refined Ore"] = "정제 광석",
+        ["Potato"] = "감자", ["Sweet Potato"] = "고구마",
+        ["Rounberry"] = "라운베리", ["Plump Rounberry"] = "통통한 라운베리",
+        ["Bird Egg"] = "새알", ["Blue Bird Egg"] = "파란 새알", ["Cobalt Bird Egg"] = "코발트 새알",
+        ["Prickle Pear"] = "선인장 열매", ["Thorn Pear"] = "가시 선인장 열매",
+        ["Chestnut"] = "밤", ["Ferrous Chestnut"] = "무쇠 밤",
+        ["Oasis Star"] = "오아시스 별", ["Oasis Nova"] = "오아시스 노바",
+        ["Aqua Dancer"] = "아쿠아 댄서", ["Dancing Leaf"] = "춤추는 잎",
+        ["Petal Fish"] = "꽃잎 물고기", ["Fresh Petal Fish"] = "싱싱한 꽃잎 물고기",
+        ["Octopus"] = "문어", ["Tidal Octopus"] = "파도 문어",
+        ["Beans"] = "콩", ["Crunchy Beans"] = "아삭한 콩",
+        ["Bamboo Shoot"] = "죽순", ["Prime Bamboo Shoot"] = "최상급 죽순",
+        ["Bigclaw Crab"] = "왕집게 게", ["Giant Claws"] = "왕집게발", ["Archclaw Crab"] = "아치클로 게",
+        ["Orchid Spore"] = "난초 포자", ["Starlit Orchid Spore"] = "별빛 난초 포자",
+        ["Cloud Conch"] = "구름 소라", ["Cloud Conch Fillets"] = "구름 소라살", ["Anemo Conch Fillets"] = "바람 소라살",
+        ["Solberry"] = "솔베리", ["Golden Solberry"] = "황금 솔베리",
+        ["Pumpkin"] = "호박", ["Giant Pumpkin"] = "왕호박",
+        ["Bounceberry"] = "바운스베리",
+        ["Crystal Pineapple"] = "수정 파인애플", ["Sunlit Crystal Pineapple"] = "햇살 수정 파인애플",
+        ["Dragon Fruit"] = "용과", ["Succulent Dragon Fruit"] = "즙 많은 용과",
+        ["Frozen Shrimp"] = "얼음 새우", ["Deep-Frozen Shrimp"] = "꽁꽁 언 새우",
+        ["Cryo Berry"] = "크라이오 베리", ["Azure Cryo Berry"] = "푸른 크라이오 베리",
+    };
+}

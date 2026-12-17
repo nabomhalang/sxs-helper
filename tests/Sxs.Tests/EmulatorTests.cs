@@ -825,3 +825,129 @@ public class SystemHostTests
         Assert.Empty(host.CommandLines("sxs-no-such-process.exe"));
     }
 }
+
+public class NoxEmulatorTests
+{
+    private const string Bin = @"C:\Program Files (x86)\Nox\bin";
+    private const string Adb = Bin + @"\nox_adb.exe";
+
+    private static string[] Vbox(int port) =>
+    [
+        "<VirtualBox>",
+        "  <Forwarding name=\"port1\" proto=\"1\" hostip=\"127.0.0.1\" hostport=\"52001\" guestport=\"9000\"/>",
+        $"  <Forwarding name=\"port2\" proto=\"1\" hostip=\"127.0.0.1\" hostport=\"{port}\" guestport=\"5555\"/>",
+        "</VirtualBox>",
+    ];
+
+    private static FakeHost Installed(params string[] running)
+    {
+        var host = new FakeHost().File(Adb);
+        host.Envs["ProgramFiles(x86)"] = @"C:\Program Files (x86)";
+        if (running.Length > 0) host.Processes["Nox.exe"] = running;
+        host.Answer = (_, args) => args.StartsWith("connect ", StringComparison.Ordinal) ? "connected to " + args[8..] : "";
+        return host;
+    }
+
+    private static NoxEmulator Nox(FakeHost host, int index = 0, string dir = "") =>
+        new(host, new EmulatorOptions { Kind = EmulatorKind.Nox, Index = index, NoxDir = dir });
+
+    [Fact]
+    public void 설정_파일에서_안드로이드로_가는_포트를_읽는다()
+    {
+        Assert.Equal(62026, NoxEmulator.PortFrom(Vbox(62026)));
+        // 순서가 바뀌거나 한 줄에 몰려 있어도
+        Assert.Equal(62030, NoxEmulator.PortFrom(["<A/><Forwarding guestport=\"5555\" hostport=\"62030\"/><Forwarding guestport=\"6666\" hostport=\"1\"/>"]));
+        Assert.Null(NoxEmulator.PortFrom(["<Forwarding hostport=\"62001\" guestport=\"55555\"/>"]));
+        Assert.Null(NoxEmulator.PortFrom(["<Forwarding hostport=\"99999\" guestport=\"5555\"/>"]));
+        Assert.Null(NoxEmulator.PortFrom(null));
+        Assert.Null(NoxEmulator.PortFrom([]));
+    }
+
+    [Theory]
+    [InlineData(@"""C:\Nox\bin\Nox.exe"" ", "nox")]
+    [InlineData(@"""C:\Nox\bin\Nox.exe"" -clone:Nox_2 -quit", "Nox_2")]
+    [InlineData(@"C:\Nox\bin\Nox.exe ""-clone:nox""", "nox")]
+    [InlineData("", "")]
+    public void 명령줄에서_어느_창인지_안다(string line, string name) => Assert.Equal(name, NoxEmulator.InstanceOf(line));
+
+    [Fact]
+    public void 설치_폴더는_고른_폴더_켜진_녹스_제거_목록_기본_폴더_순으로_찾는다()
+    {
+        // 기본 폴더
+        Assert.Equal(new NoxTools(Bin, Adb), Nox(Installed()).FindTools());
+
+        // 제거 목록 (bin 밖의 지우는 프로그램에서 위로 올라가며)
+        var host = Installed();
+        host.File(@"E:\Nox\bin\nox_adb.exe");
+        host.Values[@"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Nox|UninstallString"] = @"""E:\Nox\bin\uninst\uninst.exe"" /x";
+        Assert.Equal(@"E:\Nox\bin", Nox(host).FindTools().Bin);
+
+        // 켜져 있는 녹스가 그보다 먼저
+        host.File(@"F:\App Player\Nox\bin\nox_adb.exe");
+        host.Processes["Nox.exe"] = [@"""F:\App Player\Nox\bin\Nox.exe"" -clone:nox"];
+        Assert.Equal(@"F:\App Player\Nox\bin", Nox(host).FindTools().Bin);
+
+        // 직접 고른 폴더가 가장 먼저 (설치 폴더든 그 안의 bin 이든)
+        host.File(@"G:\Nox\bin\nox_adb.exe");
+        Assert.Equal(@"G:\Nox\bin", Nox(host, dir: @"G:\Nox\").FindTools().Bin);
+        Assert.Equal(@"G:\Nox\bin", Nox(host, dir: @"G:\Nox\bin").FindTools().Bin);
+
+        Assert.Equal(new NoxTools(null, null), Nox(new FakeHost()).FindTools());
+    }
+
+    [Fact]
+    public async Task 설정_파일의_주소로_붙는다()
+    {
+        var host = Installed($@"""{Bin}\Nox.exe""");
+        host.Texts[Bin + @"\BignoxVMS\nox\nox.vbox"] = Vbox(62003);
+        var emulator = Nox(host);
+        Assert.Null(await emulator.PrepareAsync());
+        Assert.Equal([$"start:{Adb} start-server", $"{Adb} connect 127.0.0.1:62003"], host.Runs);
+        Assert.True(await emulator.IsRunningAsync());
+        await emulator.KeyAsync(4);
+        Assert.Equal($@"{Adb} -s 127.0.0.1:62003 shell ""input keyevent 4""", host.Runs[^1]);
+    }
+
+    [Fact]
+    public async Task 더_만든_창만_켜져_있으면_그_창의_파일을_읽는다()
+    {
+        var host = Installed($@"""{Bin}\Nox.exe"" -clone:Nox_3");
+        host.Texts[Bin + @"\BignoxVMS\nox\nox.vbox"] = Vbox(62001);
+        host.Texts[Bin + @"\BignoxVMS\Nox_3\Nox_3.vbox"] = Vbox(62027);
+        Assert.Null(await Nox(host).PrepareAsync());
+        Assert.Contains($"{Adb} connect 127.0.0.1:62027", host.Runs);
+        Assert.DoesNotContain(host.Runs, run => run.EndsWith(":62001", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 파일을_못_읽으면_흔히_쓰는_주소로_해_본다()
+    {
+        var host = Installed("");      // 명령줄을 못 읽은 창
+        host.Answer = (_, args) => args == "connect 127.0.0.1:59865" ? "connected to 127.0.0.1:59865" : args.StartsWith("connect ", StringComparison.Ordinal) ? "cannot connect" : "";
+        Assert.Null(await Nox(host).PrepareAsync());
+        Assert.Equal($"{Adb} connect 127.0.0.1:62001", host.Runs.First(r => r.Contains(" connect ")));
+
+        var second = Installed("", "");
+        Assert.Null(await Nox(second, index: 1).PrepareAsync());
+        Assert.Contains($"{Adb} connect 127.0.0.1:62025", second.Runs);
+    }
+
+    [Fact]
+    public async Task 꺼져_있거나_못_찾거나_안_붙으면_알려_준다()
+    {
+        Assert.Contains("nox_adb.exe", await Nox(new FakeHost()).PrepareAsync());
+        Assert.Null(await Nox(new FakeHost()).IsRunningAsync());
+
+        var off = Installed();
+        Assert.Equal("녹스가 꺼져 있어요", await Nox(off).PrepareAsync());
+        Assert.False(await Nox(off).IsRunningAsync());
+        Assert.Empty(off.Runs);
+
+        Assert.Equal("녹스 1번 창이 꺼져 있어요", await Nox(Installed($@"""{Bin}\Nox.exe"""), index: 1).PrepareAsync());
+
+        var refused = Installed($@"""{Bin}\Nox.exe""");
+        refused.Texts[Bin + @"\BignoxVMS\nox\nox.vbox"] = Vbox(62001);
+        refused.Answer = (_, args) => args.StartsWith("connect ", StringComparison.Ordinal) ? "cannot connect to 127.0.0.1:62001" : "";
+        Assert.Equal("녹스에 연결하지 못했어요 (62001)", await Nox(refused).PrepareAsync());
+    }
+}

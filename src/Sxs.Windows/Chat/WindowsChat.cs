@@ -10,13 +10,13 @@ using Sxs.Core.Chat;
 namespace Sxs.Windows.Chat;
 
 /// <summary>
-/// 채팅 화면이 윈도우에 닿는 곳.
+/// 채팅 화면이 윈도우에 닿는 곳 (한글 입력칸 쪽은 WindowsChat.Bar.cs).
 /// - 이전 버전 입력기: HKCU 레지스트리 값 하나 (관리자 권한 없이).
 /// - 엔터로 보내기: 저수준 키보드 훅(따로 스레드 · 메시지 루프)으로 「사람이 누른 엔터」 만 보고, 맨 앞 창이 에뮬레이터면
 ///   잠깐 기다린 뒤 발송 버튼 자리 그림을 찍어 지정할 때와 비슷할 때만 그 자리를 누르고 마우스를 돌려 둔다.
 ///   엔터는 게임에도 그대로 간다 (한글 마지막 글자를 확정하게). 다른 키는 보지 않고, 키를 적거나 보내지 않는다.
 /// </summary>
-public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatform, IDisposable
+public sealed partial class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatform, IDisposable
 {
     private readonly EnterFilter _filter = new();
     private Thread? _thread;
@@ -80,9 +80,16 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
             var top = GetAncestor(WindowFromPoint(p), GaRoot);
             string? emu = EmulatorOf(top);
             if (emu is null) return SpotPick.Fail("마우스가 게임 창 위에 없었어요 · 다시 해 주세요");
-            var box = Box(top);
-            var spot = SendGate.Spot(p.X, p.Y, box, Capture(p.X, p.Y));
-            return spot is null ? SpotPick.Fail("게임 창 크기를 못 읽었어요 · 다시 해 주세요") : new SpotPick(emu, spot, "");
+            // 게임 그림 자리: 그리는 창을 통째로 찍어서 둘레 검은 띠를 뺀다 (전체 화면이면 위아래 · 좌우 띠)
+            if (HostOf(top) is not { } host) return SpotPick.Fail("게임 화면을 못 찾았어요 · 다시 해 주세요");
+            if (GameArea.FindContent(host, CaptureRect(host.Left, host.Top, host.Width, host.Height)) is not { } screen)
+                return SpotPick.Fail("게임 화면이 너무 어두워요 · 채팅창을 연 채로 다시 해 주세요");
+            if (p.X < screen.Left || p.Y < screen.Top || p.X >= screen.Left + screen.Width || p.Y >= screen.Top + screen.Height)
+                return SpotPick.Fail("마우스가 게임 화면 밖에 있었어요 · 다시 해 주세요");
+            int side = SendGate.RegionSide(screen.Height);
+            var (left, topY) = SendGate.RegionOrigin(p.X, p.Y, side);
+            var spot = SendGate.Spot(p.X, p.Y, screen, CaptureRect(left, topY, side, side));
+            return spot is null ? SpotPick.Fail("게임 화면이 너무 작아요 · 창을 키우고 다시 해 주세요") : new SpotPick(emu, spot, "");
         }
         finally
         {
@@ -140,7 +147,11 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
         thread.Join(TimeSpan.FromSeconds(2));
     }
 
-    public void Dispose() => StopEnterSend();
+    public void Dispose()
+    {
+        StopEnterSend();
+        StopBarKey();
+    }
 
     private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
     {
@@ -184,22 +195,17 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
 
     private SendNote SendNow(IntPtr front, string emu)
     {
+        var spots = _spots?.Invoke();
+        return SendNow(front, spots is not null && spots.TryGetValue(emu, out var s) ? s : null, emu);
+    }
+
+    private static SendNote SendNow(IntPtr front, SendSpot? spot, string emu)
+    {
         var old = SetThreadDpiAwarenessContext(PerMonitorV2);
         try
         {
             if (GetForegroundWindow() != front) return new SendNote(emu, SendVerdict.NotFront, 0, DateTimeOffset.Now);
-            var spots = _spots?.Invoke();
-            SendSpot? spot = spots is not null && spots.TryGetValue(emu, out var s) ? s : null;
-            var check = SendGate.Check(spot, Box(front), Capture);
-            // 맨 앞 창과 지정할 때 마우스 밑 창이 다를 수 있다 (한 프로그램이 창을 여럿 띄울 때) → 크기가 맞는 같은 프로그램 창으로 한 번 더
-            if (check.Verdict == SendVerdict.Resized && spot is not null)
-                foreach (var other in WindowsOfProcess(front))
-                {
-                    var box = Box(other);
-                    if (box.Width != spot.Width || box.Height != spot.Height) continue;
-                    check = SendGate.Check(spot, box, Capture);
-                    break;
-                }
+            var check = Judge(spot, HostOf(front));
             if (check.Verdict == SendVerdict.Press) Click(check.X, check.Y);
             return new SendNote(emu, check.Verdict, check.Diff, DateTimeOffset.Now);
         }
@@ -211,19 +217,19 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
 
     // ───── 창 없이 점검 (누르지 않음) ─────
 
-    /// <summary>켜져 있는 에뮬레이터 창 (보이는 맨 위 창만).</summary>
-    public static IReadOnlyList<(string Emulator, IntPtr Handle, WindowBox Box)> EmulatorWindows()
+    /// <summary>켜져 있는 에뮬레이터 창 (보이는 맨 위 창만) · 그 창의 게임을 그리는 창 (못 찾으면 null).</summary>
+    public static IReadOnlyList<(string Emulator, IntPtr Handle, WindowBox Box, WindowBox? Host)> EmulatorWindows()
     {
         var old = SetThreadDpiAwarenessContext(PerMonitorV2);
         try
         {
-            var list = new List<(string, IntPtr, WindowBox)>();
+            var list = new List<(string, IntPtr, WindowBox, WindowBox?)>();
             EnumWindows((h, _) =>
             {
                 if (IsWindowVisible(h) && EmulatorOf(h) is { } emu)
                 {
                     var box = Box(h);
-                    if (box.Width > 200 && box.Height > 200) list.Add((emu, h, box));
+                    if (box.Width > 200 && box.Height > 200) list.Add((emu, h, box, HostOf(h)));
                 }
                 return true;
             }, IntPtr.Zero);
@@ -235,15 +241,78 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
         }
     }
 
-    /// <summary>저장한 자리를 이 창에서 판단만 한다 (누르지 않음).</summary>
-    public static SendCheck Judge(SendSpot? spot, WindowBox box)
+    /// <summary>그리는 창을 찍어서 검은 띠를 뺀 게임 그림 자리 (점검용 · 찍은 그림은 남기지 않음).</summary>
+    public static WindowBox? ScanScreen(WindowBox host)
     {
         var old = SetThreadDpiAwarenessContext(PerMonitorV2);
-        try { return SendGate.Check(spot, box, Capture); }
+        try { return GameArea.FindContent(host, CaptureRect(host.Left, host.Top, host.Width, host.Height)); }
         finally
         {
             if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old);
         }
+    }
+
+    /// <summary>저장한 자리를 그 게임을 그리는 창에서 판단만 한다 (누르지 않음).</summary>
+    public static SendCheck Judge(SendSpot? spot, WindowBox? host)
+    {
+        var old = SetThreadDpiAwarenessContext(PerMonitorV2);
+        try
+        {
+            return SendGate.Check(spot, host, (x, y, side) =>
+            {
+                var (left, top) = SendGate.RegionOrigin(x, y, side);
+                return CaptureRect(left, top, side, side);
+            });
+        }
+        finally
+        {
+            if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old);
+        }
+    }
+
+    /// <summary>
+    /// 게임을 그리는 창: 같은 프로그램의 보이는 맨 위 창들과 그 안의 창 가운데 가장 큰 것
+    /// (블루스택 BlueStacksApp · LD RenderWindow — 제목 줄 · 옆 단추 줄은 빠진다). 안쪽 창이 없으면 맨 위 창의 안쪽 자리.
+    /// </summary>
+    private static WindowBox? HostOf(IntPtr top)
+    {
+        GetWindowThreadProcessId(top, out uint pid);
+        WindowBox? best = null;
+        long bestArea = 0;
+        void Consider(WindowBox box)
+        {
+            long area = (long)box.Width * box.Height;
+            if (box.Width >= SendGate.MinScreen && box.Height >= SendGate.MinScreen && area > bestArea)
+            {
+                best = box;
+                bestArea = area;
+            }
+        }
+        var tops = new List<IntPtr> { top };
+        EnumWindows((h, _) =>
+        {
+            if (h != top && IsWindowVisible(h))
+            {
+                GetWindowThreadProcessId(h, out uint other);
+                if (other == pid) tops.Add(h);
+            }
+            return true;
+        }, IntPtr.Zero);
+        foreach (var t in tops)
+        {
+            bool any = false;
+            EnumChildWindows(t, (c, _) =>
+            {
+                if (IsWindowVisible(c))
+                {
+                    any = true;
+                    Consider(Box(c));
+                }
+                return true;
+            }, IntPtr.Zero);
+            if (!any && ClientBox(t) is { } client) Consider(client);
+        }
+        return best;
     }
 
     // ───── 윈도우 부품 ─────
@@ -273,42 +342,46 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
         return emu;
     }
 
-    private static List<IntPtr> WindowsOfProcess(IntPtr window)
-    {
-        GetWindowThreadProcessId(window, out uint pid);
-        var list = new List<IntPtr>();
-        EnumWindows((h, _) =>
-        {
-            if (h != window && IsWindowVisible(h))
-            {
-                GetWindowThreadProcessId(h, out uint other);
-                if (other == pid) list.Add(h);
-            }
-            return true;
-        }, IntPtr.Zero);
-        return list;
-    }
-
     private static WindowBox Box(IntPtr window) =>
         GetWindowRect(window, out var r) ? new WindowBox(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : default;
 
-    /// <summary>화면 좌표 (x, y) 둘레 13×13 그림 (RGB · 마우스 포인터는 안 찍힘).</summary>
-    private static byte[] Capture(int x, int y)
+    private static WindowBox? ClientBox(IntPtr window)
     {
-        using var bitmap = new Bitmap(SendGate.Side, SendGate.Side, PixelFormat.Format24bppRgb);
+        if (!GetClientRect(window, out var r)) return null;
+        var origin = new Point { X = 0, Y = 0 };
+        if (!ClientToScreen(window, ref origin)) return null;
+        return new WindowBox(origin.X, origin.Y, r.Right - r.Left, r.Bottom - r.Top);
+    }
+
+    /// <summary>화면 좌표 그 자리를 찍은 그림 (RGB · 한 줄 width*3 · 마우스 포인터는 안 찍힘).</summary>
+    private static byte[] CaptureRect(int left, int top, int width, int height)
+    {
+        using var bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(bitmap))
-            g.CopyFromScreen(x - SendGate.Half, y - SendGate.Half, 0, 0, new Size(SendGate.Side, SendGate.Side));
-        var data = new byte[SendGate.PatchBytes];
-        int i = 0;
-        for (int yy = 0; yy < SendGate.Side; yy++)
-            for (int xx = 0; xx < SendGate.Side; xx++)
+            g.CopyFromScreen(left, top, 0, 0, new Size(width, height));
+        var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+        try
+        {
+            var row = new byte[data.Stride];
+            var output = new byte[width * height * 3];
+            for (int y = 0; y < height; y++)
             {
-                var c = bitmap.GetPixel(xx, yy);
-                data[i++] = c.R;
-                data[i++] = c.G;
-                data[i++] = c.B;
+                Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, data.Stride);
+                for (int x = 0; x < width; x++)
+                {
+                    // 메모리에는 B · G · R 차례
+                    int i = x * 3, o = (y * width + x) * 3;
+                    output[o] = row[i + 2];
+                    output[o + 1] = row[i + 1];
+                    output[o + 2] = row[i];
+                }
             }
-        return data;
+            return output;
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
     }
 
     /// <summary>그 자리를 왼쪽 단추로 한 번 누르고 마우스를 원래 자리로.</summary>
@@ -361,6 +434,9 @@ public sealed class WindowsChat(string imeKeyPath = OldIme.KeyPath) : IChatPlatf
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc fn, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc fn, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hwnd, ref Point p);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point p);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point p);

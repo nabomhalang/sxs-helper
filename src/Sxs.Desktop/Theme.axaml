@@ -1,0 +1,345 @@
+<!-- 꾸밈 값: 윈도우 판 Theme.xaml 과 같은 색 · 같은 모양. 단추 · 고르는 칸은 ControlTheme (Fluent 의 모양이 섞이지 않게) -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- 색: 어두운 바탕 하나 · 강조색(파랑) 하나 -->
+  <SolidColorBrush x:Key="Bg" Color="#18181B"/>
+  <SolidColorBrush x:Key="Grp" Color="#222226"/>
+  <SolidColorBrush x:Key="Raised" Color="#2A2A2F"/>
+  <SolidColorBrush x:Key="Ring" Color="#0AFFFFFF"/>
+  <SolidColorBrush x:Key="Hair" Color="#13FFFFFF"/>
+  <SolidColorBrush x:Key="Fill" Color="#337C7C86"/>
+  <SolidColorBrush x:Key="Fill2" Color="#5C7C7C86"/>
+  <SolidColorBrush x:Key="FillHover" Color="#4D7C7C86"/>
+  <SolidColorBrush x:Key="Ink" Color="#F5F5F7"/>
+  <SolidColorBrush x:Key="Muted" Color="#A6A6AE"/>
+  <SolidColorBrush x:Key="Green" Color="#30D158"/>
+  <SolidColorBrush x:Key="Red" Color="#FF7A72"/>
+  <SolidColorBrush x:Key="Accent" Color="#0071E3"/>
+  <SolidColorBrush x:Key="AccentInk" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="AccentText" Color="#5AA9FF"/>
+  <SolidColorBrush x:Key="AccentSoft" Color="#330A84FF"/>
+  <SolidColorBrush x:Key="AccentRing" Color="#0A84FF"/>
+  <SolidColorBrush x:Key="Scrim" Color="#A8000000"/>
+  <SolidColorBrush x:Key="SegOn" Color="#56565E"/>
+  <SolidColorBrush x:Key="StopBg" Color="#33FF453A"/>
+  <SolidColorBrush x:Key="Orange" Color="#FF9F0A"/>
+  <SolidColorBrush x:Key="CalcPink" Color="#FF8AB4"/>
+  <SolidColorBrush x:Key="Gray" Color="#8E8E96"/>
+  <SolidColorBrush x:Key="Shot" Color="#0D0D0F"/>
+  <SolidColorBrush x:Key="ShotRing" Color="#14FFFFFF"/>
+  <SolidColorBrush x:Key="Clear" Color="Transparent"/>
+
+  <!-- 단추: 캡슐 모양. 회색이 기본, 한 화면에 꽉 찬 파랑은 하나만 -->
+  <ControlTheme x:Key="Btn" TargetType="Button">
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="Background" Value="{StaticResource Fill}"/>
+    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="MinWidth" Value="76"/>
+    <Setter Property="Padding" Value="16,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{TemplateBinding Background}" CornerRadius="18" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Opacity" Value="0.88"/></Style>
+    <Style Selector="^:pressed"><Setter Property="RenderTransform" Value="scale(0.97)"/></Style>
+    <Style Selector="^:disabled /template/ Border#b"><Setter Property="Opacity" Value="0.42"/></Style>
+  </ControlTheme>
+  <ControlTheme x:Key="BtnPri" TargetType="Button" BasedOn="{StaticResource Btn}">
+    <Setter Property="Foreground" Value="{StaticResource AccentInk}"/>
+    <Setter Property="Background" Value="{StaticResource Accent}"/>
+  </ControlTheme>
+  <ControlTheme x:Key="BtnS" TargetType="Button" BasedOn="{StaticResource Btn}">
+    <Setter Property="Height" Value="28"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Padding" Value="13,0"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </ControlTheme>
+  <ControlTheme x:Key="BtnTintS" TargetType="Button" BasedOn="{StaticResource BtnS}">
+    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
+    <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+  </ControlTheme>
+  <ControlTheme x:Key="BtnStop" TargetType="Button" BasedOn="{StaticResource Btn}">
+    <Setter Property="Foreground" Value="{StaticResource Red}"/>
+    <Setter Property="Background" Value="{StaticResource StopBg}"/>
+  </ControlTheme>
+
+  <!-- 횟수 − · + (일일 숙제): 둥근 자리만 · 기호는 코드에서 Path 로 -->
+  <ControlTheme x:Key="Step" TargetType="Button">
+    <Setter Property="Width" Value="30"/>
+    <Setter Property="Height" Value="28"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{TemplateBinding Background}" CornerRadius="14">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover:not(:disabled) /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
+  </ControlTheme>
+
+  <!-- 지도 위에 뜬 단추 (크게 · 작게 · 맞추기) -->
+  <ControlTheme x:Key="MapBtn" TargetType="Button">
+    <Setter Property="Width" Value="34"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="#E6222226" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="#F23A3A40"/></Style>
+    <Style Selector="^:pressed /template/ Border#b"><Setter Property="Background" Value="#F246464D"/></Style>
+  </ControlTheme>
+
+  <!-- 묶음 안의 낮은 한 줄이 단추인 것 (채집 지도의 구역) -->
+  <ControlTheme x:Key="ListBtn" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{TemplateBinding Background}" CornerRadius="9" Padding="9,0" Height="30">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
+  </ControlTheme>
+
+  <!-- 달력의 하루 (계산기 · 서버 일정) -->
+  <ControlTheme x:Key="DayBtn" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Height" Value="56"/>
+    <Setter Property="Margin" Value="1"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="9" Padding="5,4">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
+  </ControlTheme>
+
+  <!-- 묶음 한 줄이 통째로 단추인 것 (블랙리스트 들어가기) -->
+  <ControlTheme x:Key="RowButton" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{StaticResource Grp}" BorderBrush="{StaticResource Ring}" BorderThickness="1" CornerRadius="14" Padding="16,8" MinHeight="52">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="#29292E"/></Style>
+    <Style Selector="^:pressed /template/ Border#b"><Setter Property="Background" Value="#2F2F34"/></Style>
+  </ControlTheme>
+
+  <!-- 고르는 칸 (캡슐 안에 나란히) -->
+  <ControlTheme x:Key="Seg" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="Padding" Value="12,0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Border Name="b" Background="Transparent" CornerRadius="13"/>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
+    <Style Selector="^:checked /template/ Border#b">
+      <Setter Property="Background" Value="{StaticResource SegOn}"/>
+      <Setter Property="BoxShadow" Value="0 1 3 0 #59000000"/>
+    </Style>
+    <Style Selector="^:checked">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
+  </ControlTheme>
+
+  <!-- 왼쪽 메뉴 한 칸 (아이콘 + 글자). 아이콘 색은 BorderBrush 로 넘긴다 -->
+  <ControlTheme x:Key="Nav" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Muted}"/>
+    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Margin" Value="0,0,0,2"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="Transparent" CornerRadius="8" Height="34" Padding="10,0">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="#1F7C7C86"/></Style>
+    <Style Selector="^:checked /template/ Border#b"><Setter Property="Background" Value="{StaticResource Fill}"/></Style>
+    <Style Selector="^:checked">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="BorderBrush" Value="{StaticResource AccentText}"/>
+    </Style>
+  </ControlTheme>
+
+  <!-- 켜고 끄는 스위치 -->
+  <ControlTheme x:Key="Switch" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Width="44" Height="26" Background="Transparent">
+          <Border Name="track" CornerRadius="13" Background="{StaticResource Fill2}"/>
+          <Border Name="knob" Width="26" Height="22" CornerRadius="11" Background="#FFFFFF" HorizontalAlignment="Left" Margin="2,0,0,0"
+                  BoxShadow="0 1 3 0 #59000000"/>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:checked /template/ Border#track"><Setter Property="Background" Value="{StaticResource Green}"/></Style>
+    <Style Selector="^:checked /template/ Border#knob"><Setter Property="Margin" Value="16,0,0,0"/></Style>
+  </ControlTheme>
+
+  <!-- 할 일 체크: 둥근 칸 (누르는 자리는 30 · 동그라미는 21). 켜면 파랑으로 차고 흰 체크 -->
+  <ControlTheme x:Key="Tick" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Width="30" Height="30" Background="Transparent">
+          <Ellipse Name="ring" Width="21" Height="21" Stroke="{StaticResource Fill2}" StrokeThickness="1.6"/>
+          <Ellipse Name="fill" Width="21" Height="21" Fill="{StaticResource Accent}" IsVisible="False"/>
+          <Path Name="mark" Width="21" Height="21" Data="M6.2,10.9 L9.3,14 L14.9,7.6" Stroke="{StaticResource AccentInk}" StrokeThickness="1.9"
+                StrokeLineCap="Round" StrokeJoin="Round" IsVisible="False"/>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Ellipse#ring"><Setter Property="Stroke" Value="{StaticResource Muted}"/></Style>
+    <Style Selector="^:checked /template/ Ellipse#fill"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="^:checked /template/ Path#mark"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="^:pressed"><Setter Property="Opacity" Value="0.75"/></Style>
+    <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.3"/></Style>
+  </ControlTheme>
+
+  <!-- 「대신 하기」 고르기: 네모 체크 + 글 (줄 전체가 누르는 자리) · 「전체 선택」 이 일부면 가로 줄 (IsChecked = null) -->
+  <ControlTheme x:Key="Pick" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent" MinHeight="34" ColumnDefinitions="Auto,*">
+          <Panel Width="18" Height="18" VerticalAlignment="Center">
+            <Border Name="box" CornerRadius="5" BorderBrush="{StaticResource Fill2}" BorderThickness="1.6"/>
+            <Border Name="fill" CornerRadius="5" Background="{StaticResource Accent}" IsVisible="False"/>
+            <Path Name="mark" Data="M4.4,9.2 L7.5,12.2 L13.6,5.8" Stroke="{StaticResource AccentInk}" StrokeThickness="1.8"
+                  StrokeLineCap="Round" StrokeJoin="Round" IsVisible="False"/>
+            <Path Name="dash" Data="M5,9 L13,9" Stroke="{StaticResource AccentInk}" StrokeThickness="1.8" StrokeLineCap="Round" IsVisible="False"/>
+          </Panel>
+          <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                            HorizontalAlignment="Stretch" Content="{TemplateBinding Content}"/>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#box"><Setter Property="BorderBrush" Value="{StaticResource Muted}"/></Style>
+    <Style Selector="^:checked /template/ Border#fill"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="^:checked /template/ Path#mark"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="^:indeterminate /template/ Border#fill"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="^:indeterminate /template/ Path#dash"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="^:pressed"><Setter Property="Opacity" Value="0.75"/></Style>
+    <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.38"/></Style>
+  </ControlTheme>
+
+  <!-- 글자 칸 -->
+  <ControlTheme x:Key="Input" TargetType="TextBox">
+    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    <Setter Property="CaretBrush" Value="{StaticResource Ink}"/>
+    <Setter Property="SelectionBrush" Value="{StaticResource AccentRing}"/>
+    <Setter Property="SelectionForegroundBrush" Value="{StaticResource AccentInk}"/>
+    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="Cursor" Value="Ibeam"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="#47000000" BorderBrush="#17FFFFFF" BorderThickness="1" CornerRadius="10" Padding="10,0">
+          <Panel>
+          <TextBlock Name="hint" Text="{TemplateBinding Watermark}" Foreground="#6FA6A6AE" FontSize="{TemplateBinding FontSize}" TextAlignment="{TemplateBinding TextAlignment}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" IsVisible="False"/>
+          <ScrollViewer Name="PART_ScrollViewer" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
+            <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}" CaretIndex="{TemplateBinding CaretIndex}"
+                           SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" TextAlignment="{TemplateBinding TextAlignment}"
+                           CaretBrush="{TemplateBinding CaretBrush}" SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"/>
+          </ScrollViewer>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:focus /template/ Border#b"><Setter Property="BorderBrush" Value="{StaticResource AccentRing}"/></Style>
+    <Style Selector="^:empty /template/ TextBlock#hint"><Setter Property="IsVisible" Value="True"/></Style>
+  </ControlTheme>
+
+  <!-- 동그란 단추 (돌아가기) -->
+  <ControlTheme x:Key="ChromeBtn" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{StaticResource Fill}" CornerRadius="14" Width="28" Height="28">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
+    <Style Selector="^:pressed /template/ Border#b"><Setter Property="Opacity" Value="0.75"/></Style>
+  </ControlTheme>
+  <!-- 작은 창: 둥근 시작 · 멈추기 단추 (바탕색은 코드가) · 바탕 없는 작은 단추 -->
+  <ControlTheme x:Key="RoundBtn" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="{TemplateBinding Background}" CornerRadius="17" Width="34" Height="34">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Opacity" Value="0.88"/></Style>
+    <Style Selector="^:pressed /template/ Border#b"><Setter Property="Opacity" Value="0.7"/></Style>
+    <Style Selector="^:disabled /template/ Border#b"><Setter Property="Opacity" Value="0.4"/></Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="GhostBtn" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" Background="Transparent" CornerRadius="9" Width="28" Height="34">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{StaticResource Fill}"/></Style>
+    <Style Selector="^:pressed /template/ Border#b"><Setter Property="Background" Value="{StaticResource FillHover}"/></Style>
+  </ControlTheme>
+</ResourceDictionary>

@@ -46,7 +46,23 @@ public class ScreenTableTests
     [Fact]
     public void 고정_자료에_던전_난이도_옵션이_다_있다()
     {
-        Assert.Equal(Data.Dungeons.Count * 2 * 2, AllTables().Count);
+        Assert.Equal(Data.Dungeons.Sum(d => d.Difficulties.Count) * 2, AllTables().Count);
+    }
+
+    /// <summary>탭은 둘일 때(일반 · 어려움)와 셋일 때(악몽까지) 자리가 다르다 — 어느 배치에서 눌러도 다른 난이도를 누르지 않아야 한다.</summary>
+    [Fact]
+    public void 난이도_탭은_탭이_둘이든_셋이든_그_난이도다()
+    {
+        foreach (var level in Data.Dungeons.SelectMany(d => d.Difficulties))
+        {
+            var spots = level.Id switch
+            {
+                "normal" => new[] { (190, 532), (196, 422) },
+                "hard" => [(532, 877), (422, 648)],
+                _ => [(648, 874)],
+            };
+            Assert.All(spots, s => Assert.True(level.Tab.X0 > s.Item1 && level.Tab.X1 < s.Item2, $"{level.Id} {level.Tab}"));
+        }
     }
 
     [Fact]
@@ -174,6 +190,56 @@ public class ScreenTableTests
             var seen = table.FindCombo(Title(table, combo.Dungeon, combo.Difficulty));
             Assert.Equal((combo.Dungeon, combo.Difficulty), (seen!.Dungeon, seen.Difficulty));
         }
+    }
+
+    /// <summary>수신전 일반 · 어려움처럼 글자를 떼어 만든 제목은 배경이 진짜와 다르다 — 배경이 바뀌어도 알아보고, 다른 제목과는 안 헷갈린다.</summary>
+    [Fact]
+    public void 글자만_보는_제목은_배경이_달라도_알아보고_다른_제목과_안_헷갈린다()
+    {
+        var table = Data.Table("suzinjeon", "normal");
+        var made = table.Combos.Where(c => c.Letters is not null).ToList();
+        Assert.Equal(["suzinjeon:normal", "suzinjeon:hard"], made.Select(c => $"{c.Dungeon}:{c.Difficulty}"));
+        foreach (var combo in made)
+        {
+            var seen = table.FindCombo(Paint.Blank().With(OtherBack(combo.Title), table.TitleAt.X, table.TitleAt.Y));
+            Assert.Equal(combo.Shown, seen?.Shown);
+        }
+        foreach (var combo in table.Combos)
+        {
+            // 어느 제목이든 글자로 재면 자기 자신만 가깝고 나머지는 기준보다 한참 멀다
+            var letters = new TitleLetters(combo.Title);
+            foreach (var other in table.Combos)
+            {
+                double worst = letters.Worst(Title(table, other.Dungeon, other.Difficulty), table.TitleAt.X, table.TitleAt.Y);
+                if (other == combo) Assert.Equal(0, worst);
+                else Assert.True(worst > TitleLetters.Threshold + 15, $"{combo.Shown} ↔ {other.Shown} = {worst:0.0}");
+            }
+        }
+        // 하얀 화면 · 빈 화면 · 화면 밖
+        foreach (byte c in new byte[] { 255, 228, 128, 60, 20 }) Assert.Null(table.FindCombo(Paint.Blank(900, 1600, c, c, c)));
+        Assert.Equal(Matcher.OutOfBounds, made[0].Letters!.Worst(Paint.Blank(600, 200), table.TitleAt.X, table.TitleAt.Y));
+    }
+
+    /// <summary>글자 둘레 다섯 점까지만 남기고 배경을 딴 무늬로 바꾼 제목.</summary>
+    private static Picture OtherBack(Picture title)
+    {
+        var rgb = (byte[])title.Rgb.Clone();
+        bool Inside(int x, int y)
+        {
+            int i = (y * title.Width + x) * 3;
+            return Math.Min(title.Rgb[i], Math.Min(title.Rgb[i + 1], title.Rgb[i + 2])) > 205;
+        }
+        for (int y = 0; y < title.Height; y++)
+            for (int x = 0; x < title.Width; x++)
+            {
+                bool near = false;
+                for (int j = Math.Max(0, y - 5); j <= Math.Min(title.Height - 1, y + 5) && !near; j++)
+                    for (int i = Math.Max(0, x - 5); i <= Math.Min(title.Width - 1, x + 5) && !near; i++) near = Inside(i, j);
+                if (near) continue;
+                int at = (y * title.Width + x) * 3;
+                (rgb[at], rgb[at + 1], rgb[at + 2]) = ((byte)(40 + x * 7 % 150), (byte)(30 + y * 11 % 120), 60);
+            }
+        return new Picture(title.Width, title.Height, rgb);
     }
 
     [Fact]

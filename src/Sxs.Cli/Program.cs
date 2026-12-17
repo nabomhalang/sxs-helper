@@ -162,10 +162,10 @@ static int Usage()
             숙제 표에서 verified = false 인 흐름은 --unverified yes 를 줘야 한다 (만드는 사람이 자기 계정에서 볼 때만).
         sxs-cli people --dir <장부 폴더>
             블랙리스트 · 최근 만난 사람 파일을 읽어 본다. 이름은 안 보여 주고 수 · 글자 수 · 이름 그림의 지문만.
-        sxs-cli probe [--emulator ld|mumu|bluestacks] [--index 0] [--data <data 폴더> [--dungeon <id>]] [--save <파일.png>]
+        sxs-cli probe [--emulator ld|mumu|bluestacks|nox] [--index 0] [--data <data 폴더> [--dungeon <id>]] [--save <파일.png>]
             실제 에뮬레이터를 읽기만 하며 점검한다: 찾기 · 켜짐 · 화면 설정 · 한 장 찍기 · (자료를 주면) 화면 이름.
             누르지 않는다. 매크로가 도는 중이면 아무것도 하지 않고 끝 코드 3.
-            (폴더를 직접 줄 때: --ld-dir · --mumu-dir · --bluestacks-dir · --adb · --serial)
+            (폴더를 직접 줄 때: --ld-dir · --mumu-dir · --bluestacks-dir · --nox-dir · --adb · --serial)
         """);
     return 2;
 }

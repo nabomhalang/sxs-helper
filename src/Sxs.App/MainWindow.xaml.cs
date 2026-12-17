@@ -11,9 +11,11 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Sxs.Core;
+using Sxs.Core.Calc;
 using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
+using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
@@ -55,8 +57,9 @@ public partial class MainWindow : Window
     /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
     /// <param name="chat">채팅 화면이 윈도우에 닿는 곳 (없으면 아무것도 못 하는 것 — 창 없이 시험할 때)</param>
     internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate, bool bringToFront = false,
-        IChatPlatform? chat = null)
+        IChatPlatform? chat = null, GatherSource? gather = null)
     {
+        _gather = gather;
         _store = store;
         _chat = chat ?? new NoChat();
         _settings = settings;
@@ -79,8 +82,6 @@ public partial class MainWindow : Window
         DataPathText.ToolTip = AppPaths.DataRoot;
         ShowUpdatedBanner(settings.LastRunVersion, flow.CurrentVersion);
 
-        TitleBar.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
-        Brand.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
         CloseBtn.Click += (_, _) => Close();
         BannerClose.Click += (_, _) => UpdatedBanner.Visibility = Visibility.Collapsed;
@@ -93,6 +94,7 @@ public partial class MainWindow : Window
         NavDungeon.Checked += (_, _) => ShowPage();
         NavHomework.Checked += (_, _) => ShowPage();
         NavMap.Checked += (_, _) => ShowPage();
+        NavCalc.Checked += (_, _) => ShowPage();
         NavChat.Checked += (_, _) => ShowPage();
         NavSettings.Checked += (_, _) => ShowPage();
 
@@ -102,7 +104,6 @@ public partial class MainWindow : Window
             if (Dispatcher.CheckAccess()) RenderUpdate();
             else Dispatcher.BeginInvoke(RenderUpdate);
         };
-        SourceInitialized += (_, _) => FitToScreen();
         if (ScreenText.Parent is FrameworkElement titleBox) titleBox.SizeChanged += (_, e) => { if (e.WidthChanged) FitTitle(); };
         Loaded += async (_, _) =>
         {
@@ -172,6 +173,10 @@ public partial class MainWindow : Window
             });
         };
 
+        InitLayout();
+        InitMini();
+        Closing += (_, _) => KeepPlace();
+
         ShowPage();
         RenderUpdate();
         RenderMacro();
@@ -206,7 +211,7 @@ public partial class MainWindow : Window
     internal string DescribeBlack()
     {
         string page = PageBlack.Visibility == Visibility.Visible ? "black" : PageSettings.Visibility == Visibility.Visible ? "settings"
-            : PageMap.Visibility == Visibility.Visible ? "map" : PageHomework.Visibility == Visibility.Visible ? "homework"
+            : PageMap.Visibility == Visibility.Visible ? "map" : PageCalc.Visibility == Visibility.Visible ? "calc" : PageHomework.Visibility == Visibility.Visible ? "homework"
             : PageChat.Visibility == Visibility.Visible ? "chat" : "dungeon";
         static int Rows(Panel panel) => panel.Children.OfType<Border>().Count(b => b.Child is Grid);
         string msg = BlackMsg.Visibility == Visibility.Visible ? Korean.Plain(BlackMsg.Text) : "";
@@ -246,9 +251,29 @@ public partial class MainWindow : Window
                 NavDungeon.RaiseEvent(click);
                 break;
             case "settings": NavSettings.IsChecked = true; break;
+            case "mini": MiniBtn.RaiseEvent(click); break;
+            case "max": MaxBtn.RaiseEvent(click); break;
+            case "mini-toggle":
+                MiniToggle.IsChecked = MiniToggle.IsChecked != true;
+                MiniToggle.RaiseEvent(click);
+                break;
             case "map": NavMap.IsChecked = true; break;
+            case "calc": NavCalc.IsChecked = true; break;
+            case var calc when calc.StartsWith("calc:", StringComparison.Ordinal): PressCalc(calc[5..]); break;
+            case var map when map.StartsWith("gather:", StringComparison.Ordinal): PressGather(map[7..]); break;
+            case "map-site": MapTabSite.IsChecked = true; break;
+            case "map-screens": MapTabScreens.IsChecked = true; break;
+            case "map-reload": MapReloadBtn.RaiseEvent(click); break;
+            case "map-browse": MapBrowseBtn.RaiseEvent(click); break;
             case "homework": NavHomework.IsChecked = true; break;
             case "chat": NavChat.IsChecked = true; break;
+            case var dir when dir.StartsWith("emudir:", StringComparison.Ordinal):
+                if (EmuDirBtn.IsEnabled) SetEmuDir(dir.Length > 7 ? dir[7..] : null);
+                break;
+            case var emu when emu.StartsWith("emu:", StringComparison.Ordinal):
+                // 도는 중엔 칸이 잠겨서 사람도 못 누른다
+                if (EmuKindBox.IsEnabled) EmuKindBox.Children.OfType<RadioButton>().First(r => r.Tag as string == emu[4..]).IsChecked = true;
+                break;
             case "collect":
                 // 스위치: 잠겨 있으면 사람도 못 누른다
                 if (!CollectToggle.IsEnabled) return;
@@ -276,11 +301,15 @@ public partial class MainWindow : Window
     internal void ShowMapPage(string? screenId)
     {
         NavMap.IsChecked = true;
+        MapTabScreens.IsChecked = true;
         if (screenId is { Length: > 0 }) _mapCard = MapViews.Checked(new ScreenCheckResult(ProbeResult.Ok, "", "", []) { ScreenId = screenId }, _files.Atlas);
         RenderMacro();
     }
 
     /// <summary>옛 판에서 가져오기 줄과 던전 화면 칸을 한 줄로.</summary>
+    internal string DescribeEmulator() =>
+        $"emu={Picked(EmuKindBox)} enabled={EmuKindBox.IsEnabled} name={EmuName.Text} folder={EmuDirRow.Visibility == Visibility.Visible} dir=[{EmuDirTitle.Text}: {EmuDirText.Text}] auto={EmuDirAutoBtn.Visibility == Visibility.Visible} foot=[{Korean.Plain(EmuFoot.Text)}]";
+
     internal string DescribeImport() =>
         $"import={ImportBtn.IsEnabled} dungeon={PickedLabel()} hours={Picked(HoursBox)} cycles={(CX.IsChecked == true ? "x" + CustomCycles.Text : Picked(CyclesBox))} " +
         $"breaks={BreakToggle.IsChecked} thumbs={ThumbToggle.IsChecked} partner={PartnerToggle.IsChecked} claim={ClaimToggle.IsChecked} head={Korean.Plain(SubTitle.Text)} foot=[{Korean.Plain(ImportFoot.Text)}]";
@@ -342,29 +371,22 @@ public partial class MainWindow : Window
         ScreenText.ToolTip = _title;
     }
 
-    /// <summary>화면이 작으면 창을 그만큼 줄인다 (설정 칸은 굴러가고 기록 칸은 줄어든다).</summary>
-    private void FitToScreen()
-    {
-        var area = SystemParameters.WorkArea;
-        if (Height > area.Height - 8) Height = Math.Max(460, area.Height - 8);
-        if (Width > area.Width - 8) Width = Math.Max(860, area.Width - 8);
-        Left = area.Left + (area.Width - Width) / 2;
-        Top = area.Top + (area.Height - Height) / 2;
-    }
-
     private void ShowPage()
     {
-        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true;
-        if (settings || map || homework || chat) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
-        bool dungeon = !settings && !map && !homework && !chat;
+        bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true, calc = NavCalc.IsChecked == true;
+        if (settings || map || homework || chat || calc) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
+        bool dungeon = !settings && !map && !homework && !chat && !calc;
         PageDungeon.Visibility = dungeon && !_blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageBlack.Visibility = dungeon && _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         PageHomework.Visibility = homework ? Visibility.Visible : Visibility.Collapsed;
         PageMap.Visibility = map ? Visibility.Visible : Visibility.Collapsed;
+        PageCalc.Visibility = calc ? Visibility.Visible : Visibility.Collapsed;
         PageChat.Visibility = chat ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         BackBtn.Visibility = _blackOpen ? Visibility.Visible : Visibility.Collapsed;
         UpdateHeader();
+        RenderMapSite();
+        RenderCalc();
         if (chat) RenderChat();
         if (map)
         {
@@ -390,12 +412,17 @@ public partial class MainWindow : Window
         else if (NavChat.IsChecked == true)
         {
             PageTitle.Text = "채팅";
-            sub = "블루스택 한글 밀림 고치기 · 엔터로 채팅 보내기";
+            sub = "한글 밀림 고치기 · 한글 입력칸 · 엔터로 채팅 보내기";
+        }
+        else if (NavCalc.IsChecked == true)
+        {
+            PageTitle.Text = "계산기";
+            sub = CalcViews.Head(CalcTab());
         }
         else if (NavMap.IsChecked == true)
         {
-            PageTitle.Text = "화면 지도";
-            sub = "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
+            PageTitle.Text = "지도";
+            sub = MapTabSite.IsChecked == true ? "재료가 다시 나는 자리예요 · 끌어서 옮기고 휠로 크게 봐요" : "지금 게임 화면이 어디인지 알려 드려요 · 아무것도 누르지 않아요";
         }
         else if (_blackOpen)
         {
@@ -479,8 +506,13 @@ public partial class MainWindow : Window
     private void InitDungeon()
     {
         FillDungeonControls();
-        LdDirText.Text = _settings.LdDirOrDefault;
-        LdDirText.ToolTip = _settings.LdDirOrDefault;
+        string emu = EmulatorChoice.Id(_settings, HostOs.Windows);
+        foreach (RadioButton r in EmuKindBox.Children)
+        {
+            r.IsChecked = (string)r.Tag == emu;
+            r.Checked += (_, _) => PickEmulator((string)r.Tag);
+        }
+        RenderEmuChoice();
 
         foreach (RadioButton r in HoursBox.Children) r.Checked += (_, _) => SaveDungeon();
         foreach (RadioButton r in CyclesBox.Children)
@@ -502,7 +534,8 @@ public partial class MainWindow : Window
 
         StartBtn.Click += (_, _) => StartOrStop();
         ProbeBtn.Click += async (_, _) => await CheckScreenAsync();
-        LdDirBtn.Click += (_, _) => PickLdDir();
+        EmuDirBtn.Click += (_, _) => PickEmuDir();
+        EmuDirAutoBtn.Click += (_, _) => SetEmuDir(null);
     }
 
     /// <summary>던전 화면의 칸을 지금 설정 값으로 채운다 (처음 · 옛 판 설정을 가져온 뒤). 채우는 동안은 저장하지 않는다.</summary>
@@ -703,26 +736,60 @@ public partial class MainWindow : Window
         CheckEmulator();
     }
 
-    private void PickLdDir()
+    private EmulatorKind EmuKind => EmulatorChoice.Kind(EmulatorChoice.Id(_settings, HostOs.Windows), HostOs.Windows);
+
+    private void PickEmuDir()
     {
         if (_host.Running) return;
-        string current = _settings.LdDirOrDefault;
-        var dialog = new OpenFolderDialog { Title = "LD플레이어 9 가 깔린 폴더를 골라 주세요" };
-        if (Directory.Exists(current)) dialog.InitialDirectory = current;
-        if (dialog.ShowDialog(this) != true) return;
-        string dir = dialog.FolderName;
-        if (!File.Exists(Path.Combine(dir, "ld.exe")))
+        var dialog = new OpenFolderDialog { Title = EmulatorFolder.Ask(EmuKind) };
+        if (Directory.Exists(EmuDirText.Text)) dialog.InitialDirectory = EmuDirText.Text;
+        if (dialog.ShowDialog(this) == true) SetEmuDir(dialog.FolderName);
+    }
+
+    /// <summary>고른 에뮬레이터가 깔린 곳을 바꾼다 (null = 저절로 찾기). 그 에뮬레이터가 없는 폴더면 안 바꾸고 알려 준다.</summary>
+    internal void SetEmuDir(string? picked)
+    {
+        if (_host.Running) return;
+        var kind = EmuKind;
+        string? dir = picked is null ? null : EmulatorFolder.Fix(new SystemHost(), kind, picked);
+        _emuWrong = picked is not null && dir is null;
+        if (!_emuWrong)
         {
-            LdDirFoot.Text = "고른 폴더에 ld.exe 가 없어요. LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)를 골라 주세요.";
-            LdDirFoot.Foreground = (Brush)FindResource("Red");
-            return;
+            Save(EmulatorFolder.With(_settings, kind, dir));
+            (_emuDir, _emuDirLooked) = (dir, false);
         }
-        LdDirFoot.Text = "LD플레이어 9 가 깔린 폴더(ld.exe 가 있는 곳)예요. 다른 곳에 깔았으면 여기서 골라 주세요.";
-        LdDirFoot.Foreground = (Brush)FindResource("Muted");
-        Save(_settings with { LdDir = string.Equals(dir, AppSettings.DefaultLdDir, StringComparison.OrdinalIgnoreCase) ? null : dir });
-        LdDirText.Text = _settings.LdDirOrDefault;
-        LdDirText.ToolTip = _settings.LdDirOrDefault;
+        RenderEmuChoice();
+        if (!_emuWrong) CheckEmulator();
+    }
+
+    /// <summary>설정 → 쓰는 에뮬레이터를 바꿨다: 저장하고 왼쪽 판 · 설정 칸을 그 에뮬레이터로.</summary>
+    private void PickEmulator(string id)
+    {
+        if (_filling || _host.Running || id == EmulatorChoice.Id(_settings, HostOs.Windows)) return;
+        Save(_settings with { Emulator = _settings.Emulator with { Kind = id } });
+        (_emuDir, _emuDirLooked, _emuWrong) = (null, false, false);
+        RenderEmuChoice();
+        RenderEmulator(null, "확인하는 중이에요", checking: true);
         CheckEmulator();
+        UpdateHeader();
+    }
+
+    private string? _emuDir;            // 고른 에뮬레이터가 깔린 곳 (저절로 찾은 것 포함 · null 이면 아직 모름)
+    private bool _emuDirLooked;         // 찾아 봤나 (찾아 봤는데 null 이면 못 찾은 것)
+    private bool _emuWrong;             // 방금 고른 폴더에 그 에뮬레이터가 없었나
+
+    /// <summary>고른 에뮬레이터에 맞춰: 왼쪽 판 이름 · 깔린 곳 줄 · 아래 안내.</summary>
+    private void RenderEmuChoice()
+    {
+        var kind = EmuKind;
+        EmuName.Text = EmulatorChoice.Product(kind);
+        EmuDirTitle.Text = EmulatorFolder.Title(kind);
+        string given = EmulatorFolder.Given(_settings, kind);
+        EmuDirText.Text = _emuDir ?? (given.Length > 0 ? given : _emuDirLooked ? "못 찾았어요 · 깔린 폴더를 골라 주세요" : "저절로 찾아요");
+        EmuDirText.ToolTip = EmuDirText.Text;
+        EmuDirAutoBtn.Visibility = given.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmuFoot.Text = _emuWrong ? EmulatorFolder.Wrong(kind) : EmulatorChoice.Setup(kind);
+        EmuFoot.Foreground = (Brush)FindResource(_emuWrong ? "Red" : "Muted");
     }
 
     /// <summary>왼쪽 메뉴의 에뮬레이터 상태 줄을 새로 본다 (ldconsole 만 부른다 — 게임 화면은 안 건드린다).</summary>
@@ -737,9 +804,11 @@ public partial class MainWindow : Window
         var settings = _settings;
         bool? running;
         string problem;
+        string? dir = null;
         try
         {
             (running, problem) = await Task.Run(() => Macros.EmulatorStateAsync(settings));
+            dir = await Task.Run(() => EmulatorFolder.Locate(new SystemHost(), Macros.Emulator(settings)));
         }
         catch (Exception e)
         {
@@ -751,21 +820,31 @@ public partial class MainWindow : Window
 
         void Done()
         {
-            RenderEmulator(running, problem);
             _emuChecking = false;
+            // 보는 사이에 다른 에뮬레이터 · 다른 폴더로 바꿨으면 옛 답이다 → 다시 본다
+            if (settings.Emulator != _settings.Emulator || settings.LdDir != _settings.LdDir)
+            {
+                CheckEmulator();
+                return;
+            }
+            RenderEmulator(running, problem);
+            (_emuDir, _emuDirLooked) = (dir, true);
+            RenderEmuChoice();
         }
     }
 
-    private void RenderEmulator(bool? running, string problem)
+    private void RenderEmulator(bool? running, string problem, bool checking = false)
     {
-        string name = Macros.EmulatorName;
+        string name = Macros.EmulatorName(_settings);
         (LdText.Text, LdDot.Fill) = running switch
         {
+            _ when checking => ("확인하는 중이에요", (Brush)FindResource("Gray")),
             true => ($"{name} 켜져 있어요", (Brush)FindResource("Green")),
             false => (Korean.Josa(name, "이", "가") + " 꺼져 있어요", (Brush)FindResource("Orange")),
             null => (Korean.Josa(name, "을", "를") + " 못 찾았어요 · 설정에서 폴더를 골라 주세요", (Brush)FindResource("Gray")),
         };
-        LdText.ToolTip = problem.Length > 0 ? problem : null;
+        // 좁아서 글자가 숨으면 점에 마우스를 올려서 본다
+        EmuPanel.ToolTip = LdText.Text + (!checking && problem.Length > 0 ? "\n" + problem : "");
     }
 
     // ───── 블랙리스트 화면 (던전에서 한 단계 들어간 화면) ─────
@@ -1012,6 +1091,8 @@ public partial class MainWindow : Window
             if (_filling) return;
             Save(_settings with { Dungeon = _settings.Dungeon with { CollectUnknown = CollectToggle.IsChecked == true } });
         };
+        InitMapSite();
+        InitCalc();
         UnknownBtn.Click += (_, _) => OpenFolder(AppPaths.UnknownDir);
         MapProbeBtn.Click += async (_, _) => await CheckScreenAsync();
 
@@ -1159,7 +1240,8 @@ public partial class MainWindow : Window
                 // 숙제 칸: 새 판 표에 맞춰서 (표에 없는 숙제는 버림 · 표를 못 읽었으면 그대로 둔다)
                 // 옛 판에는 「대신 하기」 고르기가 없다 → 고른 것은 그대로 둔다
                 var homework = result.Homework is { } h && _files.Homework is { } table ? HomeworkPlan.Normalize(table, h with { AutoBuy = _settings.Homework.AutoBuy }) : _settings.Homework;
-                Save(_settings with { Dungeon = result.Dungeon, Homework = homework });
+                string emuBefore = EmulatorChoice.Id(_settings, HostOs.Windows), emu = result.Emulator ?? emuBefore;
+                Save(_settings with { Dungeon = result.Dungeon, Homework = homework, Emulator = emu == emuBefore ? _settings.Emulator : _settings.Emulator with { Kind = emu } });
                 _hwConfirm = null;      // 확인 중이던 살 목록은 닫는다 (횟수가 바뀌었을 수 있다)
                 FillDungeonControls();
                 RenderHomework();
@@ -1168,6 +1250,15 @@ public partial class MainWindow : Window
                 if (result.Homework is not null && _files.Homework is { } t) what.Add("일일 숙제 " + (t.Tier(HomeworkViews.Build(t, homework).TierId)?.Name ?? HomeworkViews.CustomName));
                 said.Add("설정을 가져왔어요" + (what.Count > 0 ? $" ({string.Join(" · ", what)})" : ""));
                 said.AddRange(result.Notes);
+                if (emu != emuBefore)
+                {
+                    foreach (RadioButton r in EmuKindBox.Children) r.IsChecked = (string)r.Tag == emu;     // 이미 저장한 값이라 PickEmulator 는 아무것도 안 한다
+                    (_emuDir, _emuDirLooked, _emuWrong) = (null, false, false);
+                    RenderEmuChoice();
+                    RenderEmulator(null, "확인하는 중이에요", checking: true);
+                    CheckEmulator();
+                    said.Add($"에뮬레이터도 바꿨어요 ({EmulatorChoice.Name(_settings, HostOs.Windows)})");
+                }
             }
             catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
             {
@@ -1215,7 +1306,7 @@ public partial class MainWindow : Window
         var dungeon = s.Kind == MacroKind.Homework
             ? s with { Running = false, StopAsked = false, Status = null, Outcome = null, Problem = "", Lines = [], TotalLines = 0, Runs = 0 }
             : s;
-        var view = DungeonViews.Of(dungeon, DateTime.Now, Macros.EmulatorName, PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
+        var view = DungeonViews.Of(dungeon, DateTime.Now, Macros.EmulatorName(_settings), PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
         if (!s.Running)
         {
             if (_files.Data is null)
@@ -1245,7 +1336,7 @@ public partial class MainWindow : Window
         PillText.Text = view.Pill;
         RailDot.Fill = dot;
         RailText.Text = view.Pill;
-        RailText.ToolTip = view.Pill;
+        RailBox.ToolTip = view.Pill;
         SetTitle(view.Title);
         ScreenSub.Text = view.Sub;
         ScreenSub.ToolTip = view.Sub.Length > 0 ? view.Sub : null;
@@ -1257,7 +1348,9 @@ public partial class MainWindow : Window
         // 도는 중엔 못 바꾸는 칸: 잠그고, 잠겼다는 게 보이게 묶음째 흐리게 한다
         SettingsPanel.IsEnabled = !s.Running;
         SettingsPanel.Opacity = s.Running ? 0.5 : 1.0;
-        LdDirBtn.IsEnabled = !s.Running;
+        EmuDirBtn.IsEnabled = EmuDirAutoBtn.IsEnabled = !s.Running;
+        EmuKindBox.IsEnabled = !s.Running;
+        EmuGroup.Opacity = s.Running ? 0.5 : 1.0;
         ImportBtn.IsEnabled = !s.Running;
         ImportSub.Text = s.Running ? "매크로가 멈춘 뒤에 가져올 수 있어요" : "옛 매크로 폴더를 고르면 던전 · 일일 숙제 · 스위치와 차단한 사람을 가져와요";
         ImportSub.ToolTip = ImportSub.Text;
@@ -1267,6 +1360,9 @@ public partial class MainWindow : Window
         StartBtn.Content = s.Running ? "멈추기" : "시작하기";
         StartBtn.Style = (Style)FindResource(s.Running ? "BtnStop" : "BtnPri");
         StartBtn.IsEnabled = s.Running ? !s.StopAsked : ready;
+
+        _miniView = MiniViews.Of(s, view, PickedLabel() ?? "", StartBtn.IsEnabled);
+        RenderMini();
 
         AppendLog(s);
         RenderMap(s);

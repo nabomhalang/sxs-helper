@@ -58,8 +58,8 @@ public static class HomeworkPlan
         return new HomeworkSettings { Counts = counts, Options = options, Guild = s.Guild, Tier = Match(table, counts, options), AutoBuy = auto };
     }
 
-    /// <summary>창의 「대신 하기」 에서 고를 수 있는 숙제: 대신 사는 흐름이 있고 실제 게임에서 끝까지 본 것(verified)만.</summary>
-    public static bool CanAutoBuy(HomeworkItem item) => item.Buy is { Verified: true };
+    /// <summary>창의 「대신 하기」 에서 고를 수 있는 숙제: 대신 사는 흐름이 있고 실제 게임에서 끝까지 본 것(verified)이거나 시험 중(trial)인 것.</summary>
+    public static bool CanAutoBuy(HomeworkItem item) => item.Buy is { Open: true };
 
     /// <summary>「대신 하기」 한 숙제 고르기 · 풀기 (고를 수 없는 숙제면 그대로).</summary>
     public static HomeworkSettings SetAutoBuy(HomeworkTable table, HomeworkSettings s, string itemId, bool on)

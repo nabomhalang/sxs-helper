@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 가짜 게임 창 + 진짜 키보드로 한글 입력칸을 끝까지 해 보는 점검 (CI 전용 · 화면이 있는 윈도우에서만) -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <!-- 앱은 프로세스 이름으로 에뮬레이터를 안다 → 블루스택인 척 -->
+    <AssemblyName>HD-Player</AssemblyName>
+    <RootNamespace>Sxs.BarCheck</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+</Project>

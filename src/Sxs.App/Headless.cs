@@ -7,9 +7,11 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
 using Sxs.Core;
+using Sxs.Core.Calc;
 using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
+using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
@@ -24,16 +26,18 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|black|homework|map|settings] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id] [--hw 모습] [--ticks id,id:auto]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|black|homework|gather|map|chat|settings|mini] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id] [--hw 모습] [--ticks id,id:auto]   창을 그림으로 뽑음 (화면에는 안 뜸)
 ///   --homework-look [--seconds 30] [--ld-dir 폴더] [--items arena_ticket:1]   일일 숙제 대신 사기를 **누르지 않고** 돌려 봄 (창과 같은 조립 · 잠금 · 점검 · 글자 읽기 뒤 지금 화면과 갈 길만)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
 ///   --chat-check                   채팅: 이전 버전 입력기 값 · 다시 시작 기다림 · 에뮬레이터 창 · 저장한 발송 버튼 자리 판단 (**누르지 않음** · 키보드 훅 안 걺 · 레지스트리 안 씀)
 ///   --chat-ime-test                채팅: 입력기 스위치 쓰기 · 읽기 · 지우기를 시험 키(HKCU\Software\SxsHelperTest)에서만 해 봄 (진짜 값은 안 건드림)
+///   --map-check 폴더               창을 **진짜로 띄워** 채집 지도 자료를 사이트에서 받아 그리고, 진짜 마우스로 휠 · 끌기 · 누르기를 해 보며 화면을 찍음
+///   --window-check 폴더            창을 **진짜로 띄워** 진짜 마우스로 크기 바꾸기 · 최대화 · 작은 창을 해 봄 (매크로는 가짜)
 ///   --click-chat                   채팅: 화면에 안 뜨는 창의 스위치 · 지정 · 지우기 단추를 가짜 채팅으로 눌러 봄
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
 /// </summary>
-internal static class Headless
+internal static partial class Headless
 {
     private static string? _outFile;
 
@@ -58,6 +62,8 @@ internal static class Headless
                 case "--chat-check": code = ChatCheck(); return true;
                 case "--chat-ime-test": code = ChatImeTest(); return true;
                 case "--click-chat": code = ClickChat(); return true;
+                case "--map-check": code = MapCheck(args); return true;
+                case "--window-check": code = WindowCheck(args); return true;
                 default: return false;
             }
         }
@@ -124,10 +130,12 @@ internal static class Headless
         var settings = new AppSettings { LastRunVersion = state == "updated" ? "0.0.0" : "0.0.1", CheckUpdatesOnStart = state != "dev" };
         // --cycles 150: 바퀴 제한을 「직접」 으로 (직접 입력 줄이 보이는 모습)
         if (int.TryParse(Value(args, "--cycles"), out var cycles)) settings = settings with { Dungeon = settings.Dungeon with { MaxCycles = cycles } };
+        // --emulator mumu|bluestacks: 쓰는 에뮬레이터 (왼쪽 판 이름 · 설정 화면)
+        if (Value(args, "--emulator") is { } emulator) settings = settings with { Emulator = settings.Emulator with { Kind = emulator } };
         // --notes 파일: 알림 창에 보일 바뀐 점 (릴리스 글이 알림 창에 어떻게 들어가는지 볼 때)
         string? notes = Value(args, "--notes") is { } notesFile ? File.ReadAllText(notesFile) : null;
         string hw = Value(args, "--hw") ?? "";
-        // --chat (채팅 화면 · 가짜 채팅): off(기본) · pending(입력기를 켜고 아직 다시 시작 전) · on(켜짐 · 발송 버튼 지정 · 최근 기록) · nospot(엔터만 켬) · error(지정 실패)
+        // --chat (채팅 화면 · 가짜 채팅): off(기본) · pending(입력기를 켜고 아직 다시 시작 전) · on(켜짐 · 발송 버튼 지정 · 최근 기록) · nospot(엔터만 켬) · error(지정 실패) · old(0.9.0 에서 지정한 자리) · bar(한글 입력칸 켬)
         string chatState = Value(args, "--chat") ?? "off";
         var demoBoot = new DateTimeOffset(DemoNow).AddHours(-5);
         var chat = new DemoChat(oldIme: chatState is "pending" or "on", demoBoot, pickError: chatState == "error" ? "마우스가 게임 창 위에 없었어요 · 다시 해 주세요" : "");
@@ -135,7 +143,9 @@ internal static class Headless
         {
             "pending" => settings with { Chat = settings.Chat with { ImeChangedBoot = demoBoot, ImeBefore = false } },
             "on" => settings with { Chat = new ChatSettings { EnterSend = true, ImeChangedBoot = demoBoot.AddDays(-1), Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.DemoSpot } } },
+            "bar" => settings with { Chat = new ChatSettings { KoreanBar = true, EnterSend = true, Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.DemoSpot } } },
             "nospot" => settings with { Chat = settings.Chat with { EnterSend = true } },
+            "old" => settings with { Chat = new ChatSettings { EnterSend = true, Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.OldSpot } } },
             _ => settings,
         };
         // 일일 숙제 체크 시각 · 게임 날짜는 지어낸 때로 (그림마다 같게)
@@ -159,13 +169,19 @@ internal static class Headless
         var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
         // 블랙리스트 · 최근 만난 사람은 지어낸 이름으로 (진짜 장부는 안 읽는다)
         var people = DemoPeople(Path.Combine(temp, "people"));
-        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat);
+        // --gather loading|failed|gather:kingdom:14,gather:area:0: 채집 지도 칸의 모습 (지어낸 지도 — 인터넷을 안 쓴다)
+        string gather = Value(args, "--gather") ?? "";
+        var site = new DemoGather { Down = gather == "failed", Hold = gather == "loading" ? new() : null };
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());      // 기다린 뒤의 일이 창 스레드로 오게 (창을 안 돌리므로)
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, chat: chat,
+            gather: new GatherSource(new GatherStore(Path.Combine(temp, "gather"), site)));
         // --size 1080x575: 화면이 작아서 창이 줄어든 모습 (창을 띄울 때는 화면 크기에 맞춰 스스로 줄인다)
         if (Value(args, "--size") is { } wanted && wanted.Split('x') is [var w, var h]
             && double.TryParse(w, out var width) && double.TryParse(h, out var height))
         {
             window.Width = Math.Clamp(width, 400, 4000);
             window.Height = Math.Clamp(height, 300, 4000);
+            window.FitLayout(window.Width - 28, window.Height - 28);        // 둘레 14 는 그림자 자리
         }
         if (page == "settings") window.ShowSettingsPage();
         if (page == "chat")
@@ -183,6 +199,14 @@ internal static class Headless
         }
         if (page == "black") window.ShowBlackPage();
         if (page == "map") window.ShowMapPage(host.Running ? null : mapScreen);
+        if (page == "gather") window.Press("map");
+        // --calc exp|server|star|tab:star,type:Gear=110: 계산기에 지어낸 값을 적은 모습
+        if (page == "calc")
+        {
+            window.Press("calc");
+            string calc = Value(args, "--calc") ?? "";
+            foreach (string press in (calc switch { "exp" => CalcDemo.Exp, "server" => CalcDemo.Server, "star" => CalcDemo.Star, _ => calc }).Split(',', StringSplitOptions.RemoveEmptyEntries)) window.Press("calc:" + press);
+        }
         // --tier mid: 일일 숙제 화면에서 그 단계를 누른 모습 (설정은 그림용 임시 파일)
         if (page == "homework") window.ShowHomeworkPage(Value(args, "--tier"));
         if (hw is "confirm" or "running" or "stopping" or "done" or "stopped" or "warn")
@@ -207,11 +231,23 @@ internal static class Headless
         }
         window.Refresh();
 
-        var root = (FrameworkElement)window.Content;
-        var size = new Size(window.Width, window.Height);
+        Window shown = page == "mini" ? window.MakeMini() : window;
+        var root = (FrameworkElement)shown.Content;
+        var size = new Size(shown.Width, shown.Height);
         root.Measure(size);
         root.Arrange(new Rect(size));
         root.UpdateLayout();
+        if (page == "gather")
+        {
+            Pump(TimeSpan.FromMilliseconds(600), () => false);
+            root.UpdateLayout();
+            foreach (string press in gather.Split(',').Where(p => p.StartsWith("gather:", StringComparison.Ordinal)))
+            {
+                window.Press(press);
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+                root.UpdateLayout();
+            }
+        }
         if (page == "map")
         {
             window.ScrollMapToNow();
@@ -378,7 +414,7 @@ internal static class Headless
 
         var s = host.Snapshot();
         foreach (string line in s.Outcome?.Checks ?? []) Say("check " + line);
-        var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName, "", id => files.Atlas?.Get(id)?.Name);
+        var view = DungeonViews.Of(s, DateTime.Now, Macros.EmulatorName(new AppSettings()), "", id => files.Atlas?.Get(id)?.Name);
         Say($"view {view.Title} | {view.Sub}");
         if (s.Problem.Length > 0) { Say("problem " + s.Problem); return 1; }
         Say($"result {s.Outcome?.Result} cycles={s.Outcome?.Cycles} lines={s.TotalLines}");
@@ -472,7 +508,9 @@ internal static class Headless
         var host = DemoHost("running", files, hold, hwHold: hwHold);
         var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
         var people = DemoPeople(Path.Combine(temp, "people"));
-        var window = new MainWindow(store, settings, flow, host, files, people, animate: false);
+        var site = new DemoGather { Hold = new() };
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());      // 기다린 뒤의 일이 창 스레드로 오게 (창을 안 돌리므로)
+        var window = new MainWindow(store, settings, flow, host, files, people, animate: false, gather: new GatherSource(new GatherStore(Path.Combine(temp, "gather"), site)));
         var source = new NoSource();
         int failed = 0;
 
@@ -533,8 +571,8 @@ internal static class Headless
                 Step("menu-homework", () => window.Press("homework"), "page=homework", "back=False", "title=일일 숙제");
                 Hw("hw-start", "", "tier=free", "counts=2/2/2/2/2/2/3/0", "total=825", "opt=guild_tool:gold", "guild=True", "dim=0", "freeDim=0", "head=[오늘 0/17 했어요 · 무과금 · 하루 825 루나]",
                     "todo=0/17", "ticks=[]", "noTick=[guild_tool]", "left=[하루 825 루나 · 남은 것 825 루나]", "free=[0/10 했어요]",
-                    "auto=arena_ticket:False", "card=blocked", "go=시작하기:False", "cardSub=[던전 매크로가 멈춘 뒤에 할 수 있어요]",
-                    "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:off:can:25 루나|guild_donate:off:no:확인 전]", "all=none:can:0/1", "cardTitle=[할 숙제를 골라 주세요]");
+                    ",arena_ticket:False,guild_donate:False", "card=blocked", "go=시작하기:False", "cardSub=[던전 매크로가 멈춘 뒤에 할 수 있어요]",
+                    "picks=[realm_iron:off:can:시험 중 · 120 루나|realm_gold:off:can:시험 중 · 120 루나|realm_monster:off:can:시험 중 · 120 루나|realm_sand:off:can:시험 중 · 120 루나|dungeon_extra:off:can:시험 중 · 250 루나|arena_ticket:off:can:25 루나|guild_donate:off:can:시험 중 · 70 루나]", "all=none:can:0/7", "cardTitle=[할 숙제를 골라 주세요]");
                 Hw("hw-mid", "tier:mid", "tier=mid", "counts=4/2/4/4/2/3/3/1", "total=1,895", "opt=guild_tool:top", "sides=[4/2/4/4 · 1,080 루나|250 루나|45 루나|520 루나]", "head=[오늘 0/18 했어요 · 중과금 · 하루 1,895 루나]", "noTick=[]");
                 Hw("hw-plus", "plus:arena_ticket", "tier=custom", "total=1,925", "head=[오늘 0/18 했어요 · 직접 고름 · 하루 1,925 루나]");
                 Hw("hw-minus", "minus:arena_ticket", "tier=mid", "total=1,895");
@@ -542,12 +580,12 @@ internal static class Headless
                 Hw("hw-guild-off", "guild", "guild=False", "dim=2", "freeDim=1", "total=1,375", "|길드 없음]");
                 Hw("hw-guild-locked-plus", "plus:guild_donate", "counts=4/2/4/4/2/3/3/1", "total=1,375");
                 Hw("hw-max", "plus:dungeon_extra", "counts=4/2/4/4/2/3/3/1");
-                // 대신 하기 고르기: 확인한 숙제(결투장)만 고름 · 확인 전 줄은 못 누름 · 전체 선택도 확인한 것만 · 던전이 도는 중엔 「시작하기」 를 못 누름
-                Hw("hw-pick-unverified", "pick:realm_iron", "auto=arena_ticket:False", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:off:can:45 루나|guild_donate:off:no:확인 전]", "all=none:can:0/1");
-                Hw("hw-pickall", "pickall", "auto=arena_ticket:True", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:on:can:45 루나|guild_donate:off:no:확인 전]", "all=all:can:1/1",
-                    "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
-                Hw("hw-pickall-off", "pickall", "auto=arena_ticket:False", "all=none:can:0/1", "cardTitle=[할 숙제를 골라 주세요]");
-                Hw("hw-auto-on", "pick:arena_ticket", "auto=arena_ticket:True", "all=all:can:1/1", "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
+                // 대신 하기 고르기: 흐름이 있는 숙제는 다 고름 · 사 본 적 없는 것은 「시험 중」 · 던전이 도는 중엔 「시작하기」 를 못 누름
+                Hw("hw-pick-trial", "pick:realm_iron", "picks=[realm_iron:on:can:시험 중 · 320 루나|realm_gold:off:can:시험 중 · 120 루나|realm_monster:off:can:시험 중 · 320 루나|realm_sand:off:can:시험 중 · 320 루나|dungeon_extra:off:can:시험 중 · 250 루나|arena_ticket:off:can:45 루나|guild_donate:off:can:길드 없음]", "all=some:can:1/7", "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 320 루나]");
+                Hw("hw-pickall", "pickall", "picks=[realm_iron:on:can:시험 중 · 320 루나|realm_gold:on:can:시험 중 · 120 루나|realm_monster:on:can:시험 중 · 320 루나|realm_sand:on:can:시험 중 · 320 루나|dungeon_extra:on:can:시험 중 · 250 루나|arena_ticket:on:can:45 루나|guild_donate:on:can:길드 없음]", "all=all:can:7/7",
+                    "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 6개 · 최대 1,375 루나]");
+                Hw("hw-pickall-off", "pickall", ",arena_ticket:False,guild_donate:False", "all=none:can:0/7", "cardTitle=[할 숙제를 골라 주세요]");
+                Hw("hw-auto-on", "pick:arena_ticket", ",arena_ticket:True,guild_donate:False", "all=some:can:1/7", "card=blocked", "go=시작하기:False", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
                 Hw("hw-go-blocked", "go", "card=blocked", "cancel=False");
 
                 // 할 일 목록: 체크 · 풀기 · 횟수를 올리면 풀림(내리면 다시) · 길드 없음 줄은 못 누름 · 체크한 숙제는 대신 하기에서 빠짐(고른 채로) · 08시가 지나면 다 풀림
@@ -555,7 +593,7 @@ internal static class Headless
                     "left=[하루 1,375 루나 · 남은 것 1,330 루나]");
                 Hw("todo-tick-free", "tick:bed_cart", "ticks=[arena_ticket,bed_cart]", "todo=2/15", "free=[1/9 했어요]");
                 Hw("todo-guild-locked", "tick:guild_donate", "ticks=[arena_ticket,bed_cart]", "noTick=[guild_donate,guild_tool,guild_raid]");
-                Hw("todo-auto-skips", "", "card=blocked", "cardTitle=[고른 숙제를 오늘 다 했어요]", "|arena_ticket:on:can:했어요|", "all=all:can:1/1");
+                Hw("todo-auto-skips", "", "card=blocked", "cardTitle=[고른 숙제를 오늘 다 했어요]", "|arena_ticket:on:can:했어요|", "all=some:can:1/7");
                 Hw("todo-raise-unticks", "plus:arena_ticket", "ticks=[bed_cart]", "todo=1/15", "marks=[arena_ticket=3번째까지 했어요 · 16:20|bed_cart=했어요 · 16:20]",
                     "cardTitle=[고른 숙제 1개 · 최대 75 루나]", "|arena_ticket:on:can:75 루나|");
                 Hw("todo-lower-reticks", "minus:arena_ticket", "ticks=[arena_ticket,bed_cart]", "todo=2/15");
@@ -568,8 +606,12 @@ internal static class Headless
                 now = new DateTime(2026, 12, 13, 7, 59, 0);
                 window.CheckHomeworkDay();
                 Hw("todo-before-reset", "", "ticks=[arena_ticket]");
-                now = new DateTime(2026, 12, 13, 9, 10, 0);       // 다음 날 08시가 지났다 (창은 켜 둔 채)
-                window.CheckHomeworkDay();
+                now = new DateTime(2026, 12, 13, 9, 10, 0);       // 다음 날 08시가 지났다 (창은 켜 둔 채) → 창의 시계가 스스로 풀 때까지 기다린다
+                var waited = System.Diagnostics.Stopwatch.StartNew();
+                Pump(TimeSpan.FromSeconds(40), () => window.DescribeHomework().Contains("ticks=[]", StringComparison.Ordinal));
+                bool emptied = HomeworkTodo.Load(todayFile, now, files.Homework.ResetHour) is { Ticks.Count: 0 } && File.ReadAllText(todayFile).Contains("2026-12-13", StringComparison.Ordinal);
+                if (!emptied) failed++;
+                Say($"{(emptied ? "" : "FAIL ")}reset by itself after {waited.Elapsed.TotalSeconds:0}s");
                 Hw("todo-after-reset", "", "ticks=[]", "todo=0/15", "marks=[]", "card=blocked", "cardTitle=[고른 숙제 1개 · 최대 45 루나]");
                 var hw = store.Load().Homework;
                 bool hwSaved = !hw.Guild && hw.Options?.GetValueOrDefault("guild_tool") == "gold" && hw.Counts?.GetValueOrDefault("realm_monster") == 4
@@ -589,12 +631,52 @@ internal static class Headless
             int screens = files.Atlas?.Screens.Count ?? 0;
             int zones = files.Atlas is { } atlas ? MapViews.Zones(atlas).Count : 0;
             Step("reopen", () => window.Press("black"), "page=black");
-            Step("menu-map", () => window.Press("map"), "page=map", "back=False", "title=화면 지도");
+            Step("menu-map", () => window.Press("map"), "page=map", "back=False", "title=지도");
+            // 채집 지도: 받는 중 → 못 받음 → 다시 받기 → 왕국 · 재료 · 구역 고르기 → 사이트가 안 돼도 받아 둔 지도
+            var browsed = new List<Uri>();
+            MainWindow.Browse = browsed.Add;
+            foreach (var (what, press, want) in DemoGather.Script)
+            {
+                if (press.Length > 0 && !site.Become(press)) window.Press(press);
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+                Check(what, window.DescribeMapSite(), want);
+            }
+            bool gatherOk = browsed is [var to] && to == GatherMap.Page(21) && store.Load() is { GatherKingdom: 21, GatherOff: "gem,rare,legendary,refined" } && site.Asked.Count(a => a.StartsWith("gathermap", StringComparison.Ordinal)) == 3;
+            if (!gatherOk) failed++;
+            Say($"{(gatherOk ? "" : "FAIL ")}saved kingdom={store.Load().GatherKingdom} off={store.Load().GatherOff} browsed={string.Join(",", browsed)} asked={string.Join(",", site.Asked)}");
+            // 계산기: 적기 · 잘못 적기 · 탭 · 달력
+            var clock = MainWindow.Clock;
+            MainWindow.Clock = () => DemoNow;
+            Step("menu-calc", () => window.Press("calc"), "page=calc", "title=계산기");
+            foreach (var (what, press, want) in CalcDemo.Script)
+            {
+                window.Press("calc:" + press);
+                Pump(TimeSpan.FromMilliseconds(30), () => false);
+                Check(what, window.DescribeCalc(), want);
+            }
+            window.Press("calc:site");
+            bool calcOk = browsed[^1] == CalcViews.Page("star") && store.Load().Calc is { Tab: "star", Level: "95", PerHour: "5.2만", Goal: "110", Open: "2026-11-20", Character: "112", Boost: true };
+            if (!calcOk) failed++;
+            Say($"{(calcOk ? "" : "FAIL ")}saved calc={store.Load().Calc}");
+            MainWindow.Clock = clock;
+            Step("menu-map-again", () => window.Press("map"), "page=map", "title=지도");
+            window.Press("map-screens");
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
             Check("map-running", window.DescribeMap(), "card=[매칭 기다리는 중]", $"sub=[{MapViews.DungeonScreen}]", "now= ", $"zones={zones} chips={screens}", $"count={screens}곳",
                 "collect=False", "collectEnabled=False", "unknown=모은 화면 0장", "probe=False", "head=지금 게임 화면이 어디인지");
             window.Press("collect");
             Pump(TimeSpan.FromMilliseconds(100), () => false);
             Check("map-collect-locked", window.DescribeMap(), "collect=False");
+
+            // 쓰는 에뮬레이터: 도는 중엔 잠김 (멈춘 뒤 바꾸기는 아래에서)
+            Emu("emu-locked", "mumu", "emu=ld enabled=False", "name=LD플레이어 9", "folder=True", "dir=[LD플레이어 폴더: ");
+            void Emu(string what, string pick, params string[] want)
+            {
+                window.Press("settings");
+                window.Press("emu:" + pick);
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check(what, window.DescribeEmulator(), want);
+            }
 
             // 옛 판에서 가져오기: 도는 중엔 잠김 → 멈춘 뒤 지어낸 옛 폴더(설정 + 이름 둘 · 하나는 이미 있음)
             string old = Path.Combine(temp, "old-v5");
@@ -635,12 +717,45 @@ internal static class Headless
             }
             window.Press("dungeon");
             Pump(TimeSpan.FromMilliseconds(100), () => false);
+            // 멈춘 뒤: MuMu · 블루스택 · 다시 LD — 왼쪽 판 이름 · LD 폴더 줄 · 안내 · 설정 파일까지
+            Emu("emu-mumu", "mumu", "emu=mumu enabled=True", "name=MuMu", "folder=True", "dir=[MuMu 플레이어 폴더: 저절로 찾아요] auto=False", "foot=[MuMu");
+            Kept("mumu");
+            Emu("emu-bluestacks", "bluestacks", "emu=bluestacks", "name=블루스택", "folder=True", "dir=[블루스택 폴더: 저절로 찾아요] auto=False", "foot=[블루스택");
+            Kept("bluestacks");
+            // 폴더 고르기: 블루스택이 없는 폴더 → 안 바뀜 · 있는 폴더의 한 단계 위 → 맞춰서 저장 · 저절로 찾기로 되돌리기
+            string fake = Path.Combine(temp, "BlueStacks_nxt");
+            Directory.CreateDirectory(fake);
+            Dir("emu-dir-wrong", fake, "dir=[블루스택 폴더: 저절로 찾아요] auto=False", "foot=[고른 폴더에 HD-Adb.exe 가 없어요");
+            File.WriteAllText(Path.Combine(fake, "HD-Adb.exe"), "");
+            Dir("emu-dir", temp, $"dir=[블루스택 폴더: {fake}] auto=True", "foot=[블루스택 설정");
+            if (store.Load().Emulator.BlueStacksDir != fake) { failed++; Say("FAIL saved folder"); }
+            Dir("emu-dir-auto", "", "dir=[블루스택 폴더: 저절로 찾아요] auto=False", "foot=[블루스택 설정");
+            if (store.Load().Emulator.BlueStacksDir is not null) { failed++; Say("FAIL cleared folder"); }
+            void Dir(string what, string dir, params string[] want)
+            {
+                window.Press("emudir:" + dir);
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                Check(what, window.DescribeEmulator(), want);
+            }
+            Emu("emu-nox", "nox", "emu=nox", "name=녹스", "folder=True", "dir=[녹스 폴더: ", "foot=[녹스");
+            Kept("nox");
+            Emu("emu-ld", "ld", "emu=ld", "name=LD플레이어 9", "folder=True", "foot=[LD플레이어 9");
+            Kept("ld");
+            void Kept(string want)
+            {
+                string? now = store.Load().Emulator.Kind;
+                if (now != want) failed++;
+                Say($"{(now == want ? "" : "FAIL ")}saved emulator={now}");
+            }
+            window.Press("dungeon");
             window.ImportFrom(old);
+            Check("import-emulator", window.DescribeEmulator(), "emu=mumu", "name=MuMu 플레이어 12", "folder=True");
+            Kept("mumu");
             Pump(TimeSpan.FromMilliseconds(200), () => false);
             string label = target is null ? "" : $"{target.Name} · {level?.Name}";
             Check("import-collect", window.DescribeMap(), "collect=False");     // 옛 판 collect:false 가 방금 켠 스위치를 끔
             Check("import", window.DescribeImport(), $"dungeon={label}", "hours=0", "cycles=x50", "breaks=False", "thumbs=True", "partner=False", "claim=False",
-                $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label}{(files.Homework is null ? "" : " · 일일 숙제 핵과금")})", "새 판은 아직 LD플레이어만", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
+                $"head=일일 던전 · {label}", $"foot=[설정을 가져왔어요 ({label}{(files.Homework is null ? "" : " · 일일 숙제 핵과금")})", "에뮬레이터도 바꿨어요 (MuMu 플레이어)", "블랙리스트 1명을 가져왔어요 (1명은 이미 있어요)", "옛 폴더는 그대로 뒀어요.]");
             var saved = store.Load().Dungeon;
             bool kept = saved.DungeonId == target?.Id && saved.MaxCycles == 50 && saved.MaxHours == 0 && !saved.Breaks && !saved.Partner;
             if (!kept) failed++;
@@ -653,14 +768,16 @@ internal static class Headless
             {
                 window.Press("homework");
                 Pump(TimeSpan.FromMilliseconds(100), () => false);
-                Hw("auto-ready", "", "auto=arena_ticket:True", "card=ready", "cardTitle=[고른 숙제 1개 · 최대 115 루나]", "go=시작하기:True", "cancel=False", "results=0", "locked=False");
-                // 전체 선택 → 풂 → 다시 고름 → 확인 글에는 확인한 숙제(결투장)만 · 루나가 맨 앞
-                Hw("auto-pickall-off", "pickall", "auto=arena_ticket:False", "card=none", "go=시작하기:False", "all=none:can:0/1");
-                Hw("auto-pickall-on", "pickall", "auto=arena_ticket:True", "card=ready", "all=all:can:1/1");
+                Hw("auto-ready", "", ",arena_ticket:True,guild_donate:False", "card=ready", "cardTitle=[고른 숙제 1개 · 최대 115 루나]", "go=시작하기:True", "cancel=False", "results=0", "locked=False");
+                // 전체 선택 → 확인 글: 루나가 맨 앞 · 시험 중이라고 알림 → 다 풂 → 결투장만 → 확인 글에는 결투장만
+                Hw("auto-pickall-on", "pickall", "picks=[realm_iron:on:can:시험 중 · 620 루나|realm_gold:on:can:시험 중 · 620 루나|realm_monster:on:can:시험 중 · 620 루나|realm_sand:on:can:시험 중 · 620 루나|dungeon_extra:on:can:시험 중 · 250 루나|arena_ticket:on:can:115 루나|guild_donate:on:can:시험 중 · 370 루나]", "card=ready", "all=all:can:7/7", "cardTitle=[고른 숙제 7개 · 최대 3,215 루나]");
+                Hw("auto-confirm-trial", "go", "card=confirm", "cardSub=[최대 3,215 루나 · ", " · 시험 중인 숙제가 있으니 지켜봐 주세요]");
+                Hw("auto-pickall-off", "pickall", ",arena_ticket:False,guild_donate:False", "card=none", "go=시작하기:False", "all=none:can:0/7");
+                Hw("auto-pick-arena", "pick:arena_ticket", ",arena_ticket:True,guild_donate:False", "card=ready", "all=some:can:1/7");
                 Hw("auto-confirm", "go", "card=confirm", "cardTitle=[정말 살까요?]", "go=사기 시작:True", "cancel=True", "pill=확인",
                     "cardSub=[최대 115 루나 · 결투장 입장권 구매 5번째까지 · 사는 동안 게임 화면을 건드리지 말아 주세요]");
                 Hw("auto-pick-closes", "pick:arena_ticket", "card=none", "cancel=False");       // 고르기를 바꾸면 확인은 닫힘
-                Hw("auto-pick-back", "pick:arena_ticket", "card=ready", "auto=arena_ticket:True");
+                Hw("auto-pick-back", "pick:arena_ticket", "card=ready", ",arena_ticket:True,guild_donate:False");
                 Hw("auto-cancel", "cancel", "card=ready", "cancel=False");
                 Hw("auto-confirm-again", "go", "card=confirm");
                 Hw("auto-edit-closes", "minus:arena_ticket", "card=ready", "cardTitle=[고른 숙제 1개 · 최대 75 루나]");     // 고치면 확인은 닫힘
@@ -672,8 +789,8 @@ internal static class Headless
                 Pump(TimeSpan.FromSeconds(3), () => host.Snapshot().TotalLines >= 2);
                 Pump(TimeSpan.FromMilliseconds(150), () => false);
                 Hw("auto-running", "", "card=running", "pill=사는 중", "go=멈추기:True", "locked=True", "cardSub=[결투장 입장권 구매 · 구매 창을 열었어요 (1/8 · 다음 15 루나)]");
-                Hw("auto-locked-switch", "pick:arena_ticket", "auto=arena_ticket:True", "picks=[realm_iron:off:no:확인 전|realm_gold:off:no:확인 전|realm_monster:off:no:확인 전|realm_sand:off:no:확인 전|arena_ticket:on:no:75 루나|guild_donate:off:no:확인 전]", "all=all:no:1/1");      // 사는 동안엔 못 바꿈
-                Hw("auto-locked-all", "pickall", "auto=arena_ticket:True", "all=all:no:1/1");
+                Hw("auto-locked-switch", "pick:arena_ticket", ",arena_ticket:True,guild_donate:False", "picks=[realm_iron:off:no:시험 중 · 620 루나|realm_gold:off:no:시험 중 · 620 루나|realm_monster:off:no:시험 중 · 620 루나|realm_sand:off:no:시험 중 · 620 루나|dungeon_extra:off:no:시험 중 · 250 루나|arena_ticket:on:no:75 루나|guild_donate:off:no:시험 중 · 370 루나]", "all=some:no:1/7");      // 사는 동안엔 못 바꿈
+                Hw("auto-locked-all", "pickall", ",arena_ticket:True,guild_donate:False", "all=some:no:1/7");
                 Check("update-waits", $"busy={flow.IsBusy()}", "busy=True");
                 window.Press("dungeon");
                 Pump(TimeSpan.FromMilliseconds(100), () => false);
@@ -707,7 +824,7 @@ internal static class Headless
                 bool crossSaved = HomeworkTodo.Load(Path.Combine(temp, HomeworkTodo.FileName), now, 8) is { Ticks.Count: 0 } crossDay && crossDay.Day == new DateOnly(2026, 12, 14);
                 if (!crossSaved) failed++;
                 Say($"{(crossSaved ? "" : "FAIL ")}cross-reset no tick on the new day");
-                Hw("auto-off", "pick:arena_ticket", "auto=arena_ticket:False", "card=none", "go=시작하기:False", "cardTitle=[할 숙제를 골라 주세요]");
+                Hw("auto-off", "pick:arena_ticket", ",arena_ticket:False,guild_donate:False", "card=none", "go=시작하기:False", "cardTitle=[할 숙제를 골라 주세요]");
             }
 
             // 장부 자체가 그렇게 바뀌었나
@@ -770,7 +887,7 @@ internal static class Headless
 
     /// <summary>
     /// 이 PC 의 채팅 쪽 모습만 읽는다: 이전 버전 입력기 값 · 다시 시작 기다림 · 켜진 에뮬레이터 창 · 저장한 발송 버튼 자리의 지금 판단.
-    /// 누르지 않고, 키보드 훅을 걸지 않고, 레지스트리 · 설정에 쓰지 않는다 (발송 버튼 자리 둘레 13×13 만 찍어서 비교하고 버린다).
+    /// 누르지 않고, 키보드 훅을 걸지 않고, 레지스트리 · 설정에 쓰지 않는다 (게임 화면 · 발송 버튼 둘레만 찍어서 비교하고 버린다).
     /// </summary>
     private static int ChatCheck()
     {
@@ -778,16 +895,23 @@ internal static class Headless
         Say("old-ime " + (chat.ReadOldIme() is { } on ? (on ? "on" : "off") : "unreadable"));
         Say($"boot {chat.BootTime:yyyy-MM-dd HH:mm:ss zzz} build {chat.WindowsBuild} checked-on {OldIme.CheckedOn(chat.WindowsBuild)}");
         var settings = new SettingsStore(AppPaths.SettingsFile).Load();
-        Say($"settings {AppPaths.SettingsFile} enter-send {settings.Chat.EnterSend} spots [{string.Join(",", settings.Chat.Spots.Select(p => $"{p.Key}:{p.Value.Width}x{p.Value.Height}@{p.Value.X:0.000},{p.Value.Y:0.000}"))}]");
+        Say($"settings {AppPaths.SettingsFile} enter-send {settings.Chat.EnterSend} spots [{string.Join(",", settings.Chat.Spots.Select(p => $"{p.Key}:v{p.Value.Version}:{p.Value.Width}x{p.Value.Height}@{p.Value.X:0.000},{p.Value.Y:0.000}"))}]");
         Say("restart-pending " + OldIme.RestartPending(settings.Chat.ImeChangedBoot, chat.BootTime, settings.Chat.ImeBefore, chat.ReadOldIme())
             + (settings.Chat.ImeChangedBoot is { } at ? $" (바꾼 때 부팅 {at:yyyy-MM-dd HH:mm:ss} · 그 전 값 {settings.Chat.ImeBefore?.ToString() ?? "모름"})" : ""));
         var windows = WindowsChat.EmulatorWindows();
         if (windows.Count == 0) Say("windows none");
-        foreach (var (emu, _, box) in windows)
+        foreach (var (emu, _, box, host) in windows)
         {
-            Say($"window {emu} {box.Left},{box.Top} {box.Width}x{box.Height}");
+            Say($"window {emu} {box.Left},{box.Top} {box.Width}x{box.Height} host " + (host is { } h ? $"{h.Left},{h.Top} {h.Width}x{h.Height}" : "none"));
+            if (host is { } scanHost)
+                Say("  scan " + (WindowsChat.ScanScreen(scanHost) is { } c ? $"{c.Left},{c.Top} {c.Width}x{c.Height} ({GameArea.AspectLabel((double)c.Width / c.Height)})" : "너무 어두움"));
             if (!settings.Chat.Spots.TryGetValue(emu, out var spot)) continue;
-            var check = WindowsChat.Judge(spot, box);
+            if (host is { } hb && spot.Aspect > 0)
+            {
+                var fit = GameArea.Fit(hb, spot.Aspect);
+                Say($"  screen {fit.Left},{fit.Top} {fit.Width}x{fit.Height} ({GameArea.AspectLabel(spot.Aspect)} · 지정 때 {spot.Width}x{spot.Height})");
+            }
+            var check = WindowsChat.Judge(spot, host);
             Say($"  judge {check.Verdict} diff {check.Diff:0.0} at {check.X},{check.Y} — 누르지 않음 · {check.Note(emu)}");
         }
         return 0;
@@ -861,19 +985,38 @@ internal static class Headless
         {
             var at = new DateTimeOffset(DemoNow);
             Step(window, "open", () => window.Press("chat"), "ime=False", "restart=False", "enter=False", "spot=[아직 지정하지 않았어요]", "spotBtn=지정하기", "clear=False",
-                "count=[보냄 0 · 안 누름 0]", "last=[꺼져 있어요]", "head=[블루스택 한글 밀림 고치기 · 엔터로 채팅 보내기]");
+                "count=[보냄 0 · 안 누름 0]", "last=[꺼져 있어요]", "head=[한글 밀림 고치기 · 한글 입력칸 · 엔터로 채팅 보내기]");
             Step(window, "ime-on", () => window.Press("chat:ime"), "ime=True", "restart=True", "imeSub=[켰어요 · 다시 시작하면 적용돼요]");
             Check("ime-write", chat.Writes == 1 && chat.OldImeValue, $"writes={chat.Writes} value={chat.OldImeValue}");
             Step(window, "enter-on", () => window.Press("chat:enter"), "enter=True", "enterSub=[발송 버튼 자리를 먼저 지정해 주세요]", "last=[아직 엔터를 누르지 않았어요]");
             Check("hook-on", chat.EnterSendRunning, $"running={chat.EnterSendRunning}");
-            Step(window, "pick", () => window.Press("chat:pick"), "spot=[블루스택 발송 버튼을 지정했어요 · 블루스택 · 1600×900]", "spotBtn=다시 지정", "clear=True",
+            Step(window, "pick", () => window.Press("chat:pick"), "spot=[블루스택 발송 버튼을 지정했어요 · 블루스택 · 16:9 화면]", "spotBtn=다시 지정", "clear=True",
                 "enterSub=[켜져 있어요 · 에뮬레이터 창에서 엔터를 누르면 보내요]");
             Step(window, "sent", () => chat.Fire(SendVerdict.Press, at), "count=[보냄 1 · 안 누름 0]", "last=[16:20:00 · 보냈어요]");
             Step(window, "skipped", () => chat.Fire(SendVerdict.Different, at.AddSeconds(5)), "count=[보냄 1 · 안 누름 1]", "last=[16:20:05 · 채팅창이 안 열려 있어서 안 눌렀어요]");
-            Step(window, "resized", () => chat.Fire(SendVerdict.Resized, at.AddSeconds(9)), "count=[보냄 1 · 안 누름 2]", "last=[16:20:09 · 창 크기가 바뀌어서 안 눌렀어요 · 발송 버튼을 다시 지정해 주세요]");
+            Step(window, "no-screen", () => chat.Fire(SendVerdict.NoScreen, at.AddSeconds(9)), "count=[보냄 1 · 안 누름 2]", "last=[16:20:09 · 게임 화면을 못 찾아서 안 눌렀어요]");
             var saved = new SettingsStore(store.FilePath).Load();
             Check("saved", saved.Chat.EnterSend && saved.Chat.Spots.ContainsKey(ChatEmulators.BlueStacks) && saved.Chat.ImeChangedBoot == boot && saved.Chat.ImeBefore == false,
                 $"enter={saved.Chat.EnterSend} spots={string.Join(",", saved.Chat.Spots.Keys)} boot={saved.Chat.ImeChangedBoot:HH:mm:ss}");
+            // 한글 입력칸: 켜기 → Alt+Enter → 쓰고 Enter → 게임으로 · 보내는 중에 또 누르면 다 보낸 뒤에 · Esc · 못 들어간 글은 되살림
+            Step(window, "bar-key-before-on", () => chat.PressBarKey(), "bar=False", "barOpen=False", "barSub=[게임에서 한글이 안 써지거나 겹칠 때 켜요]");
+            Step(window, "bar-on", () => window.Press("chat:bar"), "bar=True", "barSub=[켜져 있어요 · 게임 창에서 Alt + Enter 를 누르면 떠요]");
+            Check("bar-key-on", chat.BarKeyRunning, $"running={chat.BarKeyRunning}");
+            Step(window, "bar-problem", () => chat.BarProblem("Alt + Enter 를 다른 프로그램이 쓰고 있어요"), "barSub=[Alt + Enter 를 다른 프로그램이 쓰고 있어요]");
+            Step(window, "bar-problem-gone", () => chat.BarProblem(""), "barSub=[켜져 있어요 · 게임 창에서 Alt + Enter 를 누르면 떠요]");
+            Step(window, "bar-open", () => chat.PressBarKey(), "barOpen=True", "barText=[]");
+            Step(window, "bar-empty", () => window.Press("chat:say:   "), "barOpen=False", "count=[보냄 1 · 안 누름 2]");
+            Step(window, "bar-esc", () => { chat.PressBarKey(); Pump(TimeSpan.FromMilliseconds(60), () => false); window.Press("chat:esc"); }, "barOpen=False");
+            Check("bar-nothing-sent", chat.Asked.All(x => x == "focus"), string.Join(",", chat.Asked));
+            chat.Asked.Clear();
+            Step(window, "bar-say", () => { chat.PressBarKey(); Pump(TimeSpan.FromMilliseconds(60), () => false); window.Press("chat:say: 안녕하세요 "); }, "barOpen=False");
+            Check("bar-asked", string.Join(",", chat.Asked) == "copy:안녕하세요,focus,paste:자리있음", string.Join(",", chat.Asked));
+            Step(window, "bar-while-sending", () => chat.PressBarKey(), "barOpen=False");
+            Step(window, "bar-sent-then-open", () => chat.FinishSend(SendVerdict.Press, at.AddSeconds(12)), "count=[보냄 2 · 안 누름 2]", "last=[16:20:12 · 한글 입력칸에서 보냈어요]", "barOpen=True", "barText=[]");
+            Step(window, "bar-not-landed", () => { window.Press("chat:say:다시 쓸 말"); chat.FinishSend(SendVerdict.NotFront, at.AddSeconds(15)); }, "count=[보냄 2 · 안 누름 3]", "last=[16:20:15 · 게임 창이 앞에 없어서 안 넣었어요]");
+            Step(window, "bar-draft-back", () => chat.PressBarKey(), "barOpen=True", "barText=[다시 쓸 말]");
+            Step(window, "bar-off", () => window.Press("chat:bar"), "bar=False", "barOpen=False");
+            Check("bar-key-off", !chat.BarKeyRunning && !new SettingsStore(store.FilePath).Load().Chat.KoreanBar, $"running={chat.BarKeyRunning}");
             Step(window, "clear", () => window.Press("chat:clear"), "spot=[아직 지정하지 않았어요]", "clear=False", "spotBtn=지정하기", "enterSub=[발송 버튼 자리를 먼저 지정해 주세요]");
             Step(window, "enter-off", () => window.Press("chat:enter"), "enter=False", "enterSub=[게임 채팅에서 엔터를 누르면 발송 버튼을 대신 눌러요]");
             Check("hook-off", !chat.EnterSendRunning, $"running={chat.EnterSendRunning}");
@@ -894,9 +1037,16 @@ internal static class Headless
             var window3 = new MainWindow(new SettingsStore(Path.Combine(temp, "s3.json")), new AppSettings(), flow, host, files, people, animate: false, chat: bad);
             Step(window3, "pick-fail", () => { window3.Press("chat"); window3.Press("chat:pick"); }, "spot=[마우스가 게임 창 위에 없었어요 · 다시 해 주세요]", "clear=False", "윈도우 10 에서는 아직 확인해 보지 않았어요.]");
             window3.Close();
+            // 0.9.0 에서 지정한 자리 (창 크기에 묶인 옛 꼴) → 다시 지정해 달라고
+            var oldSpots = new AppSettings { Chat = new ChatSettings { Spots = new Dictionary<string, SendSpot> { [ChatEmulators.BlueStacks] = DemoChat.OldSpot } } };
+            var window5 = new MainWindow(new SettingsStore(Path.Combine(temp, "s5.json")), oldSpots, flow, host, files, people, animate: false, chat: new DemoChat(oldIme: true, boot));
+            Step(window5, "old-spot", () => window5.Press("chat"), "spot=[블루스택 · 다시 지정해 주세요]", "spotBtn=다시 지정", "clear=True");
+            Step(window5, "old-spot-repick", () => window5.Press("chat:pick"), "spot=[블루스택 발송 버튼을 지정했어요 · 블루스택 · 16:9 화면]");
+            window5.Close();
             var none = new MainWindow(new SettingsStore(Path.Combine(temp, "s4.json")), new AppSettings(), flow, host, files, people, animate: false);
             Step(none, "no-platform", () => none.Press("chat"), "imeEnabled=False", "imeSub=[이 PC에서는 입력기 설정을 읽지 못했어요]");
             Step(none, "no-platform-enter", () => none.Press("chat:enter"), "enter=False", "enterSub=[켜지 못했어요 · 이 창에서는 켤 수 없어요]");
+            Step(none, "no-platform-bar", () => none.Press("chat:bar"), "bar=False", "barSub=[켜지 못했어요 · 이 창에서는 켤 수 없어요]");
             none.Close();
         }
         finally
@@ -983,6 +1133,125 @@ internal static class Headless
         System.Windows.Threading.Dispatcher.PushFrame(frame);
         timer.Stop();
     }
+
+    /// <summary>진짜 창 · 진짜 사이트 · 진짜 마우스로 채집 지도를 본다 (설정 · 받은 것은 임시 폴더).</summary>
+    private static int MapCheck(string[] args)
+    {
+        var dir = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null;
+        if (dir is null) { Say("usage: --map-check <폴더>"); return 2; }
+        Directory.CreateDirectory(dir);
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-map-" + Guid.NewGuid().ToString("N"));
+        MainWindow.AskEmulator = false;
+        var app = Program.CreateApp();
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        int code = 1;
+        app.Startup += async (_, _) =>
+        {
+            try { code = await MapCheckAsync(temp, dir); }
+            catch (Exception e) { Say($"error {e.GetType().Name}: {e.Message}"); }
+            app.Shutdown();
+        };
+        app.Run();
+        try { Directory.Delete(temp, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return code;
+    }
+
+    private static async Task<int> MapCheckAsync(string temp, string dir)
+    {
+        int failed = 0;
+        void Check(string what, bool ok, string now)
+        {
+            if (!ok) failed++;
+            Say($"{(ok ? "" : "FAIL ")}{what}: {now}");
+        }
+        async Task<bool> Until(Func<bool> done)
+        {
+            for (var until = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < until; await Task.Delay(50)) if (done()) return true;
+            return done();
+        }
+        var source = new GatherSource(new GatherStore(Path.Combine(temp, "gather"), new GatherWeb()));
+        int icons = 0;
+        source.IconArrived += _ => icons++;
+        var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
+        var window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, new UpdateFlow(new NoUpdater()), new MacroHost(), GameFiles.Load(), new PeopleStore(Path.Combine(temp, "people")), animate: false,
+            gather: source) { Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+        window.Show();
+        window.Activate();
+        window.Press("map");
+        await Until(() => source.State is GatherState.Ready or GatherState.Failed);
+        if (source.Atlas is not { } atlas) { Say($"FAIL map {source.State}"); return 1; }
+        var problems = GatherViews.Problems(atlas);
+        Check("map", problems.Count == 0, $"{source.State} kingdoms={atlas.Kingdoms.Count} spots={atlas.Kingdoms.Sum(k => k.Layers.Sum(l => l.Spots.Count))} problems=[{string.Join(" · ", problems)}]");
+        foreach (int id in new[] { 11, 14, 21 })
+        {
+            int want = icons + atlas.Kingdoms.First(k => k.Id == id).Layers.Count(l => l.Icon is not null && source.Icon(l.Icon) is null);
+            window.Press("gather:kingdom:" + id);
+            Check("icons", await Until(() => icons >= want), $"{icons}/{want}");
+            await Task.Delay(300);
+            int colors = Capture(window, Path.Combine(dir, $"gather-live-{id}.png"));
+            Check("drawn", colors >= 12, $"{id} colors={colors}");
+            Say(window.DescribeMapSite());
+        }
+        // 진짜 마우스: 휠로 크게 → 끌기 → 구역 누르기
+        var slot = window.GatherOnScreen();
+        int x = (int)(slot.X + slot.Width / 2), y = (int)(slot.Y + slot.Height / 2);
+        async Task Mouse(int dx, int dy, uint flag, int data = 0)
+        {
+            SetCursorPos(x + dx, y + dy);
+            await Task.Delay(60);
+            if (flag != 0) mouse_event(flag, 0, 0, data, UIntPtr.Zero);
+            await Task.Delay(120);
+        }
+        string before = window.DescribeBoard();
+        await Mouse(0, 0, 0x0800, 120);
+        await Mouse(0, 0, 0x0800, 240);
+        string zoomed = window.DescribeBoard();
+        Check("wheel", zoomed != before, $"{before} → {zoomed}");
+        await Mouse(0, 0, 0x0002);
+        await Mouse(30, 20, 0);
+        await Mouse(90, 60, 0);
+        await Mouse(90, 60, 0x0004);
+        string dragged = window.DescribeBoard();
+        Check("drag", dragged != zoomed && dragged.Split(' ')[..2].SequenceEqual(zoomed.Split(' ')[..2]), $"{zoomed} → {dragged}");       // 옮겨지기만 (크기 · 구역은 그대로)
+        Capture(window, Path.Combine(dir, "gather-live-zoom.png"));
+        // 채집 자리가 아닌 땅을 찾아 누른다
+        string tapped = dragged;
+        for (int i = 0; i < 12 && tapped == dragged; i++)
+        {
+            await Mouse(-120 + i * 23, -90 + i * 17, 0x0002);
+            await Mouse(-120 + i * 23, -90 + i * 17, 0x0004);
+            tapped = window.DescribeBoard();
+        }
+        Check("tap", !tapped.Contains("/-1 ", StringComparison.Ordinal), $"{dragged} → {tapped}");
+        window.Press("gather:hover");
+        await Task.Delay(200);
+        Capture(window, Path.Combine(dir, "gather-live-area.png"));
+        Say(window.DescribeMapSite());
+        window.Close();
+        Say(failed == 0 ? "result ok" : $"result {failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>화면에 보이는 창을 찍고, 지도 자리에 몇 가지 색이 있나 센다 (빈 칸으로 남은 것과 구별).</summary>
+    private static int Capture(MainWindow window, string path)
+    {
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var slot = window.GatherOnScreen();
+        int left = (int)(window.Left * dpi.DpiScaleX), top = (int)(window.Top * dpi.DpiScaleY);
+        using var bitmap = new System.Drawing.Bitmap((int)(window.ActualWidth * dpi.DpiScaleX), (int)(window.ActualHeight * dpi.DpiScaleY));
+        using (var g = System.Drawing.Graphics.FromImage(bitmap)) g.CopyFromScreen(left, top, 0, 0, bitmap.Size);
+        bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        var colors = new HashSet<int>();
+        for (int i = 0; i < 2500; i++)
+            colors.Add(bitmap.GetPixel(Math.Clamp((int)(slot.X - left + slot.Width * (i % 50 + 0.5) / 50), 0, bitmap.Width - 1), Math.Clamp((int)(slot.Y - top + slot.Height * (i / 50 + 0.5) / 50), 0, bitmap.Height - 1)).ToArgb());
+        return colors.Count;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra);
 
     /// <summary>굵은 글씨가 실제로 어느 글꼴 파일에서 나오는지 (같이 든 Pretendard 가 쓰였는지 확인용).</summary>
     private static string FontOf(Window window)

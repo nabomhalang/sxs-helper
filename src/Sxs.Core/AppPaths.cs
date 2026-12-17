@@ -12,13 +12,16 @@ public static class AppPaths
     /// <summary>자료 폴더를 다른 곳으로 돌릴 때 쓰는 환경 변수 (시험용).</summary>
     public const string DataDirVariable = "SXS_DATA_DIR";
 
-    /// <summary>자료 폴더. 기본은 %AppData%\SxsHelper (프로그램을 지워도 남는다).</summary>
+    /// <summary>자료 폴더. 기본은 %AppData%\SxsHelper · 맥은 ~/Library/Application Support/SxsHelper (프로그램을 지워도 남는다).</summary>
     public static string DataRoot
     {
         get
         {
             var overridden = Environment.GetEnvironmentVariable(DataDirVariable);
             if (!string.IsNullOrWhiteSpace(overridden)) return Path.GetFullPath(overridden);
+            // 맥: ~/Library/Application Support/SxsHelper (맥 채팅 도우미 mac-chat.json 도 같은 곳)
+            if (OperatingSystem.IsMacOS())
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", AppId);
             var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             return Path.Combine(roaming, AppId);
         }
@@ -31,6 +34,9 @@ public static class AppPaths
 
     /// <summary>모르는 화면을 모아 두는 곳 (찍은 화면 그대로 — 다른 사람 닉네임이 찍힐 수 있다 · 이 PC 에만).</summary>
     public static string UnknownDir => Path.Combine(DataRoot, "captures", "unknown");
+
+    /// <summary>채집 지도 자료 (사이트에서 받아 둔 것 · 지워도 다시 받는다).</summary>
+    public static string GatherDir => Path.Combine(DataRoot, "gather");
 
     /// <summary>일일 숙제를 대신 산 장부 (누르기 직전 · 다시 열어 본 횟수 — 같은 날 두 번 사지 않게 · 이 PC 에만).</summary>
     public static string HomeworkLedger => Path.Combine(DataRoot, "homework.jsonl");

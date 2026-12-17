@@ -29,7 +29,8 @@ internal sealed class VelopackUpdater : IUpdater
         var feed = Environment.GetEnvironmentVariable(AppInfo.FeedVariable);
         if (string.IsNullOrWhiteSpace(feed))
         {
-            _primary = Manager(new GithubSource(AppInfo.RepoUrl, accessToken: null, prerelease: false));
+            // 시험판(1.2.3-beta.1)을 쓰는 사람에게만 다음 시험판도 알려 준다. 정식판은 누구에게나
+            _primary = Manager(new GithubSource(AppInfo.RepoUrl, accessToken: null, prerelease: AppInfo.Version.Contains('-')));
             _makeFallback = () => Manager(new SimpleWebSource(AppInfo.FeedUrl));
         }
         else

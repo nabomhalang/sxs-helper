@@ -20,6 +20,7 @@ internal sealed class ShopGame : IShopTextReader
         ["buy_monster"] = ("realm_monster", "realm_monster"),
         ["buy_sand"] = ("realm_sand", "realm_sand"),
         ["buy_arena"] = ("arena_ticket", "arena"),
+        ["buy_dungeon"] = ("dungeon_extra", "dungeon_room"),
         ["guild_donate"] = ("guild_donate", "guild_hall"),
     };
 
@@ -38,6 +39,15 @@ internal sealed class ShopGame : IShopTextReader
     public static int Ladder(string item, int i) => Table.Item(item)!.Prices is var p && i < p.Count ? p[i] : 999;
 
     public bool PlusBroken { get; set; }
+
+    /// <summary>던전 화면의 「일일 보상 수령 횟수: n/2」 (산 만큼 늘어난다).</summary>
+    public int Reward { get; set; } = 2;
+
+    /// <summary>던전 구매 창의 막대가 처음 놓이는 수 (끝에 놓인 채 열리는 것으로 해 볼 때 2).</summary>
+    public int SlideStart { get; set; } = 1;
+
+    /// <summary>사도 던전 화면의 횟수가 안 늘게.</summary>
+    public bool RewardStuck { get; set; }
 
     /// <summary>사는 단추를 눌렀을 때 실제로 늘어나는 수 (기본 = 수량).</summary>
     public int? BuyAdds { get; set; }
@@ -96,6 +106,34 @@ internal sealed class ShopGame : IShopTextReader
     private bool Press(int x, int y)
     {
         string? cur = Game.Current;
+        if (cur == "dungeon_room" && Near(x, y, 644, 1291, 10))
+        {
+            // 오늘 살 수 있는 만큼 다 샀으면 눌러도 그대로 (가설 — 실제로 어떤지는 아직 못 봤다)
+            if (Done.GetValueOrDefault("dungeon_extra") >= 2) return true;
+            Qty = Math.Min(SlideStart, 2 - N("dungeon_extra"));
+            Game.Current = "buy_dungeon";
+            return true;
+        }
+        if (cur == "buy_dungeon")
+        {
+            if (Near(x, y, 746, 803, 10)) Qty = Math.Min(Qty + (PlusBroken ? 0 : 1), 2 - N("dungeon_extra"));
+            else if (Near(x, y, 153, 803, 10)) Qty = Math.Max(Qty - 1, 1);
+            else if (Near(x, y, 614, 930, 20))
+            {
+                Buys.Add(("dungeon_extra", Qty, Total("dungeon_extra")));
+                Done["dungeon_extra"] = N("dungeon_extra") + Qty;
+                if (!RewardStuck) Reward += Qty;
+                Qty = 1;
+                Game.Current = "dungeon_room";
+            }
+            else if (Near(x, y, 285, 930, 25))
+            {
+                Qty = 1;
+                Game.Current = "dungeon_room";
+            }
+            else return false;
+            return true;
+        }
         if (cur is not null && Dialogs.TryGetValue(cur, out var d) && d.Item != "guild_donate")
         {
             if (Near(x, y, 670, 874, 10))
@@ -166,9 +204,10 @@ internal sealed class ShopGame : IShopTextReader
         if (Garble || cur is null) return "";
         if (cur == "donate_confirm")
             return Shop.Dialog("donate_confirm")!.Field(ShopDialog.Luna) == field ? $"{ConfirmLuna ?? _pending}루나" : ""; // 주황 글자만 읽힘 (뒤의 진한 글은 안 읽힘)
+        if (cur == "dungeon_room") return Shop.Dialog("dungeon_room")!.Field(ShopDialog.Reward) == field ? $"보상 수령 횟수: {Reward}/2" : "";
         if (!Dialogs.TryGetValue(cur, out var d)) return "";
         var item = Table.Item(d.Item)!;
-        var read = Shop.Dialog(d.Item == "guild_donate" ? "donate" : "buy")!;
+        var read = Shop.Dialog(item.Buy!.Read)!;
         if (read.Field(ShopDialog.Count) == field)
         {
             int shown = N(d.Item);
@@ -190,7 +229,7 @@ internal sealed class ShopGame : IShopTextReader
         return read.Field(ShopDialog.Price) == field ? $"{Total(d.Item)}" : "";
     }
 
-    public HomeworkBuyer Buyer(BuyMode mode = BuyMode.Buy, bool unverified = true, IHomeworkLedger? ledger = null, DateTime? now = null, List<string>? said = null)
+    public HomeworkBuyer Buyer(BuyMode mode = BuyMode.Buy, bool unverified = true, IHomeworkLedger? ledger = null, DateTime? now = null, List<string>? said = null, HomeworkTable? table = null)
     {
         var clock = new VirtualClock(now ?? new DateTime(2026, 12, 12, 9, 0, 0));
         var random = new SystemRandom(3);
@@ -199,7 +238,7 @@ internal sealed class ShopGame : IShopTextReader
         return new HomeworkBuyer(new BuyerParts
         {
             Navigator = nav,
-            Table = Table,
+            Table = table ?? Table,
             Shop = Shop,
             Reader = this,
             Ledger = Ledger,
@@ -224,9 +263,9 @@ public class HomeworkBuyerTests
     public void 진짜_자료끼리_맞는다()
     {
         Assert.Empty(HomeworkBuyer.Check(ShopGame.Table, AtlasGame.Map, ShopGame.Shop));
-        // 대신 살 수 있는 숙제 여섯 · 실제 게임에서 끝까지 본 것은 아레나 티켓뿐 (12-11)
+        // 대신 살 수 있는 숙제 일곱 · 실제 게임에서 끝까지 본 것은 아레나 티켓뿐 (12-11)
         var buyable = ShopGame.Table.Paid.Where(p => p.Buy is not null).ToList();
-        Assert.Equal(["realm_iron", "realm_gold", "realm_monster", "realm_sand", "arena_ticket", "guild_donate"], buyable.Select(p => p.Id));
+        Assert.Equal(["realm_iron", "realm_gold", "realm_monster", "realm_sand", "dungeon_extra", "arena_ticket", "guild_donate"], buyable.Select(p => p.Id));
         Assert.Equal(["arena_ticket"], buyable.Where(p => p.Buy!.Verified).Select(p => p.Id));
     }
 
@@ -354,10 +393,19 @@ public class HomeworkBuyerTests
     public async Task 확인_전_흐름은_창에서는_안_한다()
     {
         var shop = new ShopGame("home");
-        var item = Single(await shop.Buyer(unverified: false).RunAsync([new BuyRequest("realm_iron", 4)]));
+        var item = Single(await shop.Buyer(unverified: false, table: HomeworkTables.Locked).RunAsync([new BuyRequest("realm_iron", 4)]));
         Assert.Equal(ItemState.Skipped, item.State);
         Assert.Empty(shop.Game.Emu.Presses);
         Assert.Empty(shop.Game.Emu.Keys);
+    }
+
+    [Fact]
+    public async Task 시험_중인_흐름은_창에서도_한다()
+    {
+        var shop = new ShopGame("home");
+        Assert.All(ShopGame.Table.Paid.Where(i => i.Buy is not null), i => Assert.True(HomeworkPlan.CanAutoBuy(i), i.Id));
+        var item = Single(await shop.Buyer(unverified: false).RunAsync([new BuyRequest("realm_gold", 2)]));
+        Assert.Equal((ItemState.Done, 2, 120), (item.State, item.Bought, item.Luna));
     }
 
     [Fact]
@@ -510,6 +558,76 @@ public class HomeworkBuyerTests
         Assert.Equal(2, shop.Done["guild_donate"]);
         Assert.Equal([0, 20], shop.Ledger.Read().Where(e => e.Step == Ledger.Tap).Select(e => e.Luna));
         Assert.Equal("guild_hall", shop.Game.Current);
+    }
+
+    /// <summary>막대가 1개에 놓인 채 열리든 끝(2개)에 놓인 채 열리든 값을 보고 맞춘다.</summary>
+    [Theory]
+    [InlineData(1, 2, 250)]
+    [InlineData(2, 2, 250)]
+    [InlineData(1, 1, 100)]
+    [InlineData(2, 1, 100)]
+    public async Task 던전_보상_횟수를_막대로_맞춰_산다(int start, int want, int total)
+    {
+        var shop = new ShopGame("note") { SlideStart = start };
+        var result = await shop.Buyer().RunAsync([new BuyRequest("dungeon_extra", want)]);
+        Assert.Equal("", result.Stop);
+        Assert.Equal([("dungeon_extra", want, total)], shop.Buys);
+        Assert.Equal((ItemState.Done, want, total), (result.Items[0].State, result.Items[0].Bought, result.Items[0].Luna));
+        Assert.Equal("dungeon_room", shop.Game.Current);
+        Assert.Equal(want, shop.Ledger.Bought(new DateOnly(2026, 12, 12), "dungeon_extra"));
+    }
+
+    [Fact]
+    public async Task 던전_보상_횟수를_하나_산_날은_하나만_더_산다()
+    {
+        var shop = new ShopGame("home") { Reward = 3 };
+        shop.Done["dungeon_extra"] = 1;
+        var result = await shop.Buyer().RunAsync([new BuyRequest("dungeon_extra", 2)]);
+        Assert.Equal([("dungeon_extra", 1, 150)], shop.Buys);
+        Assert.Equal(ItemState.Done, result.Items[0].State);
+    }
+
+    [Fact]
+    public async Task 던전_보상_횟수를_다_산_날은_창이_안_열려도_다음_숙제로_간다()
+    {
+        var shop = new ShopGame("note");
+        shop.Done["dungeon_extra"] = 2;
+        var result = await shop.Buyer().RunAsync([new BuyRequest("dungeon_extra", 2), new BuyRequest("arena_ticket", 1)]);
+        Assert.Equal("", result.Stop);
+        Assert.Equal([ItemState.Skipped, ItemState.Done], result.Items.Select(i => i.State));
+        Assert.Equal([("arena_ticket", 1, 10)], shop.Buys);
+    }
+
+    [Fact]
+    public async Task 던전_횟수_더하기_그림이_없으면_안_누른다()
+    {
+        var shop = new ShopGame("note");
+        shop.Game.HideMarks = true;
+        var result = await shop.Buyer().RunAsync([new BuyRequest("dungeon_extra", 2)]);
+        Assert.Equal(ItemState.Skipped, result.Items[0].State);
+        Assert.Contains("「+」 가 안 보여요", result.Items[0].Note);
+        Assert.Equal("dungeon_room", shop.Game.Current);
+        Assert.Empty(shop.Buys);
+    }
+
+    [Fact]
+    public async Task 던전_수량이_안_맞춰지면_사지_않는다()
+    {
+        var shop = new ShopGame("note") { PlusBroken = true };
+        var result = await shop.Buyer().RunAsync([new BuyRequest("dungeon_extra", 2)]);
+        Assert.Equal(ItemState.Skipped, result.Items[0].State);
+        Assert.Contains("합계가 생각과 달라요", result.Items[0].Note);
+        Assert.Empty(shop.Buys);
+    }
+
+    [Fact]
+    public async Task 던전_산_뒤_횟수가_안_늘면_멈춘다()
+    {
+        var shop = new ShopGame("note") { RewardStuck = true };
+        var result = await shop.Buyer().RunAsync([new BuyRequest("dungeon_extra", 2), new BuyRequest("arena_ticket", 1)]);
+        Assert.Contains("산 뒤 받을 횟수가 2", result.Stop);
+        Assert.Single(result.Items);
+        Assert.Equal([("dungeon_extra", 2, 250)], shop.Buys);
     }
 
     [Fact]

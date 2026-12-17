@@ -1,0 +1,38 @@
+<Window x:Class="Sxs.App.KoreanBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="한글 입력칸" Width="512" Height="84" ResizeMode="NoResize" WindowStyle="None" WindowStartupLocation="Manual"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" Topmost="True"
+        FontFamily="{DynamicResource UiFont}" UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <!-- 보이는 칸은 480 x 52 (KoreanBarPlan). 둘레 16 은 그림자 자리 -->
+  <Grid Margin="16">
+    <!-- 그림자는 따로 둔 판에만 (글자 있는 쪽에 걸면 글자가 흐려진다) -->
+    <Border CornerRadius="14" Background="#141416">
+      <Border.Effect>
+        <DropShadowEffect BlurRadius="16" ShadowDepth="3" Direction="270" Opacity="0.5"/>
+      </Border.Effect>
+    </Border>
+    <Border x:Name="Plate" CornerRadius="14" Background="#1B1B1E" BorderBrush="#3DFFFFFF" BorderThickness="1" Cursor="SizeAll">
+      <Grid Margin="17,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="Hint" Text="게임에 보낼 말" Foreground="{StaticResource Muted}" FontSize="16" FontWeight="Medium" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        <TextBox x:Name="Box" FontSize="16" FontWeight="Medium" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" SelectionBrush="{StaticResource AccentRing}"
+                 Background="Transparent" BorderThickness="0" Padding="0" VerticalContentAlignment="Center" Cursor="IBeam"
+                 AcceptsReturn="False" AcceptsTab="False" TextWrapping="NoWrap" AutomationProperties.Name="한글 입력칸">
+          <TextBox.Template>
+            <ControlTemplate TargetType="TextBox">
+              <Border Background="Transparent">
+                <ScrollViewer x:Name="PART_ContentHost" Margin="-2,0" VerticalAlignment="Center" Focusable="False"
+                              HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+              </Border>
+            </ControlTemplate>
+          </TextBox.Template>
+        </TextBox>
+        <TextBlock Grid.Column="1" Text="Enter 보내기 · Esc 닫기" Foreground="{StaticResource Muted}" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -19,7 +19,11 @@ public sealed record AtlasStep(string From, string To, (int X, int Y)? Tap, int?
 /// <param name="Links">여기서 누르면 가는 화면들 (가는 화면 id 순).</param>
 public sealed record AtlasScreen(
     string Id, string Name, string Zone, string ZoneName, bool IsPopup,
-    IReadOnlyList<AtlasPiece> Need, AtlasStep? Back, IReadOnlyList<AtlasStep> Links, string Note);
+    IReadOnlyList<AtlasPiece> Need, AtlasStep? Back, IReadOnlyList<AtlasStep> Links, string Note)
+{
+    /// <summary>늘 있지는 않은 단추의 그림 (가는 화면 id → 조각). 없는 길은 늘 누를 수 있는 것.</summary>
+    public IReadOnlyDictionary<string, AtlasPiece> Marks { get; init; } = new Dictionary<string, AtlasPiece>();
+}
 
 /// <summary>
 /// 화면 지도 (data/atlas/*.toml): 지금 화면이 무엇인지와 화면 사이의 길.
@@ -72,8 +76,7 @@ public sealed class Atlas
                 if (layer is not ("screen" or "popup"))
                     throw new GameDataException($"{s.Where} 의 layer = \"{layer}\" 를 모르겠어요 (되는 것: screen · popup).");
 
-                var need = new List<AtlasPiece>();
-                foreach (var n in s.Tables("need", (t, i) => $"need {i + 1}번째"))
+                AtlasPiece Piece(TomlNode n)
                 {
                     string file = n.Text("file");
                     var at = n.NeedNumbers("at", 2);
@@ -90,8 +93,9 @@ public sealed class Atlas
                             throw new GameDataException($"기준 조각을 못 읽었어요: atlas/ref/{file}", e);
                         }
                     }
-                    need.Add(new AtlasPiece(file, at[0], at[1], picture));
+                    return new AtlasPiece(file, at[0], at[1], picture);
                 }
+                var need = s.Tables("need", (t, i) => $"need {i + 1}번째").Select(Piece).ToList();
                 if (need.Count == 0) throw new GameDataException($"{s.Where} 에 need 가 없어요.");
 
                 AtlasStep? back = null;
@@ -111,7 +115,15 @@ public sealed class Atlas
                         links.Add(new AtlasStep(id, to, (at[0], at[1]), null));
                     }
 
-                screens.Add(new AtlasScreen(id, name, zone, zoneName, layer == "popup", need, back, links, s.TextOr("note", "")));
+                var marks = new Dictionary<string, AtlasPiece>(StringComparer.Ordinal);
+                if (s.Table("marks", "marks") is { } m)
+                    foreach (var to in m.Keys)
+                    {
+                        if (links.All(link => link.To != to)) throw new GameDataException($"{m.Where} 의 {to} 로 가는 길(links)이 없어요.");
+                        marks[to] = Piece(m.Table(to, to)!);
+                    }
+
+                screens.Add(new AtlasScreen(id, name, zone, zoneName, layer == "popup", need, back, links, s.TextOr("note", "")) { Marks = marks });
             }
         }
 

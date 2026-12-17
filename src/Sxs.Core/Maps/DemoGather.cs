@@ -1,0 +1,172 @@
+using System.Text;
+using System.Text.Json;
+using Sxs.Core.Vision;
+
+namespace Sxs.Core.Maps;
+
+/// <summary>
+/// 창 없는 점검 · 그림용 가짜 사이트: 사이트와 같은 꼴의 **지어낸** 지도를 준다 (인터넷을 안 쓴다 · 진짜 자료는 저장소에 안 담는다).
+/// </summary>
+public sealed class DemoGather : IGatherWeb
+{
+    private static readonly (int Id, string Name, string[] Items)[] Kingdoms =
+    [
+        (11, "Verdantglade", ["Potato", "Rounberry", "Bird Egg"]), (12, "Cinder Ridge", ["Prickle Pear", "Chestnut", "Oasis Star"]),
+        (13, "Aqualis", ["Aqua Dancer", "Petal Fish", "Octopus"]), (14, "Loong Haven", ["Beans", "Bamboo Shoot", "Bigclaw Crab"]),
+        (17, "Aethyris", ["Orchid Spore", "Cloud Conch", "Solberry"]), (19, "Harpadia", ["Pumpkin", "Bounceberry", "Crystal Pineapple"]),
+        (21, "Ignis", ["Dragon Fruit", "Frozen Shrimp", "Cryo Berry"]),
+    ];
+
+    private static readonly string[] Numerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+    /// <summary>사이트가 안 되는 척.</summary>
+    public bool Down { get; set; }
+
+    /// <summary>있으면 이것이 끝날 때까지 답을 안 준다 (받는 중인 모습).</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
+    /// <summary>
+    /// 단추 점검의 차례 (윈도우 · 맥 창이 같은 차례를 돈다): 이름 · 누를 것(Press 의 이름 · 「site:」 는 가짜 사이트) · DescribeMapSite 에 있어야 할 글.
+    /// 처음에 사이트를 붙잡아 둔 채로(<see cref="Hold"/>) 지도 화면을 연다.
+    /// </summary>
+    public static IReadOnlyList<(string What, string Press, string[] Want)> Script { get; } =
+    [
+        ("gather-open", "", ["site=True screens=False state=Loading cover=[지도를 받는 중이에요]", "kingdoms=0", "reload=False", "sub=재료가 다시 나는 자리예요"]),
+        ("gather-down", "site:down", ["state=Failed cover=[지도를 받지 못했어요]", "kingdoms=0", "reload=True", "foot=[자료: Purrwikimania]"]),
+        ("gather-leave-down", "dungeon", ["state=Failed"]),
+        ("gather-again-down", "map", ["state=Failed"]),
+        ("gather-up", "site:up", ["state=Failed"]),
+        ("gather-retry", "map-reload", ["state=Ready cover=[]", "kingdoms=7 head=[숲의 나라 · 채집 자리 84곳] whole=False layers=[Rare+,Epic+,Legendary+,Refined+]", "foot=[자료: Purrwikimania · ", "reload=True"]),
+        ("gather-kingdom", "gather:kingdom:14", ["head=[비늘의 나라 · 채집 자리 114곳]", "layers=[Gem+,Rare+,Epic+,Legendary+,Refined+]", "saved=14/ "]),
+        ("gather-layer-off", "gather:layer:refined", ["채집 자리 98곳]", "Refined-]", "saved=14/refined "]),
+        ("gather-layer-off2", "gather:layer:gem", ["채집 자리 68곳]", "layers=[Gem-,", "saved=14/gem,refined "]),
+        ("gather-area", "gather:area:0", ["head=[비늘의 나라 ", "whole=True"]),
+        ("gather-hover", "gather:hover", ["tip=[콩]"]),
+        ("gather-kind-off", "gather:layer:rare", ["tip=[]"]),
+        ("gather-whole", "gather:whole", ["head=[비늘의 나라 · 채집 자리 34곳] whole=False"]),
+        ("gather-all-off", "gather:layer:epic", ["채집 자리 12곳]"]),
+        ("gather-none", "gather:layer:legendary", ["head=[비늘의 나라 · 오른쪽에서 재료를 켜 주세요]", "areas=0"]),
+        ("gather-on", "gather:layer:epic", ["채집 자리 22곳]", "saved=14/gem,rare,legendary,refined "]),
+        ("gather-other", "gather:kingdom:21", ["head=[이그니스 · 채집 자리 22곳]", "layers=[Gem-,Rare-,Epic+,Legendary-,Refined-]", "saved=21/"]),
+        ("gather-down-again", "site:down", ["state=Ready"]),
+        ("gather-reload-down", "map-reload", ["state=Failed cover=[]", "kingdoms=7 head=[이그니스 · 채집 자리 22곳]", "foot=[자료: Purrwikimania · 이번엔 못 받아서 전에 받은 지도예요]"]),
+        ("gather-browse", "map-browse", []),
+        ("gather-tab", "map-screens", ["site=False screens=True", "kingdoms=0"]),
+        ("gather-tab-back", "map-site", ["site=True screens=False", "kingdoms=7 head=[이그니스"]),
+        ("gather-up-again", "site:up", []),
+    ];
+
+    /// <summary><see cref="Script"/> 의 「site:…」 이면 가짜 사이트를 그렇게 하고 true.</summary>
+    public bool Become(string press)
+    {
+        if (!press.StartsWith("site:", StringComparison.Ordinal)) return false;
+        Down = press == "site:down";
+        Hold?.TrySetResult();
+        Hold = null;
+        return true;
+    }
+
+    /// <summary>받아 간 것들.</summary>
+    public List<string> Asked { get; } = [];
+
+    public async Task<GatherReply> GetAsync(Uri from, string? tag, int maxBytes, CancellationToken ct)
+    {
+        Asked.Add(Path.GetFileName(from.AbsolutePath) + (tag is null ? "" : " " + tag));
+        if (Hold is { } hold) await hold.Task;
+        if (Down) throw new HttpRequestException("시험: 사이트가 안 돼요");
+        if (from != GatherMap.Data) return new GatherReply(Icon(from), null);
+        return tag == "\"demo\"" ? new GatherReply(null, tag) : new GatherReply(Data(), "\"demo\"");
+    }
+
+    /// <summary>이름마다 색이 다른 동그라미.</summary>
+    private static byte[] Icon(Uri from)
+    {
+        const int Side = 48;
+        int seed = from.AbsolutePath.Sum(c => c);
+        byte[] color = [(byte)(110 + seed * 37 % 130), (byte)(110 + seed * 53 % 130), (byte)(110 + seed * 71 % 130)], back = [0x2A, 0x2A, 0x2F];
+        var rgb = new byte[Side * Side * 3];
+        for (int i = 0; i < Side * Side; i++)
+        {
+            double x = i % Side - 23.5, y = i / Side - 23.5;
+            (x * x + y * y < 20 * 20 ? color : back).CopyTo(rgb, i * 3);
+        }
+        return new Picture(Side, Side, rgb).ToPng();
+    }
+
+    /// <summary>사이트와 같은 꼴의 자료.</summary>
+    public static byte[] Data()
+    {
+        var maps = Kingdoms.Select((k, n) =>
+        {
+            int w = 150 - n * 8, h = 96 + n * 9, areas = 9 + n % 3;
+            // 구역: 흩어 둔 점 가운데 가장 가까운 것 · 둘레는 바다 밖(빈칸)
+            var seeds = Enumerable.Range(0, areas).Select(a => (X: w * (0.2 + 0.6 * Noise(n, a, 1)), Y: h * (0.2 + 0.6 * Noise(n, a, 2)))).ToArray();
+            int Area(int x, int y)
+            {
+                double ex = (x - w / 2.0) / (w / 2.0), ey = (y - h / 2.0) / (h / 2.0);
+                if (ex * ex + ey * ey > 0.86 + 0.12 * Math.Sin(x * 0.21 + n) * Math.Cos(y * 0.17)) return -1;
+                return Enumerable.Range(0, areas).MinBy(a => (seeds[a].X - x) * (seeds[a].X - x) + (seeds[a].Y - y) * (seeds[a].Y - y));
+            }
+            char Ground(int x, int y)
+            {
+                if (Area(x, y) < 0) return ' ';
+                double v = Math.Sin(x * 0.11 + n) + Math.Cos(y * 0.13 - n) + 0.6 * Math.Sin((x + y) * 0.23);
+                return v > 1.5 ? 't' : v < -1.7 ? 'w' : v < -1.35 ? 's' : v > 1.15 ? 'h' : '.';
+            }
+            object Layer(string tier, string name, string icon, int lo, int hi, int daily, int count, object[][] gives)
+            {
+                var spots = new List<int[]>();
+                for (int i = 0; spots.Count < count; i++)
+                {
+                    int x = (int)(w * Noise(n * 31 + daily, i, 3)), y = (int)(h * Noise(n * 17 + daily, i, 4));
+                    if (Area(x, y) is >= 0 and var a && Ground(x, y) != 'w') spots.Add([x, y, 0, -1, a]);
+                }
+                return new { k = tier, tier, name, icon, lo, hi, daily, gives, s = spots, gz = Runs(w, h, (x, y) => spots.Any(s => Math.Abs(s[0] - x) < 7 && Math.Abs(s[1] - y) < 6) && Area(x, y) >= 0 ? 'g' : '.') };
+            }
+            var layers = new List<object>();
+            if (k.Id >= 14) layers.Add(Layer("gem", "Mine", "home/gem-box.webp", 1260, 2340, 5, 30, [["T1 Gem", 1, 100]]));
+            layers.Add(Layer("rare", k.Items[0], $"materials/item_{k.Id}1.png", 210, 390, 20, 34, [[k.Items[0], 4, 70], ["Sweet Potato", 2, 30]]));
+            layers.Add(Layer("epic", k.Items[1], $"materials/item_{k.Id}2.png", 503, 936, 10, 22, [[k.Items[1], 2, 100]]));
+            layers.Add(Layer("legendary", k.Items[2], $"materials/item_{k.Id}3.png", 2520, 4680, 5, 12, [[k.Items[2], 2, 100]]));
+            layers.Add(Layer("refined", "Refined Ore", "materials/item_4.png", 1260, 2340, 4, 16, [["Refined Ore", "110&ndash;130", 100]]));
+            return new
+            {
+                id = k.Id, name = k.Name, w, h,
+                t = Runs(w, h, Ground),
+                a = Numerals[..areas].Select(r => $"{k.Name} {r}"),
+                at = Runs(w, h, (x, y) => Area(x, y) is >= 0 and var a ? (char)('A' + a) : '.'),
+                L = layers,
+            };
+        });
+        return JsonSerializer.SerializeToUtf8Bytes(new { maps });
+    }
+
+    private static string Runs(int w, int h, Func<int, int, char> cell)
+    {
+        var text = new StringBuilder();
+        char last = '\0';
+        int count = 0;
+        void Flush()
+        {
+            if (count > 0) text.Append(last);
+            if (count > 1) text.Append(count);
+        }
+        for (int i = 0; i < w * h; i++)
+        {
+            char ch = cell(i % w, i / w);
+            if (ch == last) { count++; continue; }
+            Flush();
+            (last, count) = (ch, 1);
+        }
+        Flush();
+        return text.ToString();
+    }
+
+    /// <summary>늘 같은 0~1 (그림이 돌릴 때마다 안 달라지게).</summary>
+    private static double Noise(int a, int b, int c)
+    {
+        uint v = (uint)(a * 374761393 + b * 668265263 + c * 1274126177);
+        v = (v ^ (v >> 13)) * 1274126177;
+        return (v ^ (v >> 16)) / (double)uint.MaxValue;
+    }
+}
