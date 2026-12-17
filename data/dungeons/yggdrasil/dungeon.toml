@@ -23,10 +23,10 @@ tap = [160, 250, 740, 490]
 id = "normal"
 name = "일반"
 title = "title_normal.png"
-tab = [215, 1492, 515, 1555]
+tab = [215, 1492, 405, 1555]
 
 [[difficulties]]
 id = "hard"
 name = "어려움"
 title = "title_hard.png"
-tab = [555, 1492, 855, 1555]
+tab = [550, 1492, 635, 1555]

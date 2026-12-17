@@ -1,0 +1,18 @@
+# 칸 설명은 dungeons/haesingung/dungeon.toml 맨 위에 있다
+#
+# 12-14 열림. 12-17 실제 게임 화면으로 만듦 (목록 · 악몽)
+
+name = "수신전"
+order = 4
+modes = ["solo", "leader", "member"]
+
+[card]
+file = "card.png"
+at = [300, 1183]
+tap = [160, 1128, 740, 1368]
+
+[[difficulties]]
+id = "nightmare"
+name = "악몽"
+title = "title_nightmare.png"
+tab = [672, 1492, 850, 1555]

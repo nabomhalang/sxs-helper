@@ -64,6 +64,21 @@ public sealed class MacHelperTests : IDisposable
         Assert.Equal("", engine.Problem);
     }
 
+    /// <summary>끝낸 뒤에 온 줄 때문에 앱이 꺼지면 안 된다 (12-17 시험 돌리다 실제로 꺼졌다).</summary>
+    [Fact]
+    public void 쉬지_않고_답하는_일꾼을_끝내도_앱은_멀쩡하다()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        string chatty = Fake("while :; do echo '{\"lines\":[]}'; done\n");
+        for (int i = 0; i < 4; i++)
+        {
+            var engine = new MacTextEngine(chatty);
+            Assert.Empty(engine.ReadLines(Tiny()));
+            engine.Dispose();
+        }
+        Thread.Sleep(200);      // 읽는 스레드가 남은 줄을 다 넣을 때까지
+    }
+
     [Fact]
     public void 계속_죽으면_까닭()
     {

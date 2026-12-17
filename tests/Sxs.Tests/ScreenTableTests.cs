@@ -46,7 +46,23 @@ public class ScreenTableTests
     [Fact]
     public void 고정_자료에_던전_난이도_옵션이_다_있다()
     {
-        Assert.Equal(Data.Dungeons.Count * 2 * 2, AllTables().Count);
+        Assert.Equal(Data.Dungeons.Sum(d => d.Difficulties.Count) * 2, AllTables().Count);
+    }
+
+    /// <summary>탭은 둘일 때(일반 · 어려움)와 셋일 때(악몽까지) 자리가 다르다 — 어느 배치에서 눌러도 다른 난이도를 누르지 않아야 한다.</summary>
+    [Fact]
+    public void 난이도_탭은_탭이_둘이든_셋이든_그_난이도다()
+    {
+        foreach (var level in Data.Dungeons.SelectMany(d => d.Difficulties))
+        {
+            var spots = level.Id switch
+            {
+                "normal" => new[] { (190, 532), (196, 422) },
+                "hard" => [(532, 877), (422, 648)],
+                _ => [(648, 874)],
+            };
+            Assert.All(spots, s => Assert.True(level.Tab.X0 > s.Item1 && level.Tab.X1 < s.Item2, $"{level.Id} {level.Tab}"));
+        }
     }
 
     [Fact]

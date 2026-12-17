@@ -94,7 +94,7 @@ public class DungeonRunnerTests
     private static readonly Box Back = new(28, 1492, 150, 1552);
     private static readonly Box Claim = new(500, 1502, 820, 1550);
     private static readonly Box NextArrow = new(830, 585, 882, 655);
-    private static readonly Box HardTab = new(555, 1492, 855, 1555);
+    private static readonly Box HardTab = new(550, 1492, 635, 1555);
 
     private static bool In(Box b, (int X, int Y) p) => p.X >= b.X0 && p.X <= b.X1 && p.Y >= b.Y0 && p.Y <= b.Y1;
 
@@ -690,11 +690,28 @@ public class DungeonRunnerTests
 
         await rig.Run();
 
-        Assert.Equal(8, rig.Emulator.Presses.Count);        // 제목 여섯 + 2
-        Assert.All(rig.Emulator.Presses, p => Assert.True(In(NextArrow, p)));
+        int limit = Data.Dungeons.Sum(d => d.Difficulties.Count) + 2;        // 제목 수 + 2
+        Assert.Equal(limit, rig.Emulator.Presses.Count);
+        // 고른 난이도 탭 → 화살표 → 탭 → …
+        Assert.All(rig.Emulator.Presses.Select((p, i) => (p, i)), x => Assert.True(In(x.i % 2 == 0 ? HardTab : NextArrow, x.p)));
         Assert.Equal("던전 화면 · 모르는 던전", rig.Said[1]);
-        Assert.Equal("해신궁 유적 · 어려움을 8번 넘겨도 못 찾아서 멈춰요 (잠겨 있거나 아직 없는 던전일 수 있어요)", rig.Said[^1]);
+        Assert.Equal($"해신궁 유적 · 어려움을 {limit}번 넘겨도 못 찾아서 멈춰요 (잠겨 있거나 아직 없는 던전일 수 있어요)", rig.Said[^1]);
         Assert.Equal(400, rig.Clock.Delays[0]);
+    }
+
+    [Fact]
+    public async Task 고른_던전의_모르는_난이도에_있으면_탭_한_번으로_간다()
+    {
+        // 해신궁 유적의 악몽처럼 자료에 없는 난이도가 열려 있을 때
+        var rig = new Rig();
+        var e = rig.Emulator;
+        e.Now = Screen("title", "match_btn");
+        e.OnPress = (x, y) => { if (In(HardTab, (x, y))) e.Now = ReadyHard; };
+
+        await rig.Run(new RunOptions { StopAtTarget = true });
+
+        Assert.Single(e.Presses);
+        Assert.Equal("  해신궁 유적 · 어려움 쪽으로 「어려움」 탭 (@)", rig.Said[2]);
     }
 
     // ---------- 멈추는 조건 ----------

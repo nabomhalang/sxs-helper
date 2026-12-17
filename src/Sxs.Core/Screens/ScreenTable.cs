@@ -224,6 +224,9 @@ public sealed class ScreenTable
 
     public bool IsTarget(Combo? combo) => combo is not null && combo.Dungeon == Target.Dungeon && combo.Difficulty == Target.Difficulty;
 
+    /// <summary>고른 난이도 탭을 누르는 한 걸음.</summary>
+    public Step TabStep => new(StepKind.Tab, Target.Tab, $"「{Target.DiffName}」 탭");
+
     /// <summary>
     /// 지금 제목 → 고른 곳까지 다음 한 걸음.
     /// 고른 곳이면 매칭 · 같은 던전이면 고른 난이도 탭 · 다른 던전이면 화살표 (order 가 더 크면 왼쪽, 아니면 오른쪽) ·
@@ -232,7 +235,7 @@ public sealed class ScreenTable
     public Step NextStep(Combo? now)
     {
         if (IsTarget(now)) return new Step(StepKind.Match, null, "매칭");
-        if (now is not null && now.Dungeon == Target.Dungeon) return new Step(StepKind.Tab, Target.Tab, $"「{Target.DiffName}」 탭");
+        if (now is not null && now.Dungeon == Target.Dungeon) return TabStep;
         if (now is not null && now.Order > Target.Order) return new Step(StepKind.Prev, Prev, "왼쪽 화살표");
         return new Step(StepKind.Next, Next, "오른쪽 화살표");
     }

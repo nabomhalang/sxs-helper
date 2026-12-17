@@ -120,27 +120,21 @@ public sealed class HelperProcess : IDisposable
 /// <summary>답 하나씩 기다리는 줄 주고받기 (글자 읽기용).</summary>
 internal sealed class LineExchange : IDisposable
 {
-    private readonly BlockingCollection<string?> _answers = [];
+    private readonly BlockingCollection<string?> _answers;
     private readonly HelperProcess _helper;
 
-    private LineExchange(HelperProcess helper) => _helper = helper;
+    private LineExchange(HelperProcess helper, BlockingCollection<string?> answers)
+    {
+        _helper = helper;
+        _answers = answers;
+    }
 
     public bool Alive => _helper.Alive;
 
     public static LineExchange? Start(string file, IReadOnlyList<string> args, out string problem)
     {
-        LineExchange? me = null;
-        var early = new ConcurrentQueue<string?>();
-        var helper = HelperProcess.Start(file, args, line =>
-        {
-            if (me is { } m) m._answers.Add(line);
-            else early.Enqueue(line);
-        }, out problem);
-        if (helper is null) return null;
-        var made = new LineExchange(helper);
-        while (early.TryDequeue(out var line)) made._answers.Add(line);
-        me = made;
-        return made;
+        var answers = new BlockingCollection<string?>();
+        return HelperProcess.Start(file, args, answers.Add, out problem) is { } helper ? new LineExchange(helper, answers) : null;
     }
 
     /// <summary>한 줄 보내고 한 줄 받는다. 시간 안에 안 오거나 끝났으면 null.</summary>
@@ -151,9 +145,6 @@ internal sealed class LineExchange : IDisposable
         return _answers.TryTake(out var answer, timeout) ? answer : null;
     }
 
-    public void Dispose()
-    {
-        _helper.Dispose();
-        _answers.Dispose();
-    }
+    /// <summary>답을 모으는 칸은 치우지 않는다: 일꾼을 끝낸 뒤에도 읽는 스레드가 마지막 줄을 넣을 수 있다 (치운 칸에 넣으면 앱이 꺼진다).</summary>
+    public void Dispose() => _helper.Dispose();
 }

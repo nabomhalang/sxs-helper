@@ -14,6 +14,7 @@ P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
 P note_card 20,185 175x48 scan=
@@ -23,12 +24,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET yggdrasil:normal
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
@@ -39,15 +41,17 @@ ROW 5 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 6 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실
 ROW 7 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 이그드라실까지 화살표로 넘겨요)
 ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 이그드라실까지 화살표로 넘겨요)
-ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 9 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 이그드라실까지 화살표로 넘겨요)
+ROW 10 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 11 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 12 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=match box= say=매칭
-STEP yggdrasil:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP yggdrasil:hard kind=tab box=215,1492,405,1555 say=「일반」 탭
 STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE yggdrasil/normal/claim
 P accept_btn 470,1348 360x56 scan=
@@ -62,6 +66,7 @@ P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
 P note_card 20,185 175x48 scan=
@@ -71,12 +76,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET yggdrasil:normal
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | result_claim | need=claim_btn,back_btn | do=claim | tap= | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim=500,1502,820,1550 | say=결과 화면 → 보상 수령
@@ -89,15 +95,17 @@ ROW 7 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 8 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실
 ROW 9 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 이그드라실까지 화살표로 넘겨요)
 ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 이그드라실까지 화살표로 넘겨요)
-ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 11 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 이그드라실까지 화살표로 넘겨요)
+ROW 12 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 13 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 14 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=match box= say=매칭
-STEP yggdrasil:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP yggdrasil:hard kind=tab box=215,1492,405,1555 say=「일반」 탭
 STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE yggdrasil/hard/-
 P accept_btn 470,1348 360x56 scan=
@@ -112,6 +120,7 @@ P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
 P note_card 20,185 175x48 scan=
@@ -121,12 +130,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET yggdrasil:hard
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
@@ -137,15 +147,17 @@ ROW 5 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 6 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실
 ROW 7 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 이그드라실까지 화살표로 넘겨요)
 ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 이그드라실까지 화살표로 넘겨요)
-ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
-STEP yggdrasil:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+ROW 9 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 이그드라실까지 화살표로 넘겨요)
+ROW 10 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 11 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 12 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=tab box=550,1492,635,1555 say=「어려움」 탭
 STEP yggdrasil:hard kind=match box= say=매칭
 STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE yggdrasil/hard/claim
 P accept_btn 470,1348 360x56 scan=
@@ -160,6 +172,7 @@ P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
 P note_card 20,185 175x48 scan=
@@ -169,12 +182,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET yggdrasil:hard
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | result_claim | need=claim_btn,back_btn | do=claim | tap= | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim=500,1502,820,1550 | say=결과 화면 → 보상 수령
@@ -187,15 +201,17 @@ ROW 7 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 8 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실
 ROW 9 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 이그드라실까지 화살표로 넘겨요)
 ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 이그드라실까지 화살표로 넘겨요)
-ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
-STEP yggdrasil:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+ROW 11 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 이그드라실까지 화살표로 넘겨요)
+ROW 12 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 13 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 14 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=tab box=550,1492,635,1555 say=「어려움」 탭
 STEP yggdrasil:hard kind=match box= say=매칭
 STEP gisinsan:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP gisinsan:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/normal/-
 P accept_btn 470,1348 360x56 scan=
@@ -209,6 +225,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -219,12 +236,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET gisinsan:normal
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
@@ -235,15 +253,17 @@ ROW 5 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 6 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산
 ROW 7 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 기신산까지 화살표로 넘겨요)
 ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 기신산까지 화살표로 넘겨요)
-ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 9 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 기신산까지 화살표로 넘겨요)
+ROW 10 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 11 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 12 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:normal kind=match box= say=매칭
-STEP gisinsan:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP gisinsan:hard kind=tab box=215,1492,405,1555 say=「일반」 탭
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/normal/claim
 P accept_btn 470,1348 360x56 scan=
@@ -257,6 +277,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -267,12 +288,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET gisinsan:normal
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | result_claim | need=claim_btn,back_btn | do=claim | tap= | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim=500,1502,820,1550 | say=결과 화면 → 보상 수령
@@ -285,15 +307,17 @@ ROW 7 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 8 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산
 ROW 9 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 기신산까지 화살표로 넘겨요)
 ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 기신산까지 화살표로 넘겨요)
-ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 11 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 기신산까지 화살표로 넘겨요)
+ROW 12 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 13 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 14 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:normal kind=match box= say=매칭
-STEP gisinsan:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP gisinsan:hard kind=tab box=215,1492,405,1555 say=「일반」 탭
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/hard/-
 P accept_btn 470,1348 360x56 scan=
@@ -307,6 +331,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -317,12 +342,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET gisinsan:hard
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
@@ -333,15 +359,17 @@ ROW 5 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 6 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산
 ROW 7 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 기신산까지 화살표로 넘겨요)
 ROW 8 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 기신산까지 화살표로 넘겨요)
-ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 9 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 기신산까지 화살표로 넘겨요)
+ROW 10 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 11 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 12 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
-STEP gisinsan:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP gisinsan:normal kind=tab box=550,1492,635,1555 say=「어려움」 탭
 STEP gisinsan:hard kind=match box= say=매칭
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE gisinsan/hard/claim
 P accept_btn 470,1348 360x56 scan=
@@ -355,6 +383,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,305 300x60 scan=170,1380
 P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -365,12 +394,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET gisinsan:hard
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | result_claim | need=claim_btn,back_btn | do=claim | tap= | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim=500,1502,820,1550 | say=결과 화면 → 보상 수령
@@ -383,15 +413,17 @@ ROW 7 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapr
 ROW 8 | list | need=title,list_card | do=must | tap=160,250,740,490 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산
 ROW 9 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 기신산까지 화살표로 넘겨요)
 ROW 10 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 기신산까지 화살표로 넘겨요)
-ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 11 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 기신산까지 화살표로 넘겨요)
+ROW 12 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 13 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 14 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
-STEP gisinsan:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP gisinsan:normal kind=tab box=550,1492,635,1555 say=「어려움」 탭
 STEP gisinsan:hard kind=match box= say=매칭
 STEP haesingung:normal kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP haesingung:hard kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/normal/-
 P accept_btn 470,1348 360x56 scan=
@@ -405,6 +437,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,745 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -415,12 +448,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET haesingung:normal
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
@@ -430,16 +464,18 @@ ROW 4 | lobby | need=lobby_title | do=lobby_vote | tap= | tapref= | via= | after
 ROW 5 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapref= | via= | after=3000 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=던전 화면
 ROW 6 | list | need=title,list_card | do=must | tap=160,690,740,930 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적
 ROW 7 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 8 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 8 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 9 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 10 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 11 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 12 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP haesingung:normal kind=match box= say=매칭
-STEP haesingung:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP haesingung:hard kind=tab box=215,1492,405,1555 say=「일반」 탭
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/normal/claim
 P accept_btn 470,1348 360x56 scan=
@@ -453,6 +489,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,745 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -463,12 +500,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET haesingung:normal
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | result_claim | need=claim_btn,back_btn | do=claim | tap= | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim=500,1502,820,1550 | say=결과 화면 → 보상 수령
@@ -480,16 +518,18 @@ ROW 6 | lobby | need=lobby_title | do=lobby_vote | tap= | tapref= | via= | after
 ROW 7 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapref= | via= | after=3000 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=던전 화면
 ROW 8 | list | need=title,list_card | do=must | tap=160,690,740,930 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적
 ROW 9 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 10 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 10 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 11 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 12 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 13 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 14 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP haesingung:normal kind=match box= say=매칭
-STEP haesingung:hard kind=tab box=215,1492,515,1555 say=「일반」 탭
+STEP haesingung:hard kind=tab box=215,1492,405,1555 say=「일반」 탭
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/hard/-
 P accept_btn 470,1348 360x56 scan=
@@ -503,6 +543,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,745 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -513,12 +554,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET haesingung:hard
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
@@ -528,16 +570,18 @@ ROW 4 | lobby | need=lobby_title | do=lobby_vote | tap= | tapref= | via= | after
 ROW 5 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapref= | via= | after=3000 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=던전 화면
 ROW 6 | list | need=title,list_card | do=must | tap=160,690,740,930 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적
 ROW 7 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 8 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 9 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 10 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 11 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 8 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 9 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 10 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 11 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 12 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
-STEP haesingung:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP haesingung:normal kind=tab box=550,1492,635,1555 say=「어려움」 탭
 STEP haesingung:hard kind=match box= say=매칭
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
 TABLE haesingung/hard/claim
 P accept_btn 470,1348 360x56 scan=
@@ -551,6 +595,7 @@ P done_btn 460,1490 380x66 scan=
 P home_label 410,1561 78x33 scan=
 P list_card 300,745 300x60 scan=170,1380
 P list_card_gisinsan 300,305 300x60 scan=170,1380
+P list_card_suzinjeon 300,1183 300x60 scan=170,1380
 P list_card_yggdrasil 300,305 300x60 scan=170,1380
 P lobby_title 340,372 220x50 scan=
 P match_btn 480,1345 390x55 scan=
@@ -561,12 +606,13 @@ P result_btn 460,1490 380x66 scan=
 P title 40,40 160x50 scan=
 LISTAREA 170,1440
 DS title=160,215 prev=20,585,70,655 next=830,585,882,655
-COMBO 0 yggdrasil:normal order=1 tab=215,1492,515,1555 size=580x80 name=이그드라실 · 일반
-COMBO 1 yggdrasil:hard order=1 tab=555,1492,855,1555 size=580x80 name=이그드라실 · 어려움
-COMBO 2 gisinsan:normal order=2 tab=215,1492,515,1555 size=580x80 name=기신산 · 일반
-COMBO 3 gisinsan:hard order=2 tab=555,1492,855,1555 size=580x80 name=기신산 · 어려움
-COMBO 4 haesingung:normal order=3 tab=215,1492,515,1555 size=580x80 name=해신궁 유적 · 일반
-COMBO 5 haesingung:hard order=3 tab=555,1492,855,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
 TARGET haesingung:hard
 ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
 ROW 1 | result_claim | need=claim_btn,back_btn | do=claim | tap= | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim=500,1502,820,1550 | say=결과 화면 → 보상 수령
@@ -578,14 +624,122 @@ ROW 6 | lobby | need=lobby_title | do=lobby_vote | tap= | tapref= | via= | after
 ROW 7 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapref= | via= | after=3000 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=던전 화면
 ROW 8 | list | need=title,list_card | do=must | tap=160,690,740,930 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적
 ROW 9 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 10 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
-ROW 11 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
-ROW 12 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
-ROW 13 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+ROW 10 | list_via | need=title,list_card_suzinjeon | do=must | tap=160,1128,740,1368 | tapref=list_card_suzinjeon | via=suzinjeon | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 11 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 해신궁 유적까지 화살표로 넘겨요)
+ROW 12 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 13 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 14 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
 STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
 STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
-STEP haesingung:normal kind=tab box=555,1492,855,1555 say=「어려움」 탭
+STEP haesingung:normal kind=tab box=550,1492,635,1555 say=「어려움」 탭
 STEP haesingung:hard kind=match box= say=매칭
+STEP suzinjeon:nightmare kind=prev box=20,585,70,655 say=왼쪽 화살표
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
+TABLE suzinjeon/nightmare/-
+P accept_btn 470,1348 360x56 scan=
+P accept_btn_p 470,1441 360x56 scan=
+P back_btn 20,1484 140x76 scan=
+P cancel_btn 480,1345 390x55 scan=
+P claim_btn 460,1490 380x66 scan=
+P decline_btn 70,1348 360x56 scan=
+P decline_btn_p 70,1441 360x56 scan=
+P done_btn 460,1490 380x66 scan=
+P home_label 410,1561 78x33 scan=
+P list_card 300,1183 300x60 scan=170,1380
+P list_card_gisinsan 300,305 300x60 scan=170,1380
+P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_yggdrasil 300,305 300x60 scan=170,1380
+P lobby_title 340,372 220x50 scan=
+P match_btn 480,1345 390x55 scan=
+P note_card 20,185 175x48 scan=
+P note_label 235,1563 80x28 scan=
+P ready_btn 300,1170 300x52 scan=
+P result_btn 460,1490 380x66 scan=
+P title 40,40 160x50 scan=
+LISTAREA 170,1440
+DS title=160,215 prev=20,585,70,655 next=830,585,882,655
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
+TARGET suzinjeon:nightmare
+ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
+ROW 1 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
+ROW 2 | accept_partner | need=accept_btn_p,decline_btn_p | do=accept | tap=490,1443,820,1495 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1445,410,1498 | partner=1 | claim= | say=매칭 성공 (파트너 포함) → 수락
+ROW 3 | prep | need=ready_btn | do=ready_up | tap=290,1160,610,1226 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=전투 준비 → 준비
+ROW 4 | lobby | need=lobby_title | do=lobby_vote | tap= | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=로비 맵 → 투표
+ROW 5 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapref= | via= | after=3000 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=던전 화면
+ROW 6 | list | need=title,list_card | do=must | tap=160,1128,740,1368 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전
+ROW 7 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 수신전까지 화살표로 넘겨요)
+ROW 8 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 수신전까지 화살표로 넘겨요)
+ROW 9 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 수신전까지 화살표로 넘겨요)
+ROW 10 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 11 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 12 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP suzinjeon:nightmare kind=match box= say=매칭
+STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
+TABLE suzinjeon/nightmare/claim
+P accept_btn 470,1348 360x56 scan=
+P accept_btn_p 470,1441 360x56 scan=
+P back_btn 20,1484 140x76 scan=
+P cancel_btn 480,1345 390x55 scan=
+P claim_btn 460,1490 380x66 scan=
+P decline_btn 70,1348 360x56 scan=
+P decline_btn_p 70,1441 360x56 scan=
+P done_btn 460,1490 380x66 scan=
+P home_label 410,1561 78x33 scan=
+P list_card 300,1183 300x60 scan=170,1380
+P list_card_gisinsan 300,305 300x60 scan=170,1380
+P list_card_haesingung 300,745 300x60 scan=170,1380
+P list_card_yggdrasil 300,305 300x60 scan=170,1380
+P lobby_title 340,372 220x50 scan=
+P match_btn 480,1345 390x55 scan=
+P note_card 20,185 175x48 scan=
+P note_label 235,1563 80x28 scan=
+P ready_btn 300,1170 300x52 scan=
+P result_btn 460,1490 380x66 scan=
+P title 40,40 160x50 scan=
+LISTAREA 170,1440
+DS title=160,215 prev=20,585,70,655 next=830,585,882,655
+COMBO 0 yggdrasil:normal order=1 tab=215,1492,405,1555 size=580x80 name=이그드라실 · 일반
+COMBO 1 yggdrasil:hard order=1 tab=550,1492,635,1555 size=580x80 name=이그드라실 · 어려움
+COMBO 2 gisinsan:normal order=2 tab=215,1492,405,1555 size=580x80 name=기신산 · 일반
+COMBO 3 gisinsan:hard order=2 tab=550,1492,635,1555 size=580x80 name=기신산 · 어려움
+COMBO 4 haesingung:normal order=3 tab=215,1492,405,1555 size=580x80 name=해신궁 유적 · 일반
+COMBO 5 haesingung:hard order=3 tab=550,1492,635,1555 size=580x80 name=해신궁 유적 · 어려움
+COMBO 6 suzinjeon:nightmare order=4 tab=672,1492,850,1555 size=580x80 name=수신전 · 악몽
+TARGET suzinjeon:nightmare
+ROW 0 | result | need=result_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 → 나가기
+ROW 1 | result_claim | need=claim_btn,back_btn | do=claim | tap= | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim=500,1502,820,1550 | say=결과 화면 → 보상 수령
+ROW 2 | result_done | need=done_btn,back_btn | do=result | tap=28,1492,150,1552 | tapref= | via= | after=4000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=결과 화면 (획득 완료) → 나가기
+ROW 3 | accept | need=accept_btn,decline_btn | do=accept | tap=490,1350,820,1402 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1352,410,1405 | partner=0 | claim= | say=매칭 성공 → 수락
+ROW 4 | accept_partner | need=accept_btn_p,decline_btn_p | do=accept | tap=490,1443,820,1495 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline=90,1445,410,1498 | partner=1 | claim= | say=매칭 성공 (파트너 포함) → 수락
+ROW 5 | prep | need=ready_btn | do=ready_up | tap=290,1160,610,1226 | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=전투 준비 → 준비
+ROW 6 | lobby | need=lobby_title | do=lobby_vote | tap= | tapref= | via= | after=2500 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=로비 맵 → 투표
+ROW 7 | ready | need=title,match_btn | do=dungeon | tap=500,1348,860,1398 | tapref= | via= | after=3000 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=던전 화면
+ROW 8 | list | need=title,list_card | do=must | tap=160,1128,740,1368 | tapref=list_card | via= | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 수신전
+ROW 9 | list_via | need=title,list_card_haesingung | do=must | tap=160,690,740,930 | tapref=list_card_haesingung | via=haesingung | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 해신궁 유적 (여기서 수신전까지 화살표로 넘겨요)
+ROW 10 | list_via | need=title,list_card_gisinsan | do=must | tap=160,250,740,490 | tapref=list_card_gisinsan | via=gisinsan | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 기신산 (여기서 수신전까지 화살표로 넘겨요)
+ROW 11 | list_via | need=title,list_card_yggdrasil | do=must | tap=160,250,740,490 | tapref=list_card_yggdrasil | via=yggdrasil | after=2500 | rest=1 | dawdle=1 | decline= | partner=0 | claim= | say=목록 → 이그드라실 (여기서 수신전까지 화살표로 넘겨요)
+ROW 12 | matching | need=cancel_btn | do=wait_match | tap=500,1348,860,1398 | tapref= | via= | after=0 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=매칭 기다리는 중
+ROW 13 | home | need=home_label | do=must | tap=250,1500,320,1530 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=저택 → 노트
+ROW 14 | note | need=note_label,note_card | do=must | tap=120,300,400,520 | tapref= | via= | after=2000 | rest=0 | dawdle=0 | decline= | partner=0 | claim= | say=노트 → 일일 던전
+STEP yggdrasil:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP yggdrasil:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP gisinsan:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:normal kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP haesingung:hard kind=next box=830,585,882,655 say=오른쪽 화살표
+STEP suzinjeon:nightmare kind=match box= say=매칭
 STEP - kind=next box=830,585,882,655 say=오른쪽 화살표
