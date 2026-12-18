@@ -32,7 +32,13 @@ public sealed record GatherKingdom(int Id, string Name, int Width, int Height, c
     /// <summary>
     /// 게임 화면의 좌표 (미니맵 아래 「숲의 나라 4 (160, 94)」 의 그 수). 게임은 아래에서 위로 세므로 우리 칸의 위아래를 되돌린다.
     /// </summary>
-    public (int X, int Y)? Game(GatherSpot spot) => Origin is { } o ? (spot.X + o.X, Height - 1 - spot.Y + o.Y) : null;
+    public (int X, int Y)? Game(GatherSpot spot) => Game(spot.X, spot.Y);
+
+    /// <summary>우리 칸 (위에서 아래로) → 게임 좌표.</summary>
+    public (int X, int Y)? Game(int cellX, int cellY) => Origin is { } o ? (cellX + o.X, Height - 1 - cellY + o.Y) : null;
+
+    /// <summary>게임 좌표 → 우리 칸 (지도 밖이어도 그대로 셈한다).</summary>
+    public (int X, int Y)? Cell((int X, int Y) game) => Origin is { } o ? (game.X - o.X, Height - 1 - (game.Y - o.Y)) : null;
 }
 
 /// <summary>

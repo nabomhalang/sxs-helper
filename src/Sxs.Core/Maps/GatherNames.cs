@@ -49,7 +49,7 @@ public static class GatherNames
     {
         ["Mine"] = "보석 광산", ["T1 Gem"] = "1티어 보석", ["Refined Ore"] = "정제 광석",
         ["Potato"] = "감자", ["Sweet Potato"] = "고구마",
-        ["Rounberry"] = "라운베리", ["Plump Rounberry"] = "통통한 라운베리",
+        ["Rounberry"] = "두두베리", ["Plump Rounberry"] = "통통한 두두베리",      // 게임에 뜨는 이름 (캤을 때 「두두베리x2」)
         ["Bird Egg"] = "새알", ["Blue Bird Egg"] = "파란 새알", ["Cobalt Bird Egg"] = "코발트 새알",
         ["Prickle Pear"] = "선인장 열매", ["Thorn Pear"] = "가시 선인장 열매",
         ["Chestnut"] = "밤", ["Ferrous Chestnut"] = "무쇠 밤",

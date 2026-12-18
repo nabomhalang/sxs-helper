@@ -1,0 +1,280 @@
+using Sxs.Core.Maps;
+using Sxs.Core.Vision;
+
+namespace Sxs.Core.Gather;
+
+/// <summary>
+/// 게임의 큰 지도(월드 화면에서 미니맵을 눌러 여는 것)에서 찾은 「화면의 점 ↔ 지도 자료의 칸」.
+/// 칸은 <see cref="GatherKingdom.Ground"/> 처럼 위에서 아래로 센다.
+/// </summary>
+/// <param name="Tile">한 칸의 폭 (화면 점).</param>
+/// <param name="PhaseX">칸 경계가 놓인 자리 (0 ≤ PhaseX &lt; Tile).</param>
+/// <param name="OffsetX">화면 맨 왼쪽 칸(PhaseX 에서 시작하는 칸)의 열 번호.</param>
+/// <param name="Score">바닥 무늬가 자료와 맞는 정도 (0 ~ 1 · 화면 색이 자료의 바닥으로 얼마나 정해지나).</param>
+/// <param name="RunnerUp">두 칸 넘게 떨어진 다른 자리 중 가장 높은 점수 — Score 와 벌어져 있어야 믿는다.</param>
+/// <param name="Cells">맞춰 본 칸 수.</param>
+public sealed record BigMapFix(int Tile, int PhaseX, int PhaseY, int OffsetX, int OffsetY, double Score, double RunnerUp, int Cells)
+{
+    /// <summary>화면의 점이 놓인 칸.</summary>
+    public (int X, int Y) CellAt(int px, int py) => (Floor(px - PhaseX) + OffsetX, Floor(py - PhaseY) + OffsetY);
+
+    /// <summary>칸의 가운데가 놓인 화면의 점 (화면 밖일 수 있다).</summary>
+    public (int X, int Y) PixelOf(int cellX, int cellY) => (PhaseX + (cellX - OffsetX) * Tile + Tile / 2, PhaseY + (cellY - OffsetY) * Tile + Tile / 2);
+
+    private int Floor(int v) => (int)Math.Floor(v / (double)Tile);
+}
+
+/// <summary>
+/// 큰 지도 읽기 — 누르지 않고 보기만 한다.
+/// 큰 지도는 바닥을 칸마다 한 색으로 칠한다 (숲의 나라: 풀 = 밝은 초록 · 나무 · 언덕 = 짙은 초록 · 지도 밖 = 검정).
+/// 색 이름을 정해 두지 않고 「자료의 바닥이 같으면 화면 색도 같다」 만 본다 — 나라마다 색이 달라도 되게.
+/// </summary>
+public static class BigMap
+{
+    /// <summary>바닥을 보는 높이 (위 · 아래의 어두운 띠와 단추를 뺀 곳).</summary>
+    public const int BandTop = 340, BandBottom = 1280;
+
+    /// <summary>이 점수 밑이거나 둘째와 이만큼 안 벌어지면 「못 찾음」.</summary>
+    public const double MinScore = 0.6, MinLead = 0.15;
+
+    private const int MinTile = 8, MaxTile = 48, MaxColors = 8, MinCells = 300;
+
+    /// <summary>지금 화면이 그 나라의 어디인지. 큰 지도가 아니거나 하나로 정하지 못하면 null.</summary>
+    public static BigMapFix? Locate(Picture frame, GatherKingdom kingdom)
+    {
+        if (frame.Width != 900 || frame.Height != 1600) return null;
+        var palette = Palette(frame);
+        if (palette.Count < 2) return null;
+        if (Grid(frame, palette) is not var (tile, phaseX, phaseY)) return null;
+
+        // 화면의 칸: 가운데와 네 귀가 다 같은 바닥 색인 칸만 (글자 · 아이콘 · 네모가 걸친 칸은 뺀다)
+        var cells = new List<(int I, int J, int Color)>();
+        int quarter = Math.Max(2, tile / 4);
+        for (int j = 0, y; (y = phaseY + j * tile + tile / 2) < BandBottom; j++)
+        {
+            if (y < BandTop) continue;
+            for (int i = 0, x; (x = phaseX + i * tile + tile / 2) < frame.Width; i++)
+            {
+                if (Covered(x, y)) continue;
+                int c = Index(palette, frame, x, y);
+                if (c < 0 || Index(palette, frame, x - quarter, y - quarter) != c || Index(palette, frame, x + quarter, y - quarter) != c
+                    || Index(palette, frame, x - quarter, y + quarter) != c || Index(palette, frame, x + quarter, y + quarter) != c) continue;
+                cells.Add((i, j, c));
+            }
+        }
+        if (cells.Count < MinCells) return null;
+
+        // 자료의 바닥을 번호로 (지도 밖 = 0)
+        var kinds = new Dictionary<char, int> { [' '] = 0 };
+        var ground = new byte[kingdom.Width * kingdom.Height];
+        for (int n = 0; n < ground.Length; n++)
+        {
+            if (!kinds.TryGetValue(kingdom.Ground[n], out int kind)) kinds[kingdom.Ground[n]] = kind = kinds.Count;
+            ground[n] = (byte)kind;
+        }
+
+        int cols = cells.Max(c => c.I) + 1, rows = cells.Max(c => c.J) + 1;
+        int minX = -cols + 1, maxX = kingdom.Width - 1, minY = -rows + 1, maxY = kingdom.Height - 1;
+        var scores = new double[(maxX - minX + 1) * (maxY - minY + 1)];
+        var table = new int[palette.Count * kinds.Count];
+        var colorTotal = new int[palette.Count];
+        foreach (var (_, _, c) in cells) colorTotal[c]++;
+        double colorEntropy = Entropy(colorTotal, cells.Count);
+        if (colorEntropy <= 0) return null;
+        var kindTotal = new int[kinds.Count];
+
+        for (int oy = minY; oy <= maxY; oy++)
+            for (int ox = minX; ox <= maxX; ox++)
+            {
+                Array.Clear(table);
+                Array.Clear(kindTotal);
+                foreach (var (i, j, c) in cells)
+                {
+                    int x = i + ox, y = j + oy;
+                    int kind = x >= 0 && x < kingdom.Width && y >= 0 && y < kingdom.Height ? ground[y * kingdom.Width + x] : 0;
+                    table[c * kinds.Count + kind]++;
+                    kindTotal[kind]++;
+                }
+                // 자료의 바닥을 알 때 남는 화면 색의 뒤섞임 — 0 이면 바닥이 색을 다 정한다
+                double left = 0;
+                for (int kind = 0; kind < kinds.Count; kind++)
+                {
+                    if (kindTotal[kind] == 0) continue;
+                    for (int c = 0; c < palette.Count; c++)
+                    {
+                        int n = table[c * kinds.Count + kind];
+                        if (n > 0) left -= n / (double)cells.Count * Math.Log(n / (double)kindTotal[kind]);
+                    }
+                }
+                scores[(oy - minY) * (maxX - minX + 1) + ox - minX] = 1 - left / colorEntropy;
+            }
+
+        int width = maxX - minX + 1, best = 0;
+        for (int n = 1; n < scores.Length; n++) if (scores[n] > scores[best]) best = n;
+        int bestX = best % width + minX, bestY = best / width + minY;
+        double runnerUp = 0;
+        for (int n = 0; n < scores.Length; n++)
+        {
+            int x = n % width + minX, y = n / width + minY;
+            if (Math.Abs(x - bestX) <= 2 && Math.Abs(y - bestY) <= 2) continue;
+            runnerUp = Math.Max(runnerUp, scores[n]);
+        }
+        if (scores[best] < MinScore || scores[best] - runnerUp < MinLead) return null;
+        return new BigMapFix(tile, phaseX, phaseY, bestX, bestY, scores[best], runnerUp, cells.Count);
+    }
+
+    /// <summary>
+    /// 큰 지도 위의 흰 네모 (월드 화면에 보일 범위). 없으면 null.
+    /// 흰 가로줄 둘이 같은 폭으로 위아래에 놓이고, 세로가 가로의 1.5 ~ 2.1 배 (화면 비율)인 것.
+    /// </summary>
+    public static Box? ViewBox(Picture frame)
+    {
+        var runs = new List<(int X0, int X1, int Y)>();
+        for (int y = 60; y < frame.Height - 60; y++)
+        {
+            int start = -1;
+            for (int x = 0; x <= frame.Width; x++)
+            {
+                bool white = x < frame.Width && White(frame, x, y);
+                if (white && start < 0) start = x;
+                if (!white && start >= 0)
+                {
+                    if (x - start >= 60) runs.Add((start, x - 1, y));
+                    start = -1;
+                }
+            }
+        }
+        foreach (var top in runs)
+        {
+            // 줄은 두 점 두께 → 맨 위 줄과, 짝이 맞는 것 중 맨 아래 줄
+            int bottomY = -1, w = top.X1 - top.X0 + 1;
+            foreach (var bottom in runs)
+            {
+                int h = bottom.Y - top.Y + 1;
+                if (Math.Abs(top.X0 - bottom.X0) <= 3 && Math.Abs(top.X1 - bottom.X1) <= 3 && h >= w * 1.5 && h <= w * 2.1) bottomY = Math.Max(bottomY, bottom.Y);
+            }
+            if (bottomY >= 0) return new Box(top.X0, top.Y, top.X1, bottomY);
+        }
+        return null;
+    }
+
+    // ---------- 안쪽
+
+    /// <summary>범례 · 확대 막대 · 제목처럼 지도 위에 떠 있는 것들의 자리.</summary>
+    private static bool Covered(int x, int y) => (x > 650 && y < 340) || (x > 810 && y > 950) || (x < 270 && y < 200);
+
+    private static bool White(Picture p, int x, int y)
+    {
+        // 네모의 줄은 살짝 비치는 흰색 (실제 화면에서 229 ~ 239)
+        int o = (y * p.Width + x) * 3;
+        return p.Rgb[o] >= 220 && p.Rgb[o + 1] >= 220 && p.Rgb[o + 2] >= 220;
+    }
+
+    private static int Color(Picture p, int x, int y)
+    {
+        int o = (y * p.Width + x) * 3;
+        return p.Rgb[o] << 16 | p.Rgb[o + 1] << 8 | p.Rgb[o + 2];
+    }
+
+    /// <summary>같은 바닥으로 치는 색 차이 (빨강 · 초록 · 파랑 저마다). 게임이 같은 바닥도 한두 단계씩 다르게 칠한다.</summary>
+    private const int Near = 10;
+
+    private static bool Same(int a, int b) =>
+        Math.Abs((a >> 16) - (b >> 16)) <= Near && Math.Abs((a >> 8 & 255) - (b >> 8 & 255)) <= Near && Math.Abs((a & 255) - (b & 255)) <= Near;
+
+    private static int Index(List<int> palette, int color)
+    {
+        for (int i = 0; i < palette.Count; i++) if (Same(palette[i], color)) return i;
+        return -1;
+    }
+
+    private static int Index(List<int> palette, Picture p, int x, int y) =>
+        x < 0 || y < 0 || x >= p.Width || y >= p.Height ? -1 : Index(palette, Color(p, x, y));
+
+    /// <summary>띠 안에서 자주 나오는 색 무리 (3% 넘는 것 · 많아야 여덟) — 큰 지도의 바닥 색들.</summary>
+    private static List<int> Palette(Picture frame)
+    {
+        var count = new Dictionary<int, int>();
+        int total = 0;
+        for (int y = BandTop; y < BandBottom; y += 4)
+            for (int x = 0; x < frame.Width; x += 4)
+            {
+                if (Covered(x, y)) continue;
+                int c = Color(frame, x, y);
+                count[c] = count.GetValueOrDefault(c) + 1;
+                total++;
+            }
+        // 많은 색부터 대표로 삼고, 대표와 비슷한 색은 거기에 더한다
+        var heads = new List<int>();
+        var sizes = new List<int>();
+        foreach (var (color, n) in count.OrderByDescending(c => c.Value).ThenBy(c => c.Key))
+        {
+            int at = Index(heads, color);
+            if (at >= 0) sizes[at] += n;
+            else if (n * 500 >= total)
+            {
+                heads.Add(color);
+                sizes.Add(n);
+            }
+        }
+        return heads.Zip(sizes).Where(c => c.Second * 100 >= total * 3).OrderByDescending(c => c.Second).Take(MaxColors).Select(c => c.First).ToList();
+    }
+
+    /// <summary>
+    /// 칸의 폭과 경계 자리: 바닥 색이 바뀌는 점은 모두 칸 경계에 놓인다 → 폭으로 나눈 나머지가 한 값에 몰리는 가장 큰 폭.
+    /// (참 폭의 약수도 똑같이 몰리므로 큰 쪽을 고른다.)
+    /// </summary>
+    private static (int Tile, int PhaseX, int PhaseY)? Grid(Picture frame, List<int> palette)
+    {
+        var across = new List<int>();
+        var down = new List<int>();
+        for (int y = BandTop; y < BandBottom; y += 7) Edges(frame, palette, y, horizontal: true, across);
+        for (int x = 4; x < frame.Width; x += 7) Edges(frame, palette, x, horizontal: false, down);
+        if (across.Count < 40 || down.Count < 40) return null;
+
+        (int Tile, int PhaseX, int PhaseY)? found = null;
+        for (int tile = MinTile; tile <= MaxTile; tile++)
+        {
+            var (px, shareX) = Peak(across, tile);
+            var (py, shareY) = Peak(down, tile);
+            if (shareX >= 0.85 && shareY >= 0.85) found = (tile, px, py);
+        }
+        return found;
+    }
+
+    private static void Edges(Picture frame, List<int> palette, int line, bool horizontal, List<int> into)
+    {
+        int last = -1, lastAt = -10, end = horizontal ? frame.Width : BandBottom;
+        for (int at = horizontal ? 0 : BandTop; at < end; at++)
+        {
+            int x = horizontal ? at : line, y = horizontal ? line : at;
+            if (Covered(x, y)) { last = -1; continue; }
+            int c = Index(palette, Color(frame, x, y));
+            if (c < 0) continue;
+            if (last >= 0 && c != last && at - lastAt <= 3) into.Add(at);
+            last = c;
+            lastAt = at;
+        }
+    }
+
+    /// <summary>나머지가 가장 몰린 값과 그 몫 (양옆 한 점까지 같은 것으로 친다).</summary>
+    private static (int Phase, double Share) Peak(List<int> edges, int tile)
+    {
+        var hist = new int[tile];
+        foreach (int e in edges) hist[e % tile]++;
+        int best = 0, bestCount = -1;
+        for (int i = 0; i < tile; i++)
+        {
+            int n = hist[i] + hist[(i + 1) % tile] + hist[(i + tile - 1) % tile];
+            if (n > bestCount || (n == bestCount && hist[i] > hist[best])) (best, bestCount) = (i, n);
+        }
+        return (best, bestCount / (double)edges.Count);
+    }
+
+    private static double Entropy(int[] counts, int total)
+    {
+        double h = 0;
+        foreach (int n in counts) if (n > 0) h -= n / (double)total * Math.Log(n / (double)total);
+        return h;
+    }
+}
