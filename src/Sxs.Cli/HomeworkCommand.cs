@@ -15,7 +15,7 @@ namespace Sxs.Cli;
 /// </summary>
 internal static class HomeworkCommand
 {
-    private sealed class Session : IDisposable
+    internal sealed class Session : IDisposable
     {
         public required IEmulator Emulator { get; init; }
         public required IDisposable Lock { get; init; }
@@ -27,7 +27,7 @@ internal static class HomeworkCommand
         public void Dispose() => Lock.Dispose();
     }
 
-    private static bool Press(Args a) => a.Get("press") switch
+    internal static bool Press(Args a) => a.Get("press") switch
     {
         null => false,
         "yes" => true,
@@ -78,7 +78,7 @@ internal static class HomeworkCommand
     }
 
     /// <summary>잠금 · 점검(찾기 · 켜짐 · 한 장 찍어 900 x 1600 인지) · 멈추기(Ctrl+C · --stop-file · --seconds). 못 하면 null (까닭은 이미 적음).</summary>
-    private static Session? Open(Args a, bool press)
+    internal static Session? Open(Args a, bool press)
     {
         var options = Probe.EmulatorFrom(a);
         var clock = new SystemClock();
