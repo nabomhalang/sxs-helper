@@ -1,0 +1,401 @@
+using Sxs.Core.Emulators;
+using Sxs.Core.Gather;
+using Sxs.Core.Homework;
+using Sxs.Core.Maps;
+using Sxs.Core.Run;
+using Sxs.Core.Vision;
+using Xunit;
+
+namespace Sxs.Tests;
+
+/// <summary>자동 채집의 도는 몸통을 지어낸 게임으로 끝까지 돌려 본다 (실제 게임 화면은 쓰지 않는다).</summary>
+public sealed class GatherRunnerTests
+{
+    /// <summary>
+    /// 지어낸 게임: 월드 화면(가운데가 카메라 자리 · 재료 둘레에 가는 빛) · 큰 지도(바닥 무늬 + 흰 네모) · 그 밖의 화면.
+    /// 미니맵 = 지도 열기 · 지도의 한 점 = 네모 옮기기 · 끌기 = 지도 밀기 · 「&lt;」 = 닫기 · 재료 = 처음 한 번은 거절, 다음부터 걸어가서 캔다.
+    /// </summary>
+    private sealed class FakeGame : IEmulator, IShopTextReader
+    {
+        public const int MapTile = 20, PhaseX = 8, PhaseY = 3;
+        public readonly GatherKingdom Kingdom;
+        public readonly Picture Mark;
+        public string Screen = "world";
+        public (double X, double Y) Camera;
+        public (int X, int Y) Hero;
+        public (int X, int Y) MapOffset;
+        public readonly Dictionary<(int X, int Y), (string Item, int Count)> Nodes = [];
+        public readonly List<string> Presses = [];
+        public bool Full, RefuseFirst = true;
+        public int Shots;
+        private (int X, int Y)? _goal;
+        private bool _refused;
+        private int _toast, _noticeLeft;
+        private string _loot = "", _notice = "";
+
+        public FakeGame(GatherKingdom kingdom, (int X, int Y) hero)
+        {
+            Kingdom = kingdom;
+            Hero = hero;
+            Camera = (hero.X + 0.5, hero.Y + 0.5);
+            var rgb = new byte[60 * 45 * 3];
+            new Random(11).NextBytes(rgb);
+            Mark = new Picture(60, 45, rgb);
+        }
+
+        public EmulatorKind Kind => EmulatorKind.Ld;
+        public string Name => "지어낸 게임";
+        public string Problem => "";
+        public Task<string?> PrepareAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
+        public Task<bool?> IsRunningAsync(CancellationToken ct = default) => Task.FromResult<bool?>(true);
+        public Task<string?> ShellAsync(string command, int timeoutMs = 20000, CancellationToken ct = default) => Task.FromResult<string?>("");
+        public Task<bool> KeyAsync(int key, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<ScreenSetting?> ReadScreenAsync(CancellationToken ct = default) => Task.FromResult<ScreenSetting?>(new ScreenSetting(900, 1600, 240));
+
+        private (double X, double Y) GameAt(double px, double py) =>
+            (MapOffset.X + (px - PhaseX) / MapTile + Kingdom.Origin!.Value.X, Kingdom.Height - (MapOffset.Y + (py - PhaseY) / MapTile) + Kingdom.Origin!.Value.Y);
+
+        private (double X, double Y) MapPixel((double X, double Y) game) =>
+            (PhaseX + (game.X - Kingdom.Origin!.Value.X - MapOffset.X) * MapTile, PhaseY + (Kingdom.Height + Kingdom.Origin!.Value.Y - game.Y - MapOffset.Y) * MapTile);
+
+        public Task<Shot> CaptureAsync(CancellationToken ct = default)
+        {
+            Shots++;
+            Step();
+            var rgb = new byte[900 * 1600 * 3];
+            void Put(int x, int y, byte r, byte g, byte b)
+            {
+                if (x < 0 || y < 0 || x >= 900 || y >= 1600) return;
+                int o = (y * 900 + x) * 3;
+                (rgb[o], rgb[o + 1], rgb[o + 2]) = (r, g, b);
+            }
+            if (Screen == "map")
+            {
+                for (int y = 0; y < 1600; y++)
+                    for (int x = 0; x < 900; x++)
+                    {
+                        int cx = (int)Math.Floor((x - PhaseX) / (double)MapTile) + MapOffset.X, cy = (int)Math.Floor((y - PhaseY) / (double)MapTile) + MapOffset.Y;
+                        char ch = cx >= 0 && cx < Kingdom.Width && cy >= 0 && cy < Kingdom.Height ? Kingdom.Ground[cy * Kingdom.Width + cx] : ' ';
+                        if (ch == '.') Put(x, y, 132, 147, 105);
+                        else if (ch == ' ') Put(x, y, 46, 48, 48);
+                        else Put(x, y, 69, 109, 59);
+                    }
+                var mid = MapPixel(Camera);
+                int x0 = (int)mid.X - 66, x1 = (int)mid.X + 66, y0 = (int)mid.Y - 120, y1 = (int)mid.Y + 120;
+                for (int x = x0; x <= x1; x++)
+                    for (int t = 0; t < 2; t++)
+                    {
+                        Put(x, y0 + t, 232, 232, 232);
+                        Put(x, y1 - t, 232, 232, 232);
+                    }
+                for (int y = y0; y <= y1; y++)
+                    for (int t = 0; t < 2; t++)
+                    {
+                        Put(x0 + t, y, 232, 232, 232);
+                        Put(x1 - t, y, 232, 232, 232);
+                    }
+            }
+            else if (Screen == "world")
+            {
+                for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (104, 166, 104);
+                for (int y = 0; y < 45; y++)
+                    for (int x = 0; x < 60; x++)
+                        Put(WorldReader.MarkX + x, WorldReader.MarkY + y, Mark.Rgb[(y * 60 + x) * 3], Mark.Rgb[(y * 60 + x) * 3 + 1], Mark.Rgb[(y * 60 + x) * 3 + 2]);
+                var view = new WorldView(Camera.X, Camera.Y);
+                double spin = Shots * 0.7;
+                foreach (var node in Nodes.Keys)
+                {
+                    var at = view.PixelOf(node.X, node.Y);
+                    // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다)
+                    for (int arc = 0; arc < 2; arc++)
+                        for (double a = 0; a < 80; a += 0.5)
+                            for (int r = 35; r <= 37; r++)
+                            {
+                                double rad = (a + arc * 180) * Math.PI / 180 + spin;
+                                Put(at.X + (int)Math.Round(r * Math.Cos(rad)), at.Y + (int)Math.Round(r * Math.Sin(rad)), 190, 220, 190);
+                            }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (30, 30, 60);
+            }
+            return Task.FromResult(new Shot(new Picture(900, 1600, rgb), null, ""));
+        }
+
+        /// <summary>찍을 때마다 한 걸음: 캐릭터가 목표로 세 칸씩, 닿으면 캔다.</summary>
+        private void Step()
+        {
+            if (_toast > 0 && --_toast == 0) _loot = "";
+            if (_noticeLeft > 0 && --_noticeLeft == 0) _notice = "";
+            if (_goal is not { } goal) return;
+            // 멀면 가까운 차원문으로 순간이동부터 (게임이 그렇게 한다)
+            if (Math.Abs(Hero.X - goal.X) + Math.Abs(Hero.Y - goal.Y) > 40) Hero = (goal.X - 9, goal.Y + 6);
+            for (int n = 0; n < 3 && Hero != goal; n++)
+                Hero = Hero.X != goal.X ? (Hero.X + Math.Sign(goal.X - Hero.X), Hero.Y) : (Hero.X, Hero.Y + Math.Sign(goal.Y - Hero.Y));
+            if (Hero != goal) return;
+            _goal = null;
+            if (Full)
+            {
+                (_notice, _noticeLeft) = ("이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.", 3);
+                return;
+            }
+            var (item, count) = Nodes[goal];
+            Nodes.Remove(goal);
+            (_loot, _toast) = ($"{item}x{count}", 3);
+        }
+
+        public Task<bool> PressAsync(int x, int y, int x2, int y2, int durationMs, CancellationToken ct = default)
+        {
+            bool drag = Math.Abs(x2 - x) + Math.Abs(y2 - y) > 30;
+            Presses.Add($"{Screen}:{(drag ? "drag" : "tap")}:{x},{y}");
+            if (Screen == "world")
+            {
+                if (Math.Abs(x - 770) < 110 && Math.Abs(y - 222) < 110)
+                {
+                    Screen = "map";
+                    var cell = Kingdom.Cell(((int)Math.Floor(Camera.X), (int)Math.Floor(Camera.Y)))!.Value;
+                    MapOffset = (cell.X - 22, cell.Y - 39);       // 연 직후에는 네모가 화면 한가운데쯤
+                    return Task.FromResult(true);
+                }
+                var view = new WorldView(Camera.X, Camera.Y);
+                foreach (var node in Nodes.Keys)
+                {
+                    var at = view.PixelOf(node.X, node.Y);
+                    if (Math.Abs(at.X - x) > 50 || Math.Abs(at.Y - y) > 50) continue;
+                    if (RefuseFirst && !_refused)
+                    {
+                        _refused = true;
+                        (_notice, _noticeLeft) = ("현재 상태에서 할 수 없어요.", 2);
+                    }
+                    else _goal = node;
+                    break;
+                }
+            }
+            else if (Screen == "map")
+            {
+                if (drag) MapOffset = (MapOffset.X - (int)Math.Round((x2 - x) / (double)MapTile), MapOffset.Y - (int)Math.Round((y2 - y) / (double)MapTile));
+                else if (Math.Abs(x - 93) < 40 && Math.Abs(y - 1524) < 40)
+                {
+                    Screen = "world";
+                    _refused = false;
+                }
+                else Camera = GameAt(x, y);
+            }
+            return Task.FromResult(true);
+        }
+
+        public IReadOnlyList<string> Read(Picture frame, ShopField field)
+        {
+            if (field == WorldReader.PositionField) return [$"숲의 나라 1 ({Hero.X}, {Hero.Y})", $"숲의 나라 1 ({Hero.X},{Hero.Y})", ""];
+            if (field == WorldReader.LootField) return [_loot, _loot, ""];
+            return [_notice, "", ""];
+        }
+    }
+
+    /// <summary>지어낸 나라 (240 × 200 · 풀밭 사이에 나무 · 언덕 · 빈 곳). 자리 둘레는 풀밭으로 비워 둔다.</summary>
+    private static GatherKingdom Kingdom(params (int X, int Y)[] clear)
+    {
+        const int w = 240, h = 200;
+        var random = new Random(5);
+        var ground = new char[w * h];
+        for (int i = 0; i < ground.Length; i++) ground[i] = random.Next(100) switch { < 45 => '.', < 70 => 't', < 85 => 'h', _ => ' ' };
+        var kingdom = new GatherKingdom(11, "Verdantglade", w, h, ground, new short[w * h], [], []) { Origin = (2, 20) };
+        foreach (var at in clear)
+            for (int dy = -3; dy <= 3; dy++)
+                for (int dx = -3; dx <= 3; dx++)
+                {
+                    var cell = kingdom.Cell((at.X + dx, at.Y + dy))!.Value;
+                    ground[cell.Y * w + cell.X] = '.';
+                }
+        return kingdom;
+    }
+
+    private static (GatherRunner Runner, List<string> Log, VirtualClock Clock) Runner(FakeGame game, bool press = true, IEmulator? emulator = null, Func<bool>? stop = null)
+    {
+        var log = new List<string>();
+        var clock = new VirtualClock(new DateTime(2026, 12, 19, 9, 0, 0));
+        var runner = new GatherRunner(new GatherParts
+        {
+            Emulator = emulator ?? game,
+            Clock = clock,
+            Random = new SystemRandom(1),
+            Say = log.Add,
+            Reader = game,
+            Kingdom = game.Kingdom,
+            WorldMark = game.Mark,
+            Press = press,
+            StopRequested = stop ?? (() => false),
+        });
+        return (runner, log, clock);
+    }
+
+    private static readonly IReadOnlyDictionary<GatherKind, int> Room = new Dictionary<GatherKind, int> { [GatherKind.Rare] = 20, [GatherKind.Epic] = 10 };
+
+    [Fact]
+    public async Task 가까운_자리의_재료를_찾아_캔다()
+    {
+        var game = new FakeGame(Kingdom((60, 100)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("감자", 4);          // 표시된 자리에서 한 칸 위
+        var (runner, log, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Done, string.Join("\n", log));
+        var got = Assert.Single(result.Got);
+        Assert.Equal(("감자", 4), (got.Item, got.Count));
+        Assert.Equal((60, 101), game.Hero);
+        Assert.Empty(game.Nodes);
+        // 누른 차례: 미니맵 → 지도의 자리 → 「<」 → 재료(거절) → 재료
+        Assert.Equal(["world:tap", "map:tap", "map:tap", "world:tap", "world:tap"], game.Presses.Select(p => p[..p.LastIndexOf(':')]));
+    }
+
+    [Fact]
+    public async Task 먼_자리는_지도를_끌어서_찾아간다()
+    {
+        var game = new FakeGame(Kingdom((180, 60)), hero: (20, 180)) { RefuseFirst = false };
+        game.Nodes[(181, 59)] = ("두두베리", 2);
+        var (runner, log, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Epic, "Rounberry", 180, 60)], Room);
+        Assert.True(result.End == GatherEnd.Done, string.Join("\n", log));
+        Assert.True(result.Got.Count == 1, string.Join("\n", log.Concat(game.Presses)));
+        Assert.Equal("두두베리", result.Got[0].Item);
+        Assert.Contains(game.Presses, p => p.StartsWith("map:drag", StringComparison.Ordinal));
+        Assert.Equal((181, 59), game.Hero);
+    }
+
+    [Fact]
+    public async Task 재료가_없는_자리는_넘어가고_다음_자리를_캔다()
+    {
+        var game = new FakeGame(Kingdom((60, 100), (70, 104)), hero: (60, 100)) { RefuseFirst = false };
+        game.Nodes[(70, 102)] = ("감자", 4);
+        var (runner, log, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100), new GatherTarget(GatherKind.Rare, "Potato", 70, 104)], Room);
+        Assert.True(result.End == GatherEnd.Done, string.Join("\n", log));
+        Assert.Equal((2, 1), (result.Visited, result.Empty));
+        Assert.Single(result.Got);
+    }
+
+    [Fact]
+    public async Task 한도가_찼다는_알림이_뜨면_그_등급은_그만하고_다른_등급은_간다()
+    {
+        var game = new FakeGame(Kingdom((60, 100), (70, 104), (80, 100)), hero: (60, 100)) { RefuseFirst = false, Full = true };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        game.Nodes[(80, 100)] = ("두두베리", 2);
+        var (runner, log, _) = Runner(game);
+        var spots = new[] { new GatherTarget(GatherKind.Rare, "Potato", 60, 100), new GatherTarget(GatherKind.Rare, "Potato", 70, 104), new GatherTarget(GatherKind.Epic, "Rounberry", 80, 100) };
+        var result = await runner.RunAsync(spots, Room);
+        Assert.True(result.End == GatherEnd.Done, string.Join("\n", log));
+        Assert.Empty(result.Got);
+        Assert.Equal(2, result.Visited);                      // 감자 둘째 자리는 안 감
+        Assert.Contains(log, l => l.Contains("한도", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 남은_수만큼만_캔다()
+    {
+        var game = new FakeGame(Kingdom((60, 100), (70, 104)), hero: (60, 100)) { RefuseFirst = false };
+        game.Nodes[(60, 100)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var (runner, _, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100), new GatherTarget(GatherKind.Rare, "Potato", 70, 104)],
+            new Dictionary<GatherKind, int> { [GatherKind.Rare] = 1 });
+        Assert.Single(result.Got);
+        Assert.Equal(1, result.Visited);
+        Assert.Single(game.Nodes);
+    }
+
+    [Fact]
+    public async Task 보기만_하는_판은_아무것도_안_누르고_다음에_누를_것만_적는다()
+    {
+        var game = new FakeGame(Kingdom((60, 100)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var held = new List<string>();
+        var (runner, log, _) = Runner(game, press: false, emulator: new DryEmulator(game, held.Add));
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.Equal(GatherEnd.LookOnly, result.End);
+        Assert.Contains("미니맵", result.Why, StringComparison.Ordinal);
+        Assert.Empty(game.Presses);
+        Assert.Single(held);
+        Assert.Contains(log, l => l.Contains("미니맵", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 보기만_하는_판을_큰_지도에서_시작하면_지도의_어디를_누를지_적는다()
+    {
+        var game = new FakeGame(Kingdom((60, 100)), hero: (57, 104)) { Screen = "map" };
+        game.MapOffset = (game.Kingdom.Cell((57, 104))!.Value.X - 22, game.Kingdom.Cell((57, 104))!.Value.Y - 39);
+        var (runner, _, _) = Runner(game, press: false, emulator: new DryEmulator(game, _ => { }));
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.Equal(GatherEnd.LookOnly, result.End);
+        Assert.Contains("큰 지도의", result.Why, StringComparison.Ordinal);
+        Assert.Empty(game.Presses);
+    }
+
+    [Fact]
+    public async Task 모르는_화면에서는_아무것도_안_누르고_멈춘다()
+    {
+        var game = new FakeGame(Kingdom((60, 100)), hero: (57, 104)) { Screen = "shop" };
+        var (runner, _, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.Equal(GatherEnd.Lost, result.End);
+        Assert.Empty(game.Presses);
+    }
+
+    [Fact]
+    public async Task 멈춰_달라고_하면_다음_자리로_안_간다()
+    {
+        var game = new FakeGame(Kingdom((60, 100), (70, 104)), hero: (60, 100)) { RefuseFirst = false };
+        game.Nodes[(60, 100)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        // 첫 자리를 캐고 나면 멈춤 요청
+        var (runner, _, _) = Runner(game, stop: () => game.Nodes.Count < 2);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100), new GatherTarget(GatherKind.Rare, "Potato", 70, 104)], Room);
+        Assert.Equal(GatherEnd.Stopped, result.End);
+        Assert.Single(result.Got);
+        Assert.Single(game.Nodes);
+    }
+
+    [Fact]
+    public void 자리는_가까운_것끼리_이어_돈다()
+    {
+        var layer = new GatherLayer(GatherKind.Rare, "Potato", null, 240, 420, 20, [], [], []);
+        var k = new GatherKingdom(11, "Verdantglade", 100, 100, new char[100 * 100], new short[100 * 100], [],
+            [layer with { Spots = [new GatherSpot(80, 10, -1), new GatherSpot(12, 12, -1), new GatherSpot(50, 50, -1)] },
+             layer with { Kind = GatherKind.Epic, Name = "Rounberry", Spots = [new GatherSpot(14, 12, -1)] },
+             layer with { Kind = GatherKind.Gem, Name = "Mine", Spots = [new GatherSpot(13, 12, -1)] }]) { Origin = (0, 0) };
+        var plan = GatherRunner.Plan(k, new HashSet<GatherKind> { GatherKind.Rare, GatherKind.Epic }, start: (10, 88));
+        Assert.Equal(["Potato (12, 87)", "Rounberry (14, 87)", "Potato (80, 89)", "Potato (50, 49)"], plan.Select(p => $"{p.Item} ({p.X}, {p.Y})"));
+    }
+
+    [Fact]
+    public void 재료의_빛은_찾고_빈_칸과_밝은_덩어리는_아니다()
+    {
+        var rgb = new byte[400 * 400 * 3];
+        for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (104, 166, 104);
+        void Put(int x, int y, byte r, byte g, byte b) => (rgb[(y * 400 + x) * 3], rgb[(y * 400 + x) * 3 + 1], rgb[(y * 400 + x) * 3 + 2]) = (r, g, b);
+        // (120, 120): 흰 빛 두 줄 · (280, 120): 파란 빛 두 줄 · (120, 280): 속이 찬 밝은 동그라미 (바위 · 나무처럼 가장자리만 밝은 것이 아님) · (280, 280): 빈 풀밭
+        for (int arc = 0; arc < 2; arc++)
+            for (double a = 10; a < 85; a += 0.5)
+                for (int r = 35; r <= 37; r++)
+                {
+                    double rad = (a + arc * 180) * Math.PI / 180;
+                    Put(125 + (int)Math.Round(r * Math.Cos(rad)), 117 + (int)Math.Round(r * Math.Sin(rad)), 180, 215, 180);
+                    Put(280 + (int)Math.Round(r * Math.Cos(rad)), 120 + (int)Math.Round(r * Math.Sin(rad)), 110, 180, 200);
+                }
+        for (int y = -36; y <= 36; y++)
+            for (int x = -36; x <= 36; x++)
+                if (x * x + y * y <= 36 * 36) Put(120 + x, 280 + y, 200, 230, 200);
+        var frame = new Picture(400, 400, rgb);
+
+        var white = NodeFinder.Probe(frame, 120, 120);
+        Assert.True(white.IsNode, white.ToString());
+        Assert.True(Math.Abs(white.X - 125) <= 2 && Math.Abs(white.Y - 117) <= 2, white.ToString());       // 칸 가운데에서 벗어난 자리까지 찾는다
+        Assert.True(white.White > white.Blue);
+        var blue = NodeFinder.Probe(frame, 280, 120);
+        Assert.True(blue.IsNode, blue.ToString());
+        Assert.True(blue.Blue > blue.White);
+        Assert.False(NodeFinder.Probe(frame, 120, 280).IsNode);
+        Assert.False(NodeFinder.Probe(frame, 280, 280).IsNode);
+        Assert.False(NodeFinder.Probe(frame, 20, 20).IsNode);      // 가장자리
+    }
+}

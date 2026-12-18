@@ -1,0 +1,163 @@
+using Sxs.Core.Gather;
+using Sxs.Core.Maps;
+using Sxs.Core.Vision;
+using Xunit;
+
+namespace Sxs.Tests;
+
+/// <summary>자동 채집의 보는 쪽: 큰 지도에서 자리 찾기 · 월드 화면 글자. 그림은 다 만든 것 (게임 화면은 저장소에 안 담는다).</summary>
+public sealed class GatherSightTests
+{
+    private static readonly (byte R, byte G, byte B) Grass = (132, 147, 105), Wood = (69, 109, 59), Void = (46, 48, 48), Water = (60, 110, 170);
+
+    /// <summary>지어낸 나라: 씨앗으로 뿌린 풀 · 나무 · 언덕 · 물 · 지도 밖.</summary>
+    private static GatherKingdom Kingdom(int w = 90, int h = 110, int seed = 7)
+    {
+        var random = new Random(seed);
+        var ground = new char[w * h];
+        for (int i = 0; i < ground.Length; i++) ground[i] = random.Next(100) switch { < 40 => '.', < 65 => 't', < 80 => 'h', < 84 => 'w', _ => ' ' };
+        var areaAt = new short[w * h];
+        Array.Fill(areaAt, (short)-1);
+        var layer = new GatherLayer(GatherKind.Rare, "Potato", null, 240, 420, 20, [], [new GatherSpot(3, 4, -1)], new bool[w * h]);
+        return new GatherKingdom(11, "Verdantglade", w, h, ground, areaAt, [], [layer]) { Origin = (2, 20) };
+    }
+
+    /// <summary>큰 지도 화면을 그린다: 화면 맨 왼쪽 위 칸이 (offsetX, offsetY).</summary>
+    private static Picture Map(GatherKingdom k, int tile, int phaseX, int phaseY, int offsetX, int offsetY,
+        Func<char, (byte R, byte G, byte B)>? paint = null, Box? view = null)
+    {
+        paint ??= ch => ch switch { '.' => Grass, 't' or 'h' => Wood, 'w' => Water, _ => Void };
+        var rgb = new byte[900 * 1600 * 3];
+        for (int y = 0; y < 1600; y++)
+            for (int x = 0; x < 900; x++)
+            {
+                int cx = (int)Math.Floor((x - phaseX) / (double)tile) + offsetX, cy = (int)Math.Floor((y - phaseY) / (double)tile) + offsetY;
+                var c = paint(cx >= 0 && cx < k.Width && cy >= 0 && cy < k.Height ? k.Ground[cy * k.Width + cx] : ' ');
+                bool edge = view is { } v && x >= v.X0 && x <= v.X1 && y >= v.Y0 && y <= v.Y1 && (x - v.X0 < 2 || v.X1 - x < 2 || y - v.Y0 < 2 || v.Y1 - y < 2);
+                int o = (y * 900 + x) * 3;
+                (rgb[o], rgb[o + 1], rgb[o + 2]) = edge ? ((byte)255, (byte)255, (byte)255) : c;
+            }
+        return new Picture(900, 1600, rgb);
+    }
+
+    [Theory]
+    [InlineData(20, 8, 3, 10, 30)]
+    [InlineData(20, 0, 19, -4, 12)]      // 지도 왼쪽 바깥까지 보이는 자리
+    [InlineData(27, 5, 11, 40, 70)]      // 다른 확대
+    [InlineData(14, 13, 2, 30, 20)]
+    public void 큰_지도에서_지금_보이는_자리를_찾는다(int tile, int phaseX, int phaseY, int offsetX, int offsetY)
+    {
+        var k = Kingdom();
+        var fix = BigMap.Locate(Map(k, tile, phaseX, phaseY, offsetX, offsetY), k);
+        Assert.NotNull(fix);
+        Assert.Equal((tile, phaseX, phaseY, offsetX, offsetY), (fix.Tile, fix.PhaseX, fix.PhaseY, fix.OffsetX, fix.OffsetY));
+        Assert.True(fix.Score > 0.95, $"점수 {fix.Score}");
+        Assert.True(fix.Score - fix.RunnerUp > 0.5, $"둘째 {fix.RunnerUp}");
+    }
+
+    [Fact]
+    public void 화면의_점과_칸을_서로_바꾼다()
+    {
+        var k = Kingdom();
+        var fix = BigMap.Locate(Map(k, 20, 8, 3, 10, 30), k)!;
+        Assert.Equal((10, 30), fix.CellAt(8, 3));
+        Assert.Equal((10, 30), fix.CellAt(27, 22));
+        Assert.Equal((9, 29), fix.CellAt(7, 2));            // 경계 왼쪽 · 위는 앞 칸
+        Assert.Equal((32, 69), fix.CellAt(450, 800));
+        Assert.Equal((458, 793), fix.PixelOf(32, 69));      // 칸 가운데
+        Assert.Equal((32, 69), fix.CellAt(458, 793));
+        // 게임 좌표: 자료의 칸 + (ox, oy) · 세로는 아래에서 위로
+        Assert.Equal((34, 60), k.Game(32, 69));
+        Assert.Equal((32, 69), k.Cell((34, 60)));
+    }
+
+    [Fact]
+    public void 색이_달라도_무늬로_찾는다()
+    {
+        // 다른 나라의 색 (모래 · 바위 …) 을 몰라도 된다 — 자료의 바닥이 같으면 색이 같다는 것만 쓴다
+        var k = Kingdom();
+        var sand = Map(k, 20, 8, 3, 10, 30, ch => ch switch { '.' => (214, 190, 140), 't' => (150, 120, 80), 'h' => (120, 96, 70), 'w' => (40, 90, 160), _ => (20, 20, 24) });
+        var fix = BigMap.Locate(sand, k);
+        Assert.NotNull(fix);
+        Assert.Equal((10, 30), (fix.OffsetX, fix.OffsetY));
+    }
+
+    [Fact]
+    public void 다른_나라의_지도면_못_찾는다()
+    {
+        Assert.Null(BigMap.Locate(Map(Kingdom(seed: 8), 20, 8, 3, 10, 30), Kingdom(seed: 7)));
+    }
+
+    [Fact]
+    public void 지도가_아닌_화면은_못_찾는다()
+    {
+        var flat = new byte[900 * 1600 * 3];
+        Array.Fill(flat, (byte)120);
+        Assert.Null(BigMap.Locate(new Picture(900, 1600, flat), Kingdom()));
+        var noise = new byte[900 * 1600 * 3];
+        new Random(3).NextBytes(noise);
+        Assert.Null(BigMap.Locate(new Picture(900, 1600, noise), Kingdom()));
+        Assert.Null(BigMap.Locate(new Picture(450, 800, new byte[450 * 800 * 3]), Kingdom()));
+    }
+
+    [Fact]
+    public void 흰_네모를_찾고_그_가운데가_어느_칸인지_안다()
+    {
+        var k = Kingdom();
+        var box = new Box(397, 359, 529, 600);
+        var frame = Map(k, 20, 8, 3, 10, 30, view: box);
+        Assert.Equal(box, BigMap.ViewBox(frame));
+        var fix = BigMap.Locate(frame, k);
+        Assert.NotNull(fix);
+        Assert.Equal((10, 30), (fix.OffsetX, fix.OffsetY));
+        Assert.Equal((32, 53), fix.CellAt(463, 479));
+        Assert.Null(BigMap.ViewBox(Map(k, 20, 8, 3, 10, 30)));
+    }
+
+    // ---------- 월드 화면 글자
+
+    [Theory]
+    [InlineData("숲의 나라 16 (25, 125)", 25, 125)]
+    [InlineData("꽃바다 밀림 (24.79)", 24, 79)]           // 쉼표가 점으로 읽힘
+    [InlineData("····(136,99)", 136, 99)]
+    public void 좌표를_읽는다(string text, int x, int y) => Assert.Equal((x, y), WorldReader.Position([text]));
+
+    [Theory]
+    [InlineData("소원 꽃바다 (32,5기")]       // 끝 숫자와 괄호가 뭉개짐 → 버린다
+    [InlineData("소원 꽃바다 (25,7")]
+    [InlineData("숲의 나라 16")]
+    [InlineData("")]
+    public void 끝까지_안_읽힌_좌표는_버린다(string text) => Assert.Null(WorldReader.Position([text]));
+
+    [Fact]
+    public void 여러_번_읽은_것_중_많이_나온_좌표를_고른다()
+    {
+        Assert.Equal((32, 57), WorldReader.Position(["소원 꽃바다 (32,5기", "소원 꽃바다 (32, 57)", "(32,57)"]));
+        Assert.Equal((32, 57), WorldReader.Position(["(82,57)", "(32,57)", "(32, 57)"]));
+        Assert.Null(WorldReader.Position([]));
+    }
+
+    [Theory]
+    [InlineData("감자x4", "감자", 4)]
+    [InlineData("두두베리 x2", "두두베리", 2)]
+    [InlineData("새알X1", "새알", 1)]
+    public void 캔_것을_읽는다(string text, string item, int count) => Assert.Equal((item, count), WorldReader.Loot([text]));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("감자")]
+    [InlineData("x4")]
+    [InlineData("현재 상태에서 할 수 없어요.")]
+    public void 캔_것이_아닌_글은_버린다(string text) => Assert.Null(WorldReader.Loot([text]));
+
+    [Fact]
+    public void 멀리서_재료를_누르면_뜨는_거절_알림을_안다()
+    {
+        Assert.True(WorldReader.Refused(["", "현재 상태에서 할 수 없어요."]));
+        Assert.False(WorldReader.Refused(["소원 꽃바다"]));
+        Assert.False(WorldReader.Refused([]));
+    }
+
+    [Fact]
+    public void 두두베리는_게임에_뜨는_이름으로() => Assert.Equal("두두베리", GatherNames.Item("Rounberry"));
+}

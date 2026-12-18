@@ -22,7 +22,24 @@ public sealed record GatherLayer(GatherKind Kind, string Name, string? Icon, int
 
 /// <summary>왕국 하나. 칸은 위에서 아래로 · 왼쪽에서 오른쪽으로.</summary>
 public sealed record GatherKingdom(int Id, string Name, int Width, int Height, char[] Ground, short[] AreaAt,
-    IReadOnlyList<string> Areas, IReadOnlyList<GatherLayer> Layers);
+    IReadOnlyList<string> Areas, IReadOnlyList<GatherLayer> Layers)
+{
+    /// <summary>
+    /// 자료의 칸 번호에 더하면 게임이 미니맵 아래에 적는 좌표가 되는 값 (자료의 ox · oy). 자료에 없으면 null — 그때는 좌표를 안 보인다.
+    /// </summary>
+    public (int X, int Y)? Origin { get; init; }
+
+    /// <summary>
+    /// 게임 화면의 좌표 (미니맵 아래 「숲의 나라 4 (160, 94)」 의 그 수). 게임은 아래에서 위로 세므로 우리 칸의 위아래를 되돌린다.
+    /// </summary>
+    public (int X, int Y)? Game(GatherSpot spot) => Game(spot.X, spot.Y);
+
+    /// <summary>우리 칸 (위에서 아래로) → 게임 좌표.</summary>
+    public (int X, int Y)? Game(int cellX, int cellY) => Origin is { } o ? (cellX + o.X, Height - 1 - cellY + o.Y) : null;
+
+    /// <summary>게임 좌표 → 우리 칸 (지도 밖이어도 그대로 셈한다).</summary>
+    public (int X, int Y)? Cell((int X, int Y) game) => Origin is { } o ? (game.X - o.X, Height - 1 - (game.Y - o.Y)) : null;
+}
 
 /// <summary>
 /// 채집 지도 자료 (gathermap.json). 남의 사이트에서 오는 것이라 꼴이 조금이라도 다르면 <see cref="FormatException"/> 을 낸다
@@ -84,8 +101,13 @@ public sealed partial record GatherAtlas(IReadOnlyList<GatherKingdom> Kingdoms)
                 l.GetProperty("gives").EnumerateArray().Select(g => new GatherDrop(g[0].GetString() ?? "", Amount(g[1]), g[2].GetInt32())).ToList(), spots, zone));
         }
         if (layers.Count == 0) throw new FormatException($"{name}: 재료가 하나도 없어요");
-        return new GatherKingdom(m.GetProperty("id").GetInt32(), name, w, h, ground, areaAt, areas, layers);
+        return new GatherKingdom(m.GetProperty("id").GetInt32(), name, w, h, ground, areaAt, areas, layers) { Origin = Origin(m) };
     }
+
+    /// <summary>ox · oy 가 둘 다 있고 그럴듯한 수일 때만 (게임 좌표는 덤이라, 없다고 지도를 버리지 않는다).</summary>
+    private static (int X, int Y)? Origin(JsonElement m) =>
+        m.TryGetProperty("ox", out var ox) && m.TryGetProperty("oy", out var oy) && ox.ValueKind == JsonValueKind.Number && oy.ValueKind == JsonValueKind.Number
+        && ox.TryGetInt32(out int x) && oy.TryGetInt32(out int y) && Math.Abs(x) <= MaxSide && Math.Abs(y) <= MaxSide ? (x, y) : null;
 
     private static string Text(JsonElement of, string key) => of.GetProperty(key).GetString() ?? throw new FormatException(key + " 가 비어 있어요");
 
