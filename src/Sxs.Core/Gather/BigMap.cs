@@ -21,7 +21,26 @@ public sealed record BigMapFix(int Tile, int PhaseX, int PhaseY, int OffsetX, in
     /// <summary>칸의 가운데가 놓인 화면의 점 (화면 밖일 수 있다).</summary>
     public (int X, int Y) PixelOf(int cellX, int cellY) => (PhaseX + (cellX - OffsetX) * Tile + Tile / 2, PhaseY + (cellY - OffsetY) * Tile + Tile / 2);
 
+    /// <summary>
+    /// 화면의 점이 가리키는 게임 좌표 (칸 안의 자리까지 — (25.5, 125.5) 는 칸 (25, 125) 의 한가운데). 자료에 원점이 없으면 null.
+    /// </summary>
+    public (double X, double Y)? GameAt(GatherKingdom kingdom, double px, double py) => kingdom.Origin is { } o
+        ? (OffsetX + (px - PhaseX) / Tile + o.X, kingdom.Height - (OffsetY + (py - PhaseY) / Tile) + o.Y)
+        : null;
+
     private int Floor(int v) => (int)Math.Floor(v / (double)Tile);
+}
+
+/// <summary>
+/// 월드 화면이 비추는 곳: 화면 한가운데 (450, 800) 가 게임 좌표 (CenterX, CenterY) — 큰 지도의 흰 네모 가운데와 같다. 한 칸은 128점.
+/// </summary>
+public sealed record WorldView(double CenterX, double CenterY)
+{
+    public const int Tile = 128, MidX = 450, MidY = 800;
+
+    /// <summary>게임 칸의 한가운데가 놓인 화면의 점 (세로는 게임이 아래에서 위로 센다).</summary>
+    public (int X, int Y) PixelOf(int gameX, int gameY) =>
+        ((int)Math.Round(MidX + Tile * (gameX + 0.5 - CenterX)), (int)Math.Round(MidY - Tile * (gameY + 0.5 - CenterY)));
 }
 
 /// <summary>
@@ -39,8 +58,20 @@ public static class BigMap
 
     private const int MinTile = 8, MaxTile = 48, MaxColors = 8, MinCells = 300;
 
-    /// <summary>지금 화면이 그 나라의 어디인지. 큰 지도가 아니거나 하나로 정하지 못하면 null.</summary>
-    public static BigMapFix? Locate(Picture frame, GatherKingdom kingdom)
+    /// <summary>
+    /// 지금 화면이 그 나라의 어디인지. 큰 지도가 아니거나 하나로 정하지 못하면 null.
+    /// near = 조금 전에 찾은 자리: 그 둘레(±<see cref="NearCells"/>칸)부터 보고, 거기서 못 찾으면 나라 전체를 본다 (끌거나 누른 직후처럼 멀리 안 갔을 때 빠르게).
+    /// </summary>
+    public static BigMapFix? Locate(Picture frame, GatherKingdom kingdom, BigMapFix? near = null)
+    {
+        if (near is not null && Search(frame, kingdom, near) is { } close) return close;
+        return Search(frame, kingdom, null);
+    }
+
+    /// <summary>near 둘레만 볼 때의 폭 (한 번 끌기 760점 = 38칸).</summary>
+    public const int NearCells = 45;
+
+    private static BigMapFix? Search(Picture frame, GatherKingdom kingdom, BigMapFix? near)
     {
         if (frame.Width != 900 || frame.Height != 1600) return null;
         var palette = Palette(frame);
@@ -75,6 +106,12 @@ public static class BigMap
 
         int cols = cells.Max(c => c.I) + 1, rows = cells.Max(c => c.J) + 1;
         int minX = -cols + 1, maxX = kingdom.Width - 1, minY = -rows + 1, maxY = kingdom.Height - 1;
+        if (near is not null && near.Tile == tile)
+        {
+            (minX, maxX) = (Math.Max(minX, near.OffsetX - NearCells), Math.Min(maxX, near.OffsetX + NearCells));
+            (minY, maxY) = (Math.Max(minY, near.OffsetY - NearCells), Math.Min(maxY, near.OffsetY + NearCells));
+            if (minX > maxX || minY > maxY) return null;
+        }
         var scores = new double[(maxX - minX + 1) * (maxY - minY + 1)];
         var table = new int[palette.Count * kinds.Count];
         var colorTotal = new int[palette.Count];
