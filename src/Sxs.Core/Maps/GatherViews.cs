@@ -35,10 +35,17 @@ public static class GatherViews
             k.Layers.All(l => !board.IsOn(l.Kind)) ? "오른쪽에서 재료를 켜 주세요" : $"채집 자리 {count}곳");
     }
 
-    /// <summary>채집 자리를 가리켰을 때의 설명.</summary>
+    /// <summary>채집 자리를 가리켰을 때의 설명. 첫 줄은 게임이 미니맵 아래에 적는 꼴 그대로: 「숲의 나라 4 (160, 94)」.</summary>
     public static (string Title, string Text) Spot(GatherKingdom kingdom, GatherHit hit) =>
-        (GatherNames.Item(hit.Layer.Name),
-         (hit.Spot.Area >= 0 ? GatherNames.Area(kingdom, hit.Spot.Area) + "\n" : "") + Drops(hit.Layer) + $"\n{Every(hit.Layer)} 밝은 곳 어디선가 다시 나요");
+        (GatherNames.Item(hit.Layer.Name), Where(kingdom, hit.Spot) + Drops(hit.Layer) + $"\n{Every(hit.Layer)} 밝은 곳 어디선가 다시 나요");
+
+    /// <summary>어디인가 한 줄 (구역 · 게임 좌표 — 아는 것만. 둘 다 모르면 빈 글).</summary>
+    private static string Where(GatherKingdom kingdom, GatherSpot spot)
+    {
+        string area = spot.Area >= 0 ? GatherNames.Area(kingdom, spot.Area) : "";
+        string at = kingdom.Game(spot) is { } g ? $"({g.X}, {g.Y})" : "";
+        return area.Length + at.Length == 0 ? "" : (area.Length > 0 && at.Length > 0 ? area + " " + at : area + at) + "\n";
+    }
 
     /// <summary>설명 상자를 놓을 자리: 가리킨 자리의 오른쪽 · 왼쪽 · 아래 · 위 가운데 들어가는 첫 곳 (가리킨 자리를 안 덮게).</summary>
     public static (double X, double Y) TipAt(double x, double y, double width, double height, double roomWidth, double roomHeight)

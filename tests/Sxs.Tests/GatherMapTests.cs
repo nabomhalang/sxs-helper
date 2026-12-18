@@ -13,8 +13,8 @@ public sealed class GatherMapTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
-    private static byte[] Json(string ground = ".3t3", string at = "A2B.B2", string spots = "[[0,0,0,-1,0],[2,1,0,-1,1]]", string icon = "materials/item_8124.png", string tier = "rare") => Encoding.UTF8.GetBytes(
-        "{\"maps\":[{\"id\":11,\"name\":\"Verdantglade\",\"w\":3,\"h\":2,\"t\":\"" + ground + "\",\"a\":[\"Verdantglade I\",\"Verdantglade IX\"],\"at\":\"" + at + "\"," +
+    private static byte[] Json(string ground = ".3t3", string at = "A2B.B2", string spots = "[[0,0,0,-1,0],[2,1,0,-1,1]]", string icon = "materials/item_8124.png", string tier = "rare", string origin = "") => Encoding.UTF8.GetBytes(
+        "{\"maps\":[{\"id\":11,\"name\":\"Verdantglade\",\"w\":3,\"h\":2," + origin + "\"t\":\"" + ground + "\",\"a\":[\"Verdantglade I\",\"Verdantglade IX\"],\"at\":\"" + at + "\"," +
         "\"L\":[{\"tier\":\"" + tier + "\",\"name\":\"Potato\",\"icon\":\"" + icon + "\",\"lo\":210,\"hi\":390,\"daily\":20,\"gives\":[[\"Potato\",4,70],[\"Refined Ore\",\"110&ndash;130\",30]],\"s\":" + spots + ",\"gz\":\".g2.g2\"}," +
         "{\"tier\":\"gem\",\"name\":\"Mine\",\"icon\":\"home/gem-box.webp\",\"lo\":1800,\"hi\":1800,\"daily\":5,\"gives\":[[\"T1 Gem\",1,100]],\"s\":[]}]}]}");
 
@@ -304,6 +304,38 @@ public sealed class GatherMapTests : IDisposable
         var k = GatherAtlas.Parse(Json()).Kingdoms[0];
         Assert.Equal(("감자", "숲의 나라 1\n감자 4개 (70%) · 정제 광석 110~130개 (30%)\n4~7분마다 밝은 곳 어디선가 다시 나요"), GatherViews.Spot(k, new GatherHit(k.Layers[0], k.Layers[0].Spots[0])));
         Assert.Equal("30분마다 · 하루 5번", GatherViews.LayerSub(k.Layers[1]));
+    }
+
+    [Fact]
+    public void 게임_좌표는_자료의_칸에_ox_oy를_더한_것()
+    {
+        // 자료는 아랫줄부터 세고 게임도 그렇다: 자료 (0,0) · (2,1) 에 (2,20) 을 더한 (2,20) · (4,21)
+        var k = GatherAtlas.Parse(Json(origin: "\"ox\":2,\"oy\":20,")).Kingdoms[0];
+        Assert.Equal((2, 20), k.Origin);
+        Assert.Equal([(2, 20), (4, 21)], k.Layers[0].Spots.Select(s => k.Game(s)!.Value));
+        Assert.StartsWith("숲의 나라 1 (2, 20)\n감자 4개", GatherViews.Spot(k, new GatherHit(k.Layers[0], k.Layers[0].Spots[0])).Text);
+        Assert.StartsWith("숲의 나라 9 (4, 21)\n", GatherViews.Spot(k, new GatherHit(k.Layers[0], k.Layers[0].Spots[1])).Text);
+    }
+
+    [Fact]
+    public void 구역이_없는_자리는_좌표만()
+    {
+        var k = GatherAtlas.Parse(Json(spots: "[[0,0,0,-1,-1]]", origin: "\"ox\":-3,\"oy\":0,")).Kingdoms[0];
+        Assert.StartsWith("(-3, 0)\n감자 4개", GatherViews.Spot(k, new GatherHit(k.Layers[0], k.Layers[0].Spots[0])).Text);
+    }
+
+    [Theory]
+    [InlineData("")]                                        // 자료에 없음
+    [InlineData("\"ox\":2,")]                               // 하나만
+    [InlineData("\"ox\":\"2\",\"oy\":20,")]                 // 수가 아님
+    [InlineData("\"ox\":2.5,\"oy\":20,")]
+    [InlineData("\"ox\":99999,\"oy\":20,")]                 // 말이 안 되는 수
+    public void 게임_좌표를_모르면_지도는_그대로_보이고_좌표만_안_적는다(string origin)
+    {
+        var k = GatherAtlas.Parse(Json(origin: origin)).Kingdoms[0];
+        Assert.Null(k.Origin);
+        Assert.Null(k.Game(k.Layers[0].Spots[0]));
+        Assert.StartsWith("숲의 나라 1\n감자 4개", GatherViews.Spot(k, new GatherHit(k.Layers[0], k.Layers[0].Spots[0])).Text);
     }
 
     [Theory]
