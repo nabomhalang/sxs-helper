@@ -6,7 +6,9 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Sxs.Core;
+using Sxs.Core.Gather;
 using Sxs.Core.Maps;
+using Sxs.Core.Run;
 
 namespace Sxs.Desktop;
 
@@ -39,6 +41,12 @@ public partial class MainWindow
         GatherOut.Click += (_, _) => _board.ZoomStep(closer: false);
         GatherFit.Click += (_, _) => _board.Fit();
         GatherWhole.Click += (_, _) => FocusArea(-1);
+        GatherAutoGo.Click += (_, _) => PressGatherAuto();
+        GatherAutoCancel.Click += (_, _) =>
+        {
+            _gaConfirm = false;
+            RenderGatherAuto(_host.Snapshot());
+        };
         foreach (var kind in GatherViews.ReadOff(_settings.GatherOff)) _board.Turn(kind, false);
         if (_gather is null) return;
         _gatherCanvas = new GatherCanvas(_board, _gather.Icon);
@@ -181,6 +189,86 @@ public partial class MainWindow
             GatherAreas.Children.Add(row);
         }
         RenderGatherTip();
+        // 고른 것(나라 · 재료 · 구역)이 바뀌면 묻던 것 · 지난 결과는 접는다
+        _gaConfirm = false;
+        _gaLastFresh = false;
+        RenderGatherAuto(_host.Snapshot());
+    }
+
+    // ───── 자동 채집 카드 ─────
+
+    private bool _gaConfirm;                 // 「시작하기」 를 한 번 눌러 묻는 중
+    private GatherLast? _gaLast;             // 지난번 자동 채집이 끝난 모습
+    private bool _gaLastFresh;               // 그 결과를 아직 보여 줄 때인가 (고른 것을 바꾸면 접는다)
+    private GatherCard? _gaCard;
+
+    /// <summary>지도에 지금 보이는 자리 중 대신 캘 자리 (켜 둔 식재료 · 고른 구역).</summary>
+    private IReadOnlyList<GatherTarget> GatherSpots() =>
+        _board.Kingdom is { } kingdom ? GatherAutoViews.Spots(kingdom, _board.IsOn, _board.Area) : [];
+
+    /// <summary>큰 단추: 「시작하기」 → 확인 · 「채집 시작」 → 켬 · 「멈추기」 → 멈춰 달라고.</summary>
+    private void PressGatherAuto()
+    {
+        if (_gaCard is not { PrimaryEnabled: true } card) return;
+        if (card.PrimaryStop)
+        {
+            _host.Stop();
+            return;
+        }
+        if (card.State == "confirm")
+        {
+            StartGather();
+            return;
+        }
+        _gaConfirm = true;
+        RenderGatherAuto(_host.Snapshot());
+    }
+
+    private void StartGather()
+    {
+        _gaConfirm = false;
+        _gaLastFresh = false;
+        if (_board.Kingdom is not { } kingdom) return;
+        var spots = GatherSpots();
+        var room = GatherAutoViews.Room(kingdom, spots);
+        _notice = null;
+        var (files, settings) = (_files, _settings);
+        bool press = !LookOnly;
+        _host.StartGather(hooks => Macros.Gather(files, settings, hooks, kingdom, spots, room, press));
+        RenderMacro();
+    }
+
+    /// <summary>손잡이가 방금 자동 채집을 끝냈을 때 (RenderMacro 가 부른다): 결과를 들고 있는다 (던전을 켜면 손잡이 쪽은 지워지므로).</summary>
+    private void KeepGatherResult(MacroSnapshot s)
+    {
+        _gaLast = new GatherLast(s.Gather, s.Problem, Clock());
+        _gaLastFresh = true;
+    }
+
+    /// <summary>카드를 지금 모습으로 (고른 것 · 손잡이가 바뀔 때마다).</summary>
+    private void RenderGatherAuto(MacroSnapshot s)
+    {
+        var kingdom = _board.Kingdom;
+        string area = kingdom is not null && _board.Area >= 0 ? GatherNames.Area(kingdom, _board.Area) : "";
+        var card = GatherAutoViews.Build(kingdom, GatherSpots(), area, s, _host.CanRunGather, _gaConfirm, _gaLast, _gaLastFresh);
+        _gaCard = card;
+        GatherAutoDot.Fill = Br(card.Tone switch
+        {
+            ViewTone.Run => "Green",
+            ViewTone.Break => "AccentText",
+            ViewTone.Warn => "Orange",
+            _ => "Gray",
+        });
+        GatherAutoPill.Text = card.Pill;
+        GatherAutoTitle.Text = card.Title;
+        Tip(GatherAutoTitle, card.Title);
+        GatherAutoSub.Text = card.Sub;
+        Tip(GatherAutoSub, card.Sub.Length > 0 ? card.Sub : null);
+        GatherAutoSub.IsVisible = card.Sub.Length > 0;
+        GatherAutoGo.Content = card.Primary;
+        GatherAutoGo.Theme = Th(card.PrimaryStop ? "BtnStop" : "BtnPri");
+        GatherAutoGo.IsEnabled = card.PrimaryEnabled;
+        GatherAutoCancel.IsVisible = card.ShowCancel;
     }
 
     /// <summary>가리킨 채집 자리의 설명을 그 옆에 (지도 밖으로 안 나가게).</summary>
@@ -202,7 +290,9 @@ public partial class MainWindow
         $"kingdoms={(GatherKingdomBox.IsVisible ? GatherKingdoms.Children.Count : 0)} head=[{Plain(GatherTitle)} · {Plain(GatherCount)}] whole={GatherWhole.IsVisible} " +
         $"layers=[{string.Join(",", GatherLayers.Children.OfType<CheckBox>().Select(b => b.Tag + (b.IsChecked == true ? "+" : "-")))}] areas={GatherAreas.Children.Count} " +
         $"tip=[{(GatherTip.IsVisible ? Plain(GatherTipTitle) : "")}] reload={MapReloadBtn.IsEnabled} foot=[{Plain(GatherFoot).Split('\n')[0]}] " +
-        $"saved={_settings.GatherKingdom}/{_settings.GatherOff} title={PageTitle.Text} sub={Plain(SubTitle)}";
+        $"saved={_settings.GatherKingdom}/{_settings.GatherOff} title={PageTitle.Text} sub={Plain(SubTitle)} " +
+        $"auto=[{_gaCard?.State}|{GatherAutoPill.Text}|{Plain(GatherAutoTitle)}|{GatherAutoGo.Content}:{GatherAutoGo.IsEnabled}|cancel={GatherAutoCancel.IsVisible}] " +
+        $"autoSub=[{(GatherAutoSub.IsVisible ? Plain(GatherAutoSub) : "")}]";
 
     /// <summary>지도를 보는 자리 (끌기 · 휠이 먹었나 볼 때).</summary>
     internal string DescribeBoard() => _board.Describe();
@@ -210,7 +300,7 @@ public partial class MainWindow
     /// <summary>지도 칸 한가운데 (창 자리).</summary>
     internal Point GatherMiddle() => GatherSlot.TranslatePoint(new Point(GatherSlot.Bounds.Width / 2, GatherSlot.Bounds.Height / 2), this) ?? default;
 
-    /// <summary>창 없이 시험할 때: kingdom:14 · layer:rare · area:많은 차례 · tap:그 구역 · hover(첫 자리) · in · out · fit · whole.</summary>
+    /// <summary>창 없이 시험할 때: kingdom:14 · layer:rare · area:많은 차례 · tap:그 구역 · hover(첫 자리) · in · out · fit · whole · auto(자동 채집의 큰 단추) · auto-cancel.</summary>
     internal void PressGather(string what)
     {
         var click = new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent);
@@ -233,6 +323,12 @@ public partial class MainWindow
             case ["out"]: GatherOut.RaiseEvent(click); break;
             case ["fit"]: GatherFit.RaiseEvent(click); break;
             case ["whole"]: GatherWhole.RaiseEvent(click); break;
+            case ["auto"]:
+                if (GatherAutoGo.IsEnabled) GatherAutoGo.RaiseEvent(click);
+                break;
+            case ["auto-cancel"]:
+                if (GatherAutoCancel.IsVisible) GatherAutoCancel.RaiseEvent(click);
+                break;
             default: throw new ArgumentException("모르는 단추: " + what);
         }
     }

@@ -13,8 +13,19 @@ namespace Sxs.Core.Gather;
 /// <param name="Notice">알림 한 줄에서 읽은 글 (없으면 빈칸).</param>
 public sealed record WorldSight((int X, int Y)? Position, (string Item, int Count)? Loot, bool Refused, string Notice = "")
 {
+    private static readonly string[] FullWords = ["충분", "남겨", "한도", "횟수", "더이상", "최대"];
+
     /// <summary>하루 한도가 찼다는 알림으로 보이나 (「이미 충분히 … 다른 사람을 위해 남겨 …」 — 정확한 글은 아직 못 봄).</summary>
-    public bool Full => Notice.Contains("충분", StringComparison.Ordinal) || Notice.Contains("남겨", StringComparison.Ordinal) || Notice.Contains("한도", StringComparison.Ordinal);
+    public bool Full => FullWords.Any(word => Notice.Contains(word, StringComparison.Ordinal));
+
+    /// <summary>
+    /// 알림이 문장인가 (열 글자 넘고 「…요」 · 「…다」 로 끝난다). 걸어가다 뜨는 구역 이름(「소원 꽃바다」 · 「숲의 나라 2」)은 짧아서 아니다.
+    /// 재료에 닿았는데 문장이 뜨면 못 캔다는 말로 본다 (한도 · 가방 가득 — 정확한 글을 몰라서).
+    /// </summary>
+    public bool Sentence => Notice.TrimEnd('.', '!', '~', '。') is { Length: >= 10 } text && text[^1] is '요' or '다';
+
+    /// <summary>좌표 칸에서 읽힌 글 그대로 (빈칸 뺌 · 배율마다 읽은 것을 이음). 숫자로 못 읽혀도 「아까와 같은가」 는 볼 수 있다 — 서 있는지 볼 때.</summary>
+    public string Label { get; init; } = "";
 }
 
 /// <summary>월드 화면의 글자 읽기 — 누르지 않고 보기만 한다. 자리는 900 × 1600 화면 기준.</summary>
@@ -35,11 +46,25 @@ public static partial class WorldReader
     /// <summary>월드 화면인가: 탐색 단추의 그림이 제자리에 있다 (큰 지도 · 다른 화면에는 없다).</summary>
     public static bool IsWorld(Picture frame, Picture mark) => Matcher.Diff(frame, mark, MarkX, MarkY) <= Screens.ScreenTable.Threshold;
 
+    /// <summary>자료 폴더에서 그 조각을 읽는다. 못 읽으면 null 과 까닭.</summary>
+    public static (Picture? Mark, string Problem) LoadMark(string dataDir)
+    {
+        try
+        {
+            return (Picture.Load(Path.Combine(dataDir, "gather", "world.png")), "");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return (null, e.Message);
+        }
+    }
+
     public static WorldSight Read(Picture frame, IShopTextReader reader)
     {
         var notice = reader.Read(frame, NoticeField);
-        return new(Position(reader.Read(frame, PositionField)), Loot(reader.Read(frame, LootField)), Refused(notice),
-            notice.Select(Squeeze).OrderByDescending(t => t.Length).FirstOrDefault() ?? "");
+        var label = reader.Read(frame, PositionField);
+        return new(Position(label), Loot(reader.Read(frame, LootField)), Refused(notice),
+            notice.Select(Squeeze).OrderByDescending(t => t.Length).FirstOrDefault() ?? "") { Label = string.Join("|", label.Select(Squeeze)).Trim('|') };
     }
 
     /// <summary>

@@ -2,7 +2,9 @@ using System.IO;
 using System.Text;
 using Sxs.Core;
 using Sxs.Core.Emulators;
+using Sxs.Core.Gather;
 using Sxs.Core.Homework;
+using Sxs.Core.Maps;
 using Sxs.Core.Mac;
 using Sxs.Core.People;
 using Sxs.Core.Run;
@@ -106,6 +108,36 @@ internal static class Macros
             Mode = BuyMode.Buy,
             AllowUnverified = false,
             MaxWrong = 1,
+        };
+    }
+
+    /// <summary>
+    /// 자동 채집 한 판 (채집 지도의 「시작하기」). 뒤 스레드에서 불린다.
+    /// </summary>
+    /// <param name="press">false 면 보기만 한다 — 지금 화면을 읽고 처음 누를 것만 적는다.</param>
+    public static GatherRequest Gather(GameFiles files, AppSettings settings, MacroHooks hooks, GatherKingdom kingdom,
+        IReadOnlyList<GatherTarget> spots, IReadOnlyDictionary<GatherKind, int> room, bool press)
+    {
+        var emulator = Emulator(settings);
+        var clock = new SystemClock();
+        var ocr = Ocr;
+        var (mark, markProblem) = WorldReader.LoadMark(files.Dir);
+        return new GatherRequest
+        {
+            Kingdom = kingdom,
+            Spots = spots,
+            Room = room,
+            WorldMark = mark,
+            MarkProblem = markProblem,
+            Emulator = EmulatorFactory.Create(emulator, new SystemHost()),
+            TakeLock = () => EmulatorLock.TryTake(emulator),
+            Reader = ocr.Problem.Length == 0 ? new EngineShopTextReader(ocr) : null,
+            ReaderProblem = ocr.Problem,
+            Clock = clock,
+            Random = new SystemRandom(),
+            Say = message => hooks.Log.Line(clock.Now, message),
+            StopRequested = hooks.StopRequested,
+            Press = press,
         };
     }
 

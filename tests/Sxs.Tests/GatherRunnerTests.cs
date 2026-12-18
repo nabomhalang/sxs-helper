@@ -15,7 +15,7 @@ public sealed class GatherRunnerTests
     /// 지어낸 게임: 월드 화면(가운데가 카메라 자리 · 재료 둘레에 가는 빛) · 큰 지도(바닥 무늬 + 흰 네모) · 그 밖의 화면.
     /// 미니맵 = 지도 열기 · 지도의 한 점 = 네모 옮기기 · 끌기 = 지도 밀기 · 「&lt;」 = 닫기 · 재료 = 처음 한 번은 거절, 다음부터 걸어가서 캔다.
     /// </summary>
-    private sealed class FakeGame : IEmulator, IShopTextReader
+    internal sealed class FakeGame : IEmulator, IShopTextReader
     {
         public const int MapTile = 20, PhaseX = 8, PhaseY = 3;
         public readonly GatherKingdom Kingdom;
@@ -26,7 +26,11 @@ public sealed class GatherRunnerTests
         public (int X, int Y) MapOffset;
         public readonly Dictionary<(int X, int Y), (string Item, int Count)> Nodes = [];
         public readonly List<string> Presses = [];
-        public bool Full, RefuseFirst = true;
+        public bool Full, RefuseFirst = true, Off, HideLoot;
+        /// <summary>한도가 찼을 때 뜨는 글.</summary>
+        public string FullText = "이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.";
+        /// <summary>미니맵 아래에 적히는 곳 이름 (좌표 앞).</summary>
+        public string Place = "숲의 나라 1";
         public int Shots;
         private (int X, int Y)? _goal;
         private bool _refused;
@@ -47,7 +51,7 @@ public sealed class GatherRunnerTests
         public string Name => "지어낸 게임";
         public string Problem => "";
         public Task<string?> PrepareAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
-        public Task<bool?> IsRunningAsync(CancellationToken ct = default) => Task.FromResult<bool?>(true);
+        public Task<bool?> IsRunningAsync(CancellationToken ct = default) => Task.FromResult<bool?>(!Off);
         public Task<string?> ShellAsync(string command, int timeoutMs = 20000, CancellationToken ct = default) => Task.FromResult<string?>("");
         public Task<bool> KeyAsync(int key, CancellationToken ct = default) => Task.FromResult(true);
         public Task<ScreenSetting?> ReadScreenAsync(CancellationToken ct = default) => Task.FromResult<ScreenSetting?>(new ScreenSetting(900, 1600, 240));
@@ -137,12 +141,12 @@ public sealed class GatherRunnerTests
             _goal = null;
             if (Full)
             {
-                (_notice, _noticeLeft) = ("이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.", 3);
+                (_notice, _noticeLeft) = (FullText, 3);
                 return;
             }
             var (item, count) = Nodes[goal];
             Nodes.Remove(goal);
-            (_loot, _toast) = ($"{item}x{count}", 3);
+            if (!HideLoot) (_loot, _toast) = ($"{item}x{count}", 3);
         }
 
         public Task<bool> PressAsync(int x, int y, int x2, int y2, int durationMs, CancellationToken ct = default)
@@ -187,14 +191,14 @@ public sealed class GatherRunnerTests
 
         public IReadOnlyList<string> Read(Picture frame, ShopField field)
         {
-            if (field == WorldReader.PositionField) return [$"숲의 나라 1 ({Hero.X}, {Hero.Y})", $"숲의 나라 1 ({Hero.X},{Hero.Y})", ""];
+            if (field == WorldReader.PositionField) return [$"{Place} ({Hero.X}, {Hero.Y})", $"{Place} ({Hero.X},{Hero.Y})", ""];
             if (field == WorldReader.LootField) return [_loot, _loot, ""];
             return [_notice, "", ""];
         }
     }
 
     /// <summary>지어낸 나라 (240 × 200 · 풀밭 사이에 나무 · 언덕 · 빈 곳). 자리 둘레는 풀밭으로 비워 둔다.</summary>
-    private static GatherKingdom Kingdom(params (int X, int Y)[] clear)
+    internal static GatherKingdom Kingdom(params (int X, int Y)[] clear)
     {
         const int w = 240, h = 200;
         var random = new Random(5);
@@ -288,6 +292,54 @@ public sealed class GatherRunnerTests
         Assert.Empty(result.Got);
         Assert.Equal(2, result.Visited);                      // 감자 둘째 자리는 안 감
         Assert.Contains(log, l => l.Contains("한도", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 처음_보는_글이어도_재료에_닿았을_때_뜬_문장이면_못_캔다는_말로_본다()
+    {
+        var game = new FakeGame(Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false, Full = true, FullText = "오늘은 여기까지만 캘 수 있습니다." };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var (runner, log, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100), new GatherTarget(GatherKind.Rare, "Potato", 70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Got.Count: 0, Unread: 0 }, string.Join("\n", log));
+        Assert.Contains(log, l => l.Contains("못 캔다는 알림이 떴어요 (오늘은여기까지만캘수있습니다.)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 띠를_놓치면_캔_것으로_치고_세_번_이어지면_그_등급을_그만한다()
+    {
+        var spots = new[] { (60, 100), (70, 104), (80, 100), (90, 104), (100, 100) };
+        var game = new FakeGame(Kingdom(spots), hero: (60, 104)) { RefuseFirst = false, HideLoot = true };
+        foreach (var at in spots) game.Nodes[at] = ("감자", 4);
+        var (runner, log, _) = Runner(game);
+        var result = await runner.RunAsync([.. spots.Select(at => new GatherTarget(GatherKind.Rare, "Potato", at.Item1, at.Item2))], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 3, Unread: 3, Got.Count: 0 }, string.Join("\n", log));
+        Assert.Equal(2, game.Nodes.Count);                       // 넷째 · 다섯째 자리는 안 감
+        Assert.Contains(log, l => l.Contains("3번 이어서 못 읽었어요", StringComparison.Ordinal));
+        Assert.Equal(3, log.Count(l => l.Contains("재료에 닿았어요", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task 띠를_한_번_놓쳐도_다음에_읽히면_이어_간다()
+    {
+        var spots = new[] { (60, 100), (70, 104), (80, 100) };
+        var game = new FakeGame(Kingdom(spots), hero: (60, 104)) { RefuseFirst = false, HideLoot = true };
+        foreach (var at in spots) game.Nodes[at] = ("감자", 4);
+        var log = new List<string>();
+        var clock = new VirtualClock(new DateTime(2026, 12, 19, 9, 0, 0));
+        var runner = new GatherRunner(new GatherParts
+        {
+            Emulator = game, Clock = clock, Random = new SystemRandom(1), Reader = game, Kingdom = game.Kingdom, WorldMark = game.Mark, Press = true,
+            Say = line =>
+            {
+                log.Add(line);
+                if (line.Contains("캔 것을 못 읽었어요", StringComparison.Ordinal)) game.HideLoot = false;      // 첫 자리만 띠가 안 뜬다
+            },
+        });
+        var result = await runner.RunAsync([.. spots.Select(at => new GatherTarget(GatherKind.Rare, "Potato", at.Item1, at.Item2))], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 3, Unread: 1, Got.Count: 2 }, string.Join("\n", log));
+        Assert.Empty(game.Nodes);
     }
 
     [Fact]
@@ -397,5 +449,12 @@ public sealed class GatherRunnerTests
         Assert.False(NodeFinder.Probe(frame, 120, 280).IsNode);
         Assert.False(NodeFinder.Probe(frame, 280, 280).IsNode);
         Assert.False(NodeFinder.Probe(frame, 20, 20).IsNode);      // 가장자리
+
+        // 방금 누른 자리에 뜨는 동그라미 (한 바퀴를 다 도는 빛)는 재료가 아니다
+        for (double a = 0; a < 360; a += 0.5)
+            for (int r = 39; r <= 41; r++)
+                Put(280 + (int)Math.Round(r * Math.Cos(a * Math.PI / 180)), 280 + (int)Math.Round(r * Math.Sin(a * Math.PI / 180)), 240, 240, 150);
+        var tapRing = NodeFinder.Probe(new Picture(400, 400, rgb), 280, 280);
+        Assert.True(tapRing.Hits > NodeFinder.MaxHits && !tapRing.IsNode, tapRing.ToString());
     }
 }

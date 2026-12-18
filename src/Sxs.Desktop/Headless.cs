@@ -225,6 +225,9 @@ internal static class Headless
         yield return new("gather-one", "gather", Gather: "gather:kingdom:19,gather:layer:gem,gather:layer:rare,gather:layer:epic,gather:layer:refined");
         yield return new("gather-loading", "gather", Gather: "hold");
         yield return new("gather-failed", "gather", Gather: "down");
+        yield return new("gather-auto-confirm", "gather", Gather: "gather:auto");
+        yield return new("gather-auto-running", "gather", Gather: "auto-hold,gather:auto,gather:auto");
+        yield return new("gather-auto-done", "gather", Gather: "gather:layer:refined,gather:auto,gather:auto");
         yield return new("map", "map", MapScreen: "notice");
         yield return new("calc-exp", "calc", Calc: CalcDemo.Exp);
         yield return new("calc-exp-empty", "calc", Calc: "tab:exp");
@@ -297,7 +300,9 @@ internal static class Headless
         if (shot.Hw.Length > 0 && files.Homework is { } table)
             settings = settings with { Homework = HomeworkPlan.SetAutoBuy(table, settings.Homework, "arena_ticket", true) };
         using var hold = new ManualResetEventSlim();
-        var host = DemoHost(shot.Macro, files, hold, shot.Macro == "idle" ? "" : shot.MapScreen, shot.Hw.Length > 0 ? shot.Hw : "done");
+        // 자동 채집 그림: 「auto-hold」 면 캐는 중인 채로 붙잡아 둔다 (아니면 가짜 채집이 바로 끝난다)
+        using var gaHold = new ManualResetEventSlim(!shot.Gather.Contains("auto-hold", StringComparison.Ordinal));
+        var host = DemoHost(shot.Macro, files, hold, shot.Macro == "idle" ? "" : shot.MapScreen, shot.Hw.Length > 0 ? shot.Hw : "done", gaHold: gaHold);
         var flow = new UpdateFlow(new DemoUpdater(shot.State));
         var people = DemoPeople(Path.Combine(temp, "people"));
         var chat = new NoChat(shot.Chat, shot.ChatProblem);
@@ -317,6 +322,9 @@ internal static class Headless
                     window.Press(press);
                     Pump(TimeSpan.FromMilliseconds(120), () => false);
                 }
+                // 자동 채집을 켰으면: 붙잡아 둔 판은 기록이 나올 때까지 · 아니면 끝날 때까지
+                if (host.Snapshot().Kind == MacroKind.Gather)
+                    Pump(TimeSpan.FromSeconds(3), () => gaHold.IsSet ? !host.Running : host.Snapshot().Lines.Count >= 2);
                 break;
             case "calc":
                 window.Press("calc");
@@ -351,6 +359,7 @@ internal static class Headless
             frame.Save(path);
         string title = window.PageName;
         hold.Set();
+        gaHold.Set();
         host.Idle.Wait(TimeSpan.FromSeconds(5));
         window.Close();
         try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
@@ -366,7 +375,7 @@ internal static class Headless
     /// </summary>
     /// <param name="hw">가짜 숙제 사기가 끝나는 모습: done · stopped · warn (running · stopping 은 hold 까지 붙잡아 둠).</param>
     /// <param name="hwHold">주면 숙제 사기가 이것을 기다렸다 끝난다 (단추 시험에서 「사는 중」 을 볼 때).</param>
-    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null)
+    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null, ManualResetEventSlim? gaHold = null)
     {
         var start = DateTime.Now.AddMinutes(-83).AddSeconds(-12);
         var reached = new ManualResetEventSlim();
@@ -445,7 +454,8 @@ internal static class Headless
             return Task.FromResult(new HomeworkRun(HomeworkResult.Ran, bought, []));
         }
 
-        var host = new MacroHost(Play, homework: Buy);
+        // 자동 채집도 가짜: 두 줄 적고, gaHold 가 풀리면 감자 여덟 개를 캔 것으로 끝낸다
+        var host = new MacroHost(Play, homework: Buy, gather: (r, ct) => Task.FromResult(DemoGather.Dig(r, () => gaHold?.Wait(ct))));
         if (macro is "idle" or "nodata" || files.Data is null) return host;
         var emulator = Macros.Emulator(new AppSettings());
         host.Start(hooks => new LiveRequest
@@ -477,7 +487,8 @@ internal static class Headless
         var files = GameFiles.Load(AppInfo.DataDir);
         using var hold = new ManualResetEventSlim();
         using var hwHold = new ManualResetEventSlim();
-        var host = DemoHost("running", files, hold, hwHold: hwHold);
+        using var gaHold = new ManualResetEventSlim();
+        var host = DemoHost("running", files, hold, hwHold: hwHold, gaHold: gaHold);
         var flow = new UpdateFlow(new DemoUpdater("start")) { IsBusy = () => host.Running };
         var people = DemoPeople(Path.Combine(temp, "people"));
         var chat = new NoChat();
@@ -785,6 +796,36 @@ internal static class Headless
                 Hw("auto-off", "pick:arena_ticket", ",arena_ticket:False,guild_donate:False", "card=none", "go=시작하기:False", "cardTitle=[할 숙제를 골라 주세요]");
             }
 
+            // 자동 채집 카드: 고른 자리 → 확인 → 캐는 중(던전 띠에도) → 결과 → 고른 것을 바꾸면 접힘
+            foreach (var (what, press, want) in DemoGather.AutoScript)
+            {
+                string seen;
+                if (press.StartsWith("page:", StringComparison.Ordinal))
+                {
+                    window.Press(press[5..]);
+                    Pump(TimeSpan.FromMilliseconds(100), () => false);
+                    seen = window.Describe();
+                    window.Press("map");
+                }
+                else
+                {
+                    if (press == "wait:running")
+                    {
+                        window.Press("gather:auto");
+                        Pump(TimeSpan.FromSeconds(3), () => host.Snapshot() is { Running: true, Kind: MacroKind.Gather, Lines: [.., var last] } && last.Contains("칸에 보여요", StringComparison.Ordinal));
+                    }
+                    else if (press == "wait:done")
+                    {
+                        gaHold.Set();
+                        Pump(TimeSpan.FromSeconds(5), () => !host.Running);
+                    }
+                    else window.Press(press);
+                    Pump(TimeSpan.FromMilliseconds(150), () => false);
+                    seen = window.DescribeMapSite();
+                }
+                Check(what, seen, want);
+            }
+
             // 채팅: 일꾼 상태 그대로 그리고, 단추는 일꾼에게 시키기만
             void Chat(string what, string press, params string[] want)
             {
@@ -892,6 +933,7 @@ internal static class Headless
         {
             hold.Set();
             hwHold.Set();
+            gaHold.Set();
             host.Idle.Wait(TimeSpan.FromSeconds(5));
             window.Close();
             try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }

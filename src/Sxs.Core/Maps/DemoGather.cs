@@ -56,6 +56,44 @@ public sealed class DemoGather : IGatherWeb
         ("gather-up-again", "site:up", []),
     ];
 
+    /// <summary>
+    /// 「자동 채집」 카드의 단추 점검 (윈도우 · 맥 창이 같은 차례를 돈다 · <see cref="Script"/> 뒤 · 매크로가 멈춰 있을 때).
+    /// 누를 것: Press 의 이름 · 「wait:running」 = 도는 모습이 될 때까지 · 「wait:done」 = 가짜 채집을 놓아주고 끝날 때까지 · 「page:…」 = 그 화면의 Describe 를 본다.
+    /// </summary>
+    public static IReadOnlyList<(string What, string Press, string[] Want)> AutoScript { get; } =
+    [
+        ("auto-open", "map", []),
+        ("auto-ready", "map-site", ["site=True screens=False", "auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|시작하기:True|cancel=False]", "autoSub=[얼음 새우 22곳 — 지도에 켜 둔 식재료만 캐요]"]),
+        ("auto-confirm", "gather:auto", ["auto=[confirm|확인|정말 시작할까요?|채집 시작:True|cancel=True]", "autoSub=[게임에서 이그니스의 「맵 탐색」 화면을 띄워 두세요."]),
+        ("auto-pick-closes", "gather:layer:rare", ["auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|시작하기:True|cancel=False]"]),      // 고른 것을 바꾸면 확인은 닫힘
+        ("auto-ore-not-counted", "gather:layer:refined", ["채집 자리 72곳]", "auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|"]),      // 광석은 지도에만 보이고 캐지는 않는다
+        ("auto-ore-off", "gather:layer:refined", ["채집 자리 56곳]"]),
+        ("auto-confirm-again", "gather:auto", ["auto=[confirm|"]),
+        ("auto-cancel", "gather:auto-cancel", ["auto=[ready|", "cancel=False]"]),
+        ("auto-area", "gather:area:0", ["auto=[ready|멈춰 있어요|이그니스 ", "곳을 돌아요|시작하기:True"]),
+        ("auto-whole", "gather:whole", ["auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|"]),
+        ("auto-start", "gather:auto", ["auto=[confirm|"]),
+        ("auto-running", "wait:running", ["auto=[running|캐는 중|재료를 캐는 중이에요|멈추기:True|cancel=False]", "autoSub=[재료가 (31, 78) 칸에 보여요"]),
+        ("auto-dungeon-band", "page:dungeon", ["button=멈추기", "pill=재료 캐는 중", "title=재료를 캐는 중이에요"]),
+        ("auto-done", "wait:done", ["auto=[done|끝났어요|감자 8개 캤어요|시작하기:True|cancel=False]", "autoSub=[들른 자리 3곳 · 빈 자리 1곳]"]),
+        ("auto-dungeon-after", "page:dungeon", ["button=시작하기", "pill=멈춰 있어요"]),
+        ("auto-pick-clears", "gather:layer:rare", ["auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|"]),                                 // 고른 것을 바꾸면 지난 결과는 접힘
+        ("auto-none", "gather:layer:epic", ["auto=[none|멈춰 있어요|캘 자리가 없어요|시작하기:False|cancel=False]"]),
+        ("auto-back", "gather:layer:epic", ["auto=[ready|"]),
+    ];
+
+    /// <summary>가짜 채집 한 판 (창 없는 점검 · 그림): 두 줄을 적고, wait 가 풀리면 감자 여덟 개를 캔 것으로 끝낸다.</summary>
+    public static Gather.GatherRun Dig(Gather.GatherRequest r, Action wait)
+    {
+        r.Say("감자 (31, 77) 자리로 가요");
+        r.Say("  재료가 (31, 78) 칸에 보여요 (화면 421,804 · 빛 25칸 · 이어진 11칸)");
+        wait();
+        var spot = r.Spots[0];
+        var result = new Gather.GatherResult(Gather.GatherEnd.Done, "", [new Gather.GatherGot(spot, "감자", 4), new Gather.GatherGot(spot, "감자", 4)], 3, 1);
+        r.Say(Gather.GatherAutoViews.EndLine(result));
+        return new Gather.GatherRun(Gather.GatherStart.Ran, result);
+    }
+
     /// <summary><see cref="Script"/> 의 「site:…」 이면 가짜 사이트를 그렇게 하고 true.</summary>
     public bool Become(string press)
     {
@@ -132,6 +170,7 @@ public sealed class DemoGather : IGatherWeb
             return new
             {
                 id = k.Id, name = k.Name, w, h,
+                ox = 2 + n, oy = 20 - n,
                 t = Runs(w, h, Ground),
                 a = Numerals[..areas].Select(r => $"{k.Name} {r}"),
                 at = Runs(w, h, (x, y) => Area(x, y) is >= 0 and var a ? (char)('A' + a) : '.'),

@@ -47,7 +47,8 @@ public enum GatherEnd
 
 public sealed record GatherGot(GatherTarget Spot, string Item, int Count);
 
-public sealed record GatherResult(GatherEnd End, string Why, IReadOnlyList<GatherGot> Got, int Visited, int Empty);
+/// <param name="Unread">재료에 닿았는데 캔 것도 알림도 못 읽은 자리 수 (띠가 2초쯤만 떠서 놓칠 수 있다 — 캔 것으로 치되 따로 센다).</param>
+public sealed record GatherResult(GatherEnd End, string Why, IReadOnlyList<GatherGot> Got, int Visited, int Empty, int Unread = 0);
 
 /// <summary>
 /// 표시된 자리를 돌며 재료를 캔다. 월드 화면(맵 탐색)이나 그 큰 지도에서 시작한다.
@@ -66,7 +67,14 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>재료를 누른 뒤 띠를 기다리는 끝 (차원문 + 걷기 34칸이 12초였다).</summary>
     public const int GatherWaitMs = 75_000;
 
-    public const int MaxNodeTaps = 8;
+    /// <summary>재료 하나를 누르는 횟수의 끝 (거절 알림이 2초쯤 떠 있어서 그동안 한두 번 더 누르게 된다).</summary>
+    public const int MaxNodeTaps = 12;
+
+    /// <summary>재료에 닿은 뒤 띠 · 알림을 기다리는 시간 (캐는 막대 1초 + 띠 2초쯤).</summary>
+    public const int ArrivedWaitMs = 7_000;
+
+    /// <summary>캔 것을 못 읽은 자리가 이만큼 이어지면 그 등급을 그만한다 (한도 알림을 못 읽는 것일 수 있어서).</summary>
+    public const int MaxUnread = 3;
 
     private readonly GatherParts _p = parts;
 
@@ -74,7 +82,7 @@ public sealed class GatherRunner(GatherParts parts)
 
     private sealed record Look(Screen Kind, Picture? Frame, BigMapFix? Fix);
 
-    private enum Visit { Got, Empty, Full, NotGathered, Skipped, LookOnly, Stopped, Lost, NoShot }
+    private enum Visit { Got, Unread, Empty, Full, NotGathered, Skipped, LookOnly, Stopped, Lost, NoShot }
 
     private sealed record VisitResult(Visit Kind, string Why = "", string Item = "", int Count = 0);
 
@@ -84,8 +92,9 @@ public sealed class GatherRunner(GatherParts parts)
         var got = new List<GatherGot>();
         var left = new Dictionary<GatherKind, int>(room);
         var missed = new Dictionary<GatherKind, int>();
-        int visited = 0, empty = 0;
-        GatherResult End(GatherEnd end, string why) => new(end, why, got, visited, empty);
+        var blind = new Dictionary<GatherKind, int>();
+        int visited = 0, empty = 0, unread = 0;
+        GatherResult End(GatherEnd end, string why) => new(end, why, got, visited, empty, unread);
 
         foreach (var spot in spots)
         {
@@ -99,8 +108,21 @@ public sealed class GatherRunner(GatherParts parts)
                 case Visit.Got:
                     got.Add(new GatherGot(spot, visit.Item, visit.Count));
                     left[spot.Kind]--;
-                    missed[spot.Kind] = 0;
+                    missed[spot.Kind] = blind[spot.Kind] = 0;
                     _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]})");
+                    break;
+                case Visit.Unread:
+                    // 닿기는 했는데 띠도 알림도 못 읽었다: 띠를 놓친 것으로 보고 캔 것으로 친다. 이어서 여러 번이면 한도 알림을 못 읽는 것일 수 있으니 그만한다
+                    unread++;
+                    left[spot.Kind]--;
+                    missed[spot.Kind] = 0;
+                    blind[spot.Kind] = blind.GetValueOrDefault(spot.Kind) + 1;
+                    _p.Say("  재료에 닿았는데 캔 것을 못 읽었어요 — 캔 것으로 치고 다음 자리로");
+                    if (blind[spot.Kind] >= MaxUnread)
+                    {
+                        left[spot.Kind] = 0;
+                        _p.Say($"  {MaxUnread}번 이어서 못 읽었어요 — 한도가 찼거나 글자를 못 읽는 것 같아서 이 등급은 그만해요");
+                    }
                     break;
                 case Visit.Empty:
                     empty++;
@@ -108,7 +130,7 @@ public sealed class GatherRunner(GatherParts parts)
                     break;
                 case Visit.Full:
                     left[spot.Kind] = 0;
-                    _p.Say($"  하루 한도가 찼다는 알림이에요 ({visit.Why}) — 이 등급은 그만해요");
+                    _p.Say($"  못 캔다는 알림이 떴어요 ({visit.Why}) — 하루 한도가 찬 것으로 보고 이 등급은 그만해요");
                     break;
                 case Visit.NotGathered:
                     missed[spot.Kind] = missed.GetValueOrDefault(spot.Kind) + 1;
@@ -116,7 +138,7 @@ public sealed class GatherRunner(GatherParts parts)
                     if (missed[spot.Kind] >= 2)
                     {
                         left[spot.Kind] = 0;
-                        _p.Say("  두 번 이어서 안 캐졌어요 — 한도가 찬 것으로 보고 이 등급은 그만해요");
+                        _p.Say("  두 번 이어서 재료까지 못 갔어요 — 이 등급은 그만해요");
                     }
                     break;
                 case Visit.Skipped:
@@ -224,44 +246,65 @@ public sealed class GatherRunner(GatherParts parts)
         var node = found[0];
         _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · 빛 {node.Value.Best.Hits}칸 · 이어진 {node.Value.Best.Longest}칸)");
 
-        // 5) 재료 누르고 띠 기다리기
+        // 5) 재료 누르고 띠 기다리기.
+        //    다시 누를 때: 거절 알림(「현재 상태에서 할 수 없어요.」)을 봤다 · 캐릭터가 서 있다 (좌표 글이 그대로) · 서 있는지 모르겠는데 9초가 지났다.
+        //    닿았다 = 좌표가 재료 칸(한 칸 어긋남까지)이다 · 좌표를 숫자로 못 읽을 때는 「움직였다가 섰다」.
+        //    닿으면 캐릭터가 재료를 가려서 빛으로는 캤는지 못 본다 → 띠(캔 것) · 알림(못 캔다는 문장)을 7초 기다린다.
         var start = _p.Clock.Now;
         var lastTap = DateTime.MinValue;
-        (int X, int Y)? last = null;
+        DateTime? arrivedAt = null;
+        string lastLabel = "", lastNotice = "";
         int taps = 0, still = 0;
-        bool moved = false;
+        bool moved = false, refused = false;
         while (true)
         {
             if (_p.StopRequested()) return new(Visit.Stopped);
-            bool waited = (_p.Clock.Now - lastTap).TotalMilliseconds >= 2500;
-            if (taps == 0 || (still >= 2 && waited))
+            double since = (_p.Clock.Now - lastTap).TotalMilliseconds;
+            if (taps == 0 || (arrivedAt is null && ((refused && since >= 900) || (still >= 2 && since >= 2500) || since >= 9000)))
             {
-                if (taps >= MaxNodeTaps) return new(Visit.NotGathered, moved ? "다가갔는데 눌러도 안 캐져요" : "재료를 눌러도 움직이지 않아요");
+                if (taps >= MaxNodeTaps) return new(Visit.NotGathered, moved ? "움직이기는 했는데 재료까지 못 갔어요" : "재료를 눌러도 움직이지 않아요");
                 if (!await TapAsync(node.Value.Best.X, node.Value.Best.Y, 10, "재료", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 재료 ({node.Value.Best.X}, {node.Value.Best.Y}) 누르기)");
                 taps++;
                 lastTap = _p.Clock.Now;
                 still = 0;
+                refused = false;
             }
-            await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 900, 1300)), ct);
+            await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 120, 250)), ct);
             look = await LookAsync(ct);
             if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
             if (look.Kind != Screen.World) return new(Visit.Lost, "캐는 중에 다른 화면이 나와서 멈춰요");
             var sight = WorldReader.Read(look.Frame!, _p.Reader);
             if (sight.Loot is { } loot) return new(Visit.Got, "", loot.Item, loot.Count);
             if (sight.Full) return new(Visit.Full, sight.Notice);
-            if (sight.Notice.Length > 0 && !sight.Refused) _p.Say($"  (알림: {sight.Notice})");
-            if (sight.Position is { } now)
+            if (sight.Label.Length > 0)
             {
-                if (last is { } before && before == now) still++;
+                if (sight.Label == lastLabel) still++;
                 else
                 {
-                    if (last is not null) moved = true;
+                    if (lastLabel.Length > 0) moved = true;
                     still = 0;
                 }
-                last = now;
+                lastLabel = sight.Label;
             }
+            bool onNode = sight.Position is { } at
+                ? Math.Max(Math.Abs(at.X - node.Key.X), Math.Abs(at.Y - node.Key.Y)) <= 1
+                : moved && still >= 2;
+            if (onNode && arrivedAt is null)
+            {
+                arrivedAt = _p.Clock.Now;
+                _p.Say("  재료에 닿았어요 — 캐지기를 기다려요");
+            }
+            if (sight.Refused) refused = true;
+            else if (sight.Notice.Length > 0)
+            {
+                // 닿은 뒤에 뜬 문장 = 못 캔다는 말 (닿는 순간과 같은 장면에 떠도 놓치지 않게, 닿았는지를 먼저 본다)
+                if (arrivedAt is not null && sight.Sentence) return new(Visit.Full, sight.Notice);
+                if (sight.Notice != lastNotice) _p.Say($"  (알림: {sight.Notice})");
+            }
+            lastNotice = sight.Notice;
+            if (arrivedAt is { } arrived && (_p.Clock.Now - arrived).TotalMilliseconds >= ArrivedWaitMs) return new(Visit.Unread);
             if ((_p.Clock.Now - start).TotalMilliseconds >= GatherWaitMs)
-                return new(Visit.NotGathered, moved ? "다가갔는데 시간 안에 안 캐졌어요" : "시간 안에 안 캐졌어요");
+                return new(Visit.NotGathered, moved ? "시간 안에 재료까지 못 갔어요" : "시간 안에 움직이지 않았어요");
         }
     }
 
@@ -318,15 +361,26 @@ public sealed class GatherRunner(GatherParts parts)
     }
 
     /// <summary>나라의 표시된 자리를 가까운 것끼리 이어 돌 차례로 (start 에서 가장 가까운 자리부터).</summary>
-    public static IReadOnlyList<GatherTarget> Plan(GatherKingdom kingdom, IReadOnlySet<GatherKind> kinds, (int X, int Y)? start = null)
+    public static IReadOnlyList<GatherTarget> Plan(GatherKingdom kingdom, IReadOnlySet<GatherKind> kinds, (int X, int Y)? start = null) =>
+        Order(Targets(kingdom, kinds.Contains, -1), start);
+
+    /// <summary>나라의 표시된 자리 중 그 등급 · 그 구역(-1 = 전체)의 것 (좌표 기준이 없는 나라는 빈 목록).</summary>
+    public static IReadOnlyList<GatherTarget> Targets(GatherKingdom kingdom, Func<GatherKind, bool> kinds, int area)
     {
-        var rest = new List<GatherTarget>();
+        var all = new List<GatherTarget>();
         foreach (var layer in kingdom.Layers)
         {
-            if (!kinds.Contains(layer.Kind)) continue;
+            if (!kinds(layer.Kind)) continue;
             foreach (var spot in layer.Spots)
-                if (kingdom.Game(spot) is { } at) rest.Add(new GatherTarget(layer.Kind, layer.Name, at.X, at.Y));
+                if ((area < 0 || spot.Area == area) && kingdom.Game(spot) is { } at) all.Add(new GatherTarget(layer.Kind, layer.Name, at.X, at.Y));
         }
+        return all;
+    }
+
+    /// <summary>가까운 것끼리 이어 돌 차례 (start 에서 가장 가까운 자리부터 · 모르면 첫 자리부터).</summary>
+    public static IReadOnlyList<GatherTarget> Order(IReadOnlyList<GatherTarget> spots, (int X, int Y)? start = null)
+    {
+        var rest = spots.ToList();
         var order = new List<GatherTarget>();
         var here = start ?? (rest.Count > 0 ? (rest[0].X, rest[0].Y) : (0, 0));
         while (rest.Count > 0)

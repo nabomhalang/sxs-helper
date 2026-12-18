@@ -1,0 +1,109 @@
+using Sxs.Core.Maps;
+using Sxs.Core.Run;
+
+namespace Sxs.Core.Gather;
+
+/// <summary>지난번 자동 채집이 끝난 모습 (창이 들고 있는다 — 던전을 켜면 손잡이 쪽은 지워지므로).</summary>
+public sealed record GatherLast(GatherRun? Run, string Problem, DateTime At);
+
+/// <summary>채집 지도 옆 「자동 채집」 카드에 보이는 것 전부.</summary>
+/// <param name="State">off · stopping · running · blocked · confirm · none · done · ready (시험 · 창이 단추를 가를 때).</param>
+/// <param name="PrimaryStop">큰 단추가 「멈추기」 인가.</param>
+public sealed record GatherCard(string State, ViewTone Tone, string Pill, string Title, string Sub, string Primary, bool PrimaryStop, bool PrimaryEnabled, bool ShowCancel);
+
+/// <summary>「자동 채집」 카드의 글과 셈. 창(윈도우 · 맥)은 이것을 칸에 적기만 한다.</summary>
+public static class GatherAutoViews
+{
+    public const string Go = "시작하기", ConfirmText = "채집 시작", StopText = "멈추기";
+
+    /// <summary>
+    /// 창에서 대신 캐는 등급: 식재료 셋. 정제 광석 · 보석 광산은 아직 안 한다 (게임에서 어떻게 캐지는지 본 적이 없다).
+    /// </summary>
+    public static bool Can(GatherKind kind) => kind is GatherKind.Rare or GatherKind.Epic or GatherKind.Legendary;
+
+    /// <summary>지도에 지금 보이는 자리 중 대신 캘 자리: 켜 둔 식재료 · 고른 구역(-1 = 전체).</summary>
+    public static IReadOnlyList<GatherTarget> Spots(GatherKingdom kingdom, Func<GatherKind, bool> on, int area) =>
+        GatherRunner.Targets(kingdom, kind => Can(kind) && on(kind), area);
+
+    /// <summary>등급마다 하루에 캘 수 있는 수 (지도 자료의 하루 한도 — 오늘 이미 캔 수는 모르므로, 한도가 차면 게임의 알림을 보고 멈춘다).</summary>
+    public static IReadOnlyDictionary<GatherKind, int> Room(GatherKingdom kingdom, IReadOnlyList<GatherTarget> spots) =>
+        kingdom.Layers.Where(l => spots.Any(s => s.Kind == l.Kind)).GroupBy(l => l.Kind).ToDictionary(g => g.Key, g => g.Max(l => l.Daily));
+
+    /// <summary>「감자 36곳 · 두두베리 24곳」 (자리가 많은 재료부터).</summary>
+    public static string Count(IReadOnlyList<GatherTarget> spots) =>
+        string.Join(" · ", spots.GroupBy(s => s.Item).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{GatherNames.Item(g.Key)} {g.Count()}곳"));
+
+    /// <summary>「감자 8개 · 두두베리 2개」 — 캔 것이 없으면 빈칸.</summary>
+    public static string Got(GatherResult result) =>
+        string.Join(" · ", result.Got.GroupBy(g => g.Item).OrderByDescending(g => g.Sum(x => x.Count)).Select(g => $"{g.Key} {g.Sum(x => x.Count)}개"));
+
+    /// <summary>「들른 자리 5곳 · 빈 자리 2곳」 (+ 캤는지 못 읽은 자리가 있으면 그것도).</summary>
+    public static string Seen(GatherResult result) =>
+        $"들른 자리 {result.Visited}곳 · 빈 자리 {result.Empty}곳" + (result.Unread > 0 ? $" · 캤는지 못 읽은 자리 {result.Unread}곳" : "");
+
+    /// <summary>기록의 마지막 한 줄.</summary>
+    public static string EndLine(GatherResult result)
+    {
+        string got = Got(result) is { Length: > 0 } text ? $"캔 것: {text}" : result.Unread > 0 ? "캔 것을 읽지 못했어요" : "캔 것이 없어요";
+        string head = result.End switch
+        {
+            GatherEnd.Done => "다 돌았어요",
+            GatherEnd.LookOnly => "보기만 했어요",
+            GatherEnd.Stopped => "멈췄어요",
+            _ => "중간에 멈췄어요",
+        };
+        return $"{head} — {(result.End == GatherEnd.LookOnly ? result.Why : $"{got} · {Seen(result)}{(result.Why.Length > 0 && result.End != GatherEnd.Stopped ? " · " + result.Why : "")}")}";
+    }
+
+    /// <param name="kingdom">지도에서 고른 나라 (지도를 아직 못 받았으면 null).</param>
+    /// <param name="spots"><see cref="Spots"/> 가 준 것.</param>
+    /// <param name="area">고른 구역의 이름 (전체면 빈칸).</param>
+    /// <param name="canRun">이 창이 자동 채집을 돌릴 수 있나.</param>
+    /// <param name="confirming">「시작하기」 를 한 번 눌러 묻는 중인가.</param>
+    /// <param name="fresh">지난번 결과를 아직 보여 줄 때인가 (끝난 뒤로 고른 것을 안 바꿨다).</param>
+    public static GatherCard Build(GatherKingdom? kingdom, IReadOnlyList<GatherTarget> spots, string area, MacroSnapshot snap, bool canRun, bool confirming, GatherLast? last, bool fresh)
+    {
+        static GatherCard Card(string state, ViewTone tone, string pill, string title, string sub, string primary = Go, bool enabled = false, bool stop = false, bool cancel = false) =>
+            new(state, tone, pill, title, sub, primary, stop, enabled, cancel);
+        const string idle = "멈춰 있어요";
+
+        if (!canRun) return Card("off", ViewTone.Stop, idle, "자동 채집을 쓸 수 없어요", "이 창에서는 재료를 대신 캘 수 없어요");
+        if (snap.Running && snap.Kind == MacroKind.Gather)
+        {
+            if (snap.StopAsked) return Card("stopping", ViewTone.Warn, "멈추는 중", "멈추는 중이에요", "하던 걸음까지만 하고 멈춰요", StopText, stop: true);
+            string line = snap.Lines.Count > 0 ? DungeonViews.Message(snap.Lines[^1]) : "";
+            return Card("running", ViewTone.Run, "캐는 중", "재료를 캐는 중이에요", line.Length > 0 ? line : "게임을 만지지 말고 기다려 주세요", StopText, enabled: true, stop: true);
+        }
+
+        string name = kingdom is null ? "" : GatherNames.Kingdom(kingdom).Full;
+        string where = area.Length > 0 ? area : name;
+        string readyTitle = spots.Count > 0 ? $"{where} · {spots.Count}곳을 돌아요" : "캘 자리가 없어요";
+        if (snap.Running)
+            return Card("blocked", ViewTone.Stop, idle, readyTitle, snap.Kind == MacroKind.Homework ? "숙제 사기가 끝난 뒤에 할 수 있어요" : "던전 매크로가 멈춘 뒤에 할 수 있어요");
+        if (kingdom is null || spots.Count == 0)
+            return Card("none", ViewTone.Stop, idle, readyTitle,
+                kingdom is { Origin: null } ? "이 나라는 지도 자료에 좌표 기준이 없어서 아직 못 해요" : "아래 재료에서 식재료(감자 · 두두베리 같은 것)를 켜 주세요. 광석 · 보석은 아직 안 캐요");
+        if (confirming)
+            return Card("confirm", ViewTone.Warn, "확인", "정말 시작할까요?",
+                $"게임에서 {name}의 「맵 탐색」 화면을 띄워 두세요. 캐는 동안에는 게임을 만지지 말아 주세요", ConfirmText, enabled: true, cancel: true);
+        if (fresh && last is not null) return Done(last);
+        return Card("ready", ViewTone.Stop, idle, readyTitle, $"{Count(spots)} — 지도에 켜 둔 식재료만 캐요", enabled: true);
+
+        static GatherCard Done(GatherLast last)
+        {
+            if (last.Problem.Length > 0) return Card("done", ViewTone.Warn, "확인이 필요해요", "자동 채집이 멈췄어요", last.Problem, enabled: true);
+            if (last.Run is not { } run) return Card("done", ViewTone.Stop, idle, "끝났어요", "", enabled: true);
+            if (run.Result is not { } result) return Card("done", ViewTone.Warn, "확인이 필요해요", "시작하지 못했어요", run.Why, enabled: true);
+            string got = Got(result);
+            string seen = Seen(result);
+            string none = result.Unread > 0 ? "캔 것을 읽지 못했어요" : "캔 것이 없어요";
+            return result.End switch
+            {
+                GatherEnd.Done => Card("done", ViewTone.Stop, "끝났어요", got.Length > 0 ? $"{got} 캤어요" : none, seen, enabled: true),
+                GatherEnd.LookOnly => Card("done", ViewTone.Stop, idle, "보기만 했어요", result.Why, enabled: true),
+                GatherEnd.Stopped => Card("done", ViewTone.Stop, idle, got.Length > 0 ? $"멈췄어요 · {got}" : "멈췄어요", seen, enabled: true),
+                _ => Card("done", ViewTone.Warn, "확인이 필요해요", got.Length > 0 ? $"중간에 멈췄어요 · {got}" : "중간에 멈췄어요", result.Why.Length > 0 ? result.Why : seen, enabled: true),
+            };
+        }
+    }
+}

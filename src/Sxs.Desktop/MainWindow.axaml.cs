@@ -1245,10 +1245,12 @@ public partial class MainWindow : Window
         {
             _mapCard = MapViews.Stopped;     // 매크로가 마지막으로 본 화면이 「지금 화면」 인 것처럼 남지 않게
             if (s.Kind == MacroKind.Homework) KeepHomeworkResult(s);
+            if (s.Kind == MacroKind.Gather) KeepGatherResult(s);
         }
-        // 숙제 사기는 던전 띠에 「돌았다 · 멈췄다」 로 남기지 않는다 (던전은 멈춰 있는 모습 · 사는 동안만 따로 알림)
-        bool buying = s.Running && s.Kind == MacroKind.Homework;
-        var dungeon = s.Kind == MacroKind.Homework
+        // 숙제 사기 · 자동 채집은 던전 띠에 「돌았다 · 멈췄다」 로 남기지 않는다 (던전은 멈춰 있는 모습 · 도는 동안만 따로 알림)
+        bool buying = s.Running && s.Kind != MacroKind.Dungeon;
+        bool digging = s.Kind == MacroKind.Gather;
+        var dungeon = s.Kind != MacroKind.Dungeon
             ? s with { Running = false, StopAsked = false, Status = null, Outcome = null, Problem = "", Lines = [], TotalLines = 0, Runs = 0 }
             : s;
         var view = DungeonViews.Of(dungeon, DateTime.Now, Macros.EmulatorName(_settings), PickedDungeon()?.Name ?? "", id => _files.Atlas?.Get(id)?.Name);
@@ -1265,9 +1267,9 @@ public partial class MainWindow : Window
             view = view with
             {
                 Tone = s.StopAsked ? ViewTone.Warn : ViewTone.Run,
-                Pill = s.StopAsked ? "멈추는 중이에요" : "숙제 사는 중",
-                Title = "일일 숙제를 사는 중이에요",
-                Sub = "다 사거나 멈춘 뒤에 던전을 시작할 수 있어요",
+                Pill = s.StopAsked ? "멈추는 중이에요" : digging ? "재료 캐는 중" : "숙제 사는 중",
+                Title = digging ? "재료를 캐는 중이에요" : "일일 숙제를 사는 중이에요",
+                Sub = digging ? "다 돌거나 멈춘 뒤에 던전을 시작할 수 있어요" : "다 사거나 멈춘 뒤에 던전을 시작할 수 있어요",
             };
 
         var dot = Br(view.Tone switch
@@ -1309,6 +1311,7 @@ public partial class MainWindow : Window
         AppendLog(s);
         RenderMap(s);
         RenderAuto(s);
+        RenderGatherAuto(s);
 
         if (s.Running && !_tick.IsEnabled) _tick.Start();
         if (!s.Running && _tick.IsEnabled) _tick.Stop();
