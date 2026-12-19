@@ -43,8 +43,33 @@ public static partial class WorldReader
     /// <summary>월드 화면인지 알아보는 조각(탐색 단추의 사과 그림 · data/gather/world.png)이 놓인 자리.</summary>
     public const int MarkX = 640, MarkY = 1490;
 
-    /// <summary>월드 화면인가: 탐색 단추의 그림이 제자리에 있다 (큰 지도 · 다른 화면에는 없다).</summary>
-    public static bool IsWorld(Picture frame, Picture mark) => Matcher.Diff(frame, mark, MarkX, MarkY) <= Screens.ScreenTable.Threshold;
+    /// <summary>둘째 조각(「탐색 N회」 단추의 사과 그림 · data/gather/world2.png)이 놓인 자리.</summary>
+    public const int Mark2X = 782, Mark2Y = 1482;
+
+    /// <summary>
+    /// 월드 화면인가: 탐색 단추 둘 중 **하나라도** 그림이 제자리에 있다 (큰 지도 · 다른 화면에는 둘 다 없다).
+    /// 캐릭터가 화면 밖에 있으면 캐릭터 쪽을 가리키는 얼굴 말풍선이 화면 가장자리를 따라 뜨는데, 그것이 단추 하나를 덮는다
+    /// (12-20 실제 게임: 감자를 캔 뒤 다음 자리로 화면을 옮기자 왼쪽 단추가 덮여 「월드 화면이 아닌 화면」 으로 보고 멈췄다 — 차이 31.6 · 기준 6).
+    /// 두 조각 사이가 82점이고 말풍선은 70점쯤이라 둘을 한꺼번에 덮지는 못한다 (실제 월드 화면 243장: 하나가 덮인 것 4장 · 둘 다 덮인 것 없음).
+    /// </summary>
+    /// <param name="mark2">둘째 조각. 없으면 첫째만 본다.</param>
+    public static bool IsWorld(Picture frame, Picture mark, Picture? mark2 = null) =>
+        Matcher.Diff(frame, mark, MarkX, MarkY) <= Screens.ScreenTable.Threshold
+        || (mark2 is not null && Matcher.Diff(frame, mark2, Mark2X, Mark2Y) <= Screens.ScreenTable.Threshold);
+
+    /// <summary>자료 폴더에서 둘째 조각을 읽는다. 없거나 못 읽으면 null (첫째 조각만으로 돈다).</summary>
+    public static Picture? LoadMark2(string dataDir)
+    {
+        try
+        {
+            string file = Path.Combine(dataDir, "gather", "world2.png");
+            return File.Exists(file) ? Picture.Load(file) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>자료 폴더에서 그 조각을 읽는다. 못 읽으면 null 과 까닭.</summary>
     public static (Picture? Mark, string Problem) LoadMark(string dataDir)

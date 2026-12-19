@@ -20,6 +20,10 @@ public sealed class GatherRunnerTests
         public const int MapTile = 20, PhaseX = 8, PhaseY = 3;
         public readonly GatherKingdom Kingdom;
         public readonly Picture Mark;
+        /// <summary>둘째 단추(「탐색 N회」)의 그림 — 월드 화면에 늘 같이 그려진다.</summary>
+        public readonly Picture Mark2;
+        /// <summary>화면 밖의 캐릭터를 가리키는 얼굴 말풍선이 덮는 단추: "left" · "right" · "both"(다른 창이 둘 다 가림) · 빈칸 = 없음.</summary>
+        public string Bubble = "";
         public string Screen = "world";
         public (double X, double Y) Camera;
         public (int X, int Y) Hero;
@@ -69,6 +73,9 @@ public sealed class GatherRunnerTests
             var rgb = new byte[60 * 45 * 3];
             new Random(11).NextBytes(rgb);
             Mark = new Picture(60, 45, rgb);
+            var rgb2 = new byte[60 * 45 * 3];
+            new Random(12).NextBytes(rgb2);
+            Mark2 = new Picture(60, 45, rgb2);
         }
 
         public EmulatorKind Kind => EmulatorKind.Ld;
@@ -128,7 +135,15 @@ public sealed class GatherRunnerTests
                 for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (104, 166, 104);
                 for (int y = 0; y < 45; y++)
                     for (int x = 0; x < 60; x++)
+                    {
                         Put(WorldReader.MarkX + x, WorldReader.MarkY + y, Mark.Rgb[(y * 60 + x) * 3], Mark.Rgb[(y * 60 + x) * 3 + 1], Mark.Rgb[(y * 60 + x) * 3 + 2]);
+                        Put(WorldReader.Mark2X + x, WorldReader.Mark2Y + y, Mark2.Rgb[(y * 60 + x) * 3], Mark2.Rgb[(y * 60 + x) * 3 + 1], Mark2.Rgb[(y * 60 + x) * 3 + 2]);
+                    }
+                // 얼굴 말풍선: 지름 66점의 흰 동그라미가 단추의 그림 위에 얹힌다
+                foreach (var (on, cx, cy) in new[] { (Bubble is "left" or "both", WorldReader.MarkX + 4, WorldReader.MarkY + 42), (Bubble is "right" or "both", WorldReader.Mark2X + 30, WorldReader.Mark2Y + 40) })
+                    for (int y = -33; on && y <= 33; y++)
+                        for (int x = -33; x <= 33; x++)
+                            if (x * x + y * y <= 33 * 33) Put(cx + x, cy + y, 250, 250, 240);
                 var view = new WorldView(Camera.X, Camera.Y);
                 double spin = Shots * 0.7;
                 foreach (var (node, what) in Nodes)
@@ -261,6 +276,7 @@ public sealed class GatherRunnerTests
             Reader = game,
             Kingdom = game.Kingdom,
             WorldMark = game.Mark,
+            WorldMark2 = game.Mark2,
             Press = press,
             StopRequested = stop ?? (() => false),
             Sprites = FakeGame.Sprites,
