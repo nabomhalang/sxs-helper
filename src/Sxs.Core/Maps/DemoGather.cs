@@ -63,7 +63,7 @@ public sealed class DemoGather : IGatherWeb
     public static IReadOnlyList<(string What, string Press, string[] Want)> AutoScript { get; } =
     [
         ("auto-open", "map", []),
-        ("auto-ready", "map-site", ["site=True screens=False", "auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|시작하기:True|cancel=False]", "autoSub=[얼음 새우 22곳 — 지도에 켜 둔 식재료만 캐요]"]),
+        ("auto-ready", "map-site", ["site=True screens=False", "auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|시작하기:True|cancel=False]", "autoSub=[얼음 새우 22곳 — 지도에 켜 둔 식재료 자리만 돌아요]"]),
         ("auto-confirm", "gather:auto", ["auto=[confirm|확인|정말 시작할까요?|채집 시작:True|cancel=True]", "autoSub=[게임에서 이그니스의 「맵 탐색」 화면을 띄워 두세요."]),
         ("auto-pick-closes", "gather:layer:rare", ["auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|시작하기:True|cancel=False]"]),      // 고른 것을 바꾸면 확인은 닫힘
         ("auto-ore-not-counted", "gather:layer:refined", ["채집 자리 72곳]", "auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|"]),      // 광석은 지도에만 보이고 캐지는 않는다

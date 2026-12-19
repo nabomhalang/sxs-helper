@@ -47,7 +47,7 @@ public static class GatherAutoViews
         string got = Got(result) is { Length: > 0 } text ? $"캔 것: {text}" : result.Unread > 0 ? "캔 것을 읽지 못했어요" : "캔 것이 없어요";
         string head = result.End switch
         {
-            GatherEnd.Done => "다 돌았어요",
+            GatherEnd.Done => result.Why.Length > 0 ? "끝났어요" : "다 돌았어요",
             GatherEnd.LookOnly => "보기만 했어요",
             GatherEnd.Stopped => "멈췄어요",
             _ => "중간에 멈췄어요",
@@ -87,7 +87,7 @@ public static class GatherAutoViews
             return Card("confirm", ViewTone.Warn, "확인", "정말 시작할까요?",
                 $"게임에서 {name}의 「맵 탐색」 화면을 띄워 두세요. 캐는 동안에는 게임을 만지지 말아 주세요", ConfirmText, enabled: true, cancel: true);
         if (fresh && last is not null) return Done(last);
-        return Card("ready", ViewTone.Stop, idle, readyTitle, $"{Count(spots)} — 지도에 켜 둔 식재료만 캐요", enabled: true);
+        return Card("ready", ViewTone.Stop, idle, readyTitle, $"{Count(spots)} — 지도에 켜 둔 식재료 자리만 돌아요", enabled: true);
 
         static GatherCard Done(GatherLast last)
         {
@@ -99,7 +99,7 @@ public static class GatherAutoViews
             string none = result.Unread > 0 ? "캔 것을 읽지 못했어요" : "캔 것이 없어요";
             return result.End switch
             {
-                GatherEnd.Done => Card("done", ViewTone.Stop, "끝났어요", got.Length > 0 ? $"{got} 캤어요" : none, seen, enabled: true),
+                GatherEnd.Done => Card("done", ViewTone.Stop, "끝났어요", got.Length > 0 ? $"{got} 캤어요" : none, result.Why.Length > 0 ? $"{seen} · {result.Why}" : seen, enabled: true),
                 GatherEnd.LookOnly => Card("done", ViewTone.Stop, idle, "보기만 했어요", result.Why, enabled: true),
                 GatherEnd.Stopped => Card("done", ViewTone.Stop, idle, got.Length > 0 ? $"멈췄어요 · {got}" : "멈췄어요", seen, enabled: true),
                 _ => Card("done", ViewTone.Warn, "확인이 필요해요", got.Length > 0 ? $"중간에 멈췄어요 · {got}" : "중간에 멈췄어요", result.Why.Length > 0 ? result.Why : seen, enabled: true),

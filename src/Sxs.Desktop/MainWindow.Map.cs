@@ -201,6 +201,8 @@ public partial class MainWindow
     private GatherLast? _gaLast;             // 지난번 자동 채집이 끝난 모습
     private bool _gaLastFresh;               // 그 결과를 아직 보여 줄 때인가 (고른 것을 바꾸면 접는다)
     private GatherCard? _gaCard;
+    private long _gaPressedAt;               // 큰 단추를 마지막으로 받은 때 — 두 번 누르기(더블 클릭)가 확인을 건너뛰지 않게
+    private bool _gaScripted;                // 창 없이 점검하는 중 (연달아 눌러도 받는다)
 
     /// <summary>지도에 지금 보이는 자리 중 대신 캘 자리 (켜 둔 식재료 · 고른 구역).</summary>
     private IReadOnlyList<GatherTarget> GatherSpots() =>
@@ -210,6 +212,9 @@ public partial class MainWindow
     private void PressGatherAuto()
     {
         if (_gaCard is not { PrimaryEnabled: true } card) return;
+        long now = Environment.TickCount64;
+        if (!_gaScripted && now - _gaPressedAt < 600) return;
+        _gaPressedAt = now;
         if (card.PrimaryStop)
         {
             _host.Stop();
@@ -324,7 +329,15 @@ public partial class MainWindow
             case ["fit"]: GatherFit.RaiseEvent(click); break;
             case ["whole"]: GatherWhole.RaiseEvent(click); break;
             case ["auto"]:
-                if (GatherAutoGo.IsEnabled) GatherAutoGo.RaiseEvent(click);
+                _gaScripted = true;
+                try
+                {
+                    if (GatherAutoGo.IsEnabled) GatherAutoGo.RaiseEvent(click);
+                }
+                finally
+                {
+                    _gaScripted = false;
+                }
                 break;
             case ["auto-cancel"]:
                 if (GatherAutoCancel.IsVisible) GatherAutoCancel.RaiseEvent(click);

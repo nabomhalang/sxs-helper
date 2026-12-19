@@ -76,7 +76,19 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>캔 것을 못 읽은 자리가 이만큼 이어지면 그 등급을 그만한다 (한도 알림을 못 읽는 것일 수 있어서).</summary>
     public const int MaxUnread = 3;
 
+    /// <summary>한 자리에서 큰 지도를 누르는 횟수의 끝 (눌러도 흰 네모를 못 맞추면 그 자리는 건너뛴다).</summary>
+    public const int MaxMapTaps = 3;
+
+    /// <summary>큰 지도에서 자리를 못 맞춘 것이 이만큼 이어지면 통째로 멈춘다 (지도를 잘못 읽고 있는 것일 수 있어서).</summary>
+    public const int MaxSkipped = 3;
+
+    /// <summary>다시 누르려는데 재료의 빛이 이만큼 이어서 안 보이면 그 재료는 없어진 것으로 본다.</summary>
+    public const int MaxGone = 6;
+
     private readonly GatherParts _p = parts;
+
+    // 보기만 하는 판은 부른 쪽이 잊어도 여기서 막는다 (누르는 명령이 진짜 에뮬레이터로 가지 않게)
+    private readonly IEmulator _emulator = parts.Press || parts.Emulator is DryEmulator ? parts.Emulator : new DryEmulator(parts.Emulator, parts.Say);
 
     private enum Screen { World, Map, Other, NoShot }
 
@@ -93,8 +105,9 @@ public sealed class GatherRunner(GatherParts parts)
         var left = new Dictionary<GatherKind, int>(room);
         var missed = new Dictionary<GatherKind, int>();
         var blind = new Dictionary<GatherKind, int>();
-        int visited = 0, empty = 0, unread = 0;
-        GatherResult End(GatherEnd end, string why) => new(end, why, got, visited, empty, unread);
+        var notes = new List<string>();          // 중간에 그만한 등급과 까닭 (다 돈 것처럼 보이지 않게 결과에 적는다)
+        int visited = 0, empty = 0, unread = 0, skippedInRow = 0;
+        GatherResult End(GatherEnd end, string why) => new(end, why.Length > 0 || notes.Count == 0 ? why : string.Join(" · ", notes), got, visited, empty, unread);
 
         foreach (var spot in spots)
         {
@@ -103,13 +116,23 @@ public sealed class GatherRunner(GatherParts parts)
             _p.Say($"{spot.Shown} 자리로 가요");
             var visit = await VisitAsync(spot, ct);
             visited++;
+            if (visit.Kind != Visit.Skipped) skippedInRow = 0;
+            string name = GatherNames.Item(spot.Item);
             switch (visit.Kind)
             {
                 case Visit.Got:
                     got.Add(new GatherGot(spot, visit.Item, visit.Count));
-                    left[spot.Kind]--;
                     missed[spot.Kind] = blind[spot.Kind] = 0;
-                    _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]})");
+                    if (SameItem(visit.Item, name))
+                    {
+                        left[spot.Kind]--;
+                        _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]})");
+                    }
+                    else
+                    {
+                        // 자리 옆의 다른 재료를 캤다 (빛이 도는 것은 다 재료로 본다) → 이 등급의 하루 수에는 넣지 않는다
+                        _p.Say($"  캤어요: {visit.Item} x{visit.Count} — 이 자리의 재료({name})와 이름이 달라서 이 등급의 수에는 안 넣어요");
+                    }
                     break;
                 case Visit.Unread:
                     // 닿기는 했는데 띠도 알림도 못 읽었다: 띠를 놓친 것으로 보고 캔 것으로 친다. 이어서 여러 번이면 한도 알림을 못 읽는 것일 수 있으니 그만한다
@@ -121,15 +144,17 @@ public sealed class GatherRunner(GatherParts parts)
                     if (blind[spot.Kind] >= MaxUnread)
                     {
                         left[spot.Kind] = 0;
+                        notes.Add($"{name}: 캔 것을 {MaxUnread}번 이어서 못 읽어서 그만했어요");
                         _p.Say($"  {MaxUnread}번 이어서 못 읽었어요 — 한도가 찼거나 글자를 못 읽는 것 같아서 이 등급은 그만해요");
                     }
                     break;
                 case Visit.Empty:
                     empty++;
-                    _p.Say("  재료가 안 보여요 — 다음 자리로");
+                    _p.Say($"  {(visit.Why.Length > 0 ? visit.Why : "재료가 안 보여요")} — 다음 자리로");
                     break;
                 case Visit.Full:
                     left[spot.Kind] = 0;
+                    notes.Add($"{name}: 못 캔다는 알림이 떠서 그만했어요 (하루 한도로 보여요)");
                     _p.Say($"  못 캔다는 알림이 떴어요 ({visit.Why}) — 하루 한도가 찬 것으로 보고 이 등급은 그만해요");
                     break;
                 case Visit.NotGathered:
@@ -138,10 +163,12 @@ public sealed class GatherRunner(GatherParts parts)
                     if (missed[spot.Kind] >= 2)
                     {
                         left[spot.Kind] = 0;
-                        _p.Say("  두 번 이어서 재료까지 못 갔어요 — 이 등급은 그만해요");
+                        notes.Add($"{name}: 두 번 이어서 못 캐서 그만했어요");
+                        _p.Say("  두 번 이어서 못 캤어요 — 이 등급은 그만해요");
                     }
                     break;
                 case Visit.Skipped:
+                    if (++skippedInRow >= MaxSkipped) return End(GatherEnd.Lost, $"큰 지도에서 자리를 {MaxSkipped}번 이어서 못 맞춰서 멈춰요");
                     _p.Say($"  {visit.Why} — 다음 자리로");
                     break;
                 case Visit.LookOnly:
@@ -163,23 +190,34 @@ public sealed class GatherRunner(GatherParts parts)
 
         // 1) 큰 지도 열기
         var look = await LookAsync(ct);
+        bool opened = false;
         if (look.Kind == Screen.World)
         {
             if (!await TapAsync(Minimap.X, Minimap.Y, 24, "미니맵(큰 지도 열기)", ct)) return new(Visit.LookOnly, "보기만 하는 판이라 여기까지예요 (다음 = 미니맵을 눌러 큰 지도 열기)");
             look = await WaitAsync(Screen.Map, 6000, ct);
+            opened = true;
+            if (look.Kind != Screen.Map && _p.StopRequested()) return new(Visit.Stopped);
         }
         if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-        if (look.Kind != Screen.Map) return new(Visit.Lost, "월드 화면도 그 나라의 큰 지도도 아니라서 아무것도 안 누르고 멈춰요");
+        if (look.Kind != Screen.Map)
+            return new(Visit.Lost, !opened ? "월드 화면도 그 나라의 큰 지도도 아니라서 아무것도 안 누르고 멈춰요"
+                : look.Kind == Screen.World ? "미니맵을 눌렀는데 6초 안에 큰 지도가 안 열려서 멈춰요"
+                : "미니맵을 눌렀더니 이 나라의 큰 지도로 안 보이는 화면이 나와서 멈춰요 (다른 나라에 있거나 · 지도를 확대 · 축소해 뒀거나 · 다른 창이 뜬 것일 수 있어요)");
 
-        // 2) 흰 네모를 자리로
+        // 2) 흰 네모를 자리로.
+        //    네모(141 × 250점)가 통째로 보이는 가운데 쪽에서만 누른다 — 가장자리에서 누르면 네모가 범례 · 화면 끝에 걸려 못 읽는다.
+        //    자리가 가운데 쪽에 없으면 지도를 끌고, 더 안 끌리면(나라의 끝) 넓은 영역에서라도 눌러 본다.
         (double X, double Y)? center = null;
+        int mapTaps = 0, stuck = 0;
         for (int tries = 0; tries < 30 && center is null; tries++)
         {
             if (_p.StopRequested()) return new(Visit.Stopped);
             var fix = look.Fix!;
             var at = fix.PixelOf(cellX, cellY);
-            if (MapTappable(at.X, at.Y))
+            if (MapCentral(at.X, at.Y) || (stuck >= 2 && MapTappable(at.X, at.Y)))
             {
+                if (mapTaps >= MaxMapTaps) break;
+                mapTaps++;
                 if (!await TapAsync(at.X, at.Y, 3, $"지도의 {spot.Shown}", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 큰 지도의 ({at.X}, {at.Y}) 를 눌러 네모 옮기기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 700, 1000)), ct);
                 look = await LookAsync(ct);
@@ -193,17 +231,20 @@ public sealed class GatherRunner(GatherParts parts)
             }
             else
             {
+                if (stuck >= 2) break;      // 더 안 끌리는데 누를 수 있는 곳도 아니다
                 // 자리가 화면 가운데로 오게 지도를 끈다 (한 번에 많아야 560 · 760점 — 손가락이 범례 · 확대 막대 · 아래 단추에 안 닿는 만큼)
                 int dx = Math.Clamp(WorldView.MidX - at.X, -560, 560), dy = Math.Clamp(WorldView.MidY - at.Y, -760, 760);
                 int x0 = WorldView.MidX - dx / 2, y0 = 820 - dy / 2;
                 int ms = Human.ToInt(Human.Uniform(_p.Random, 600, 800));
                 _p.Say($"  지도 끌기 ({x0},{y0} → {x0 + dx},{y0 + dy} · {ms}ms)");
-                await _p.Emulator.PressAsync(x0, y0, x0 + dx, y0 + dy, ms, ct);
+                await _emulator.PressAsync(x0, y0, x0 + dx, y0 + dy, ms, ct);
                 if (!_p.Press) return new(Visit.LookOnly, "보기만 하는 판이라 여기까지예요 (다음 = 자리가 보이게 큰 지도 끌기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1400)), ct);
                 look = await LookAsync(ct);
                 if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
                 if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 끌었더니 다른 화면이 나와서 멈춰요");
+                var after = look.Fix!.PixelOf(cellX, cellY);
+                stuck = Math.Abs(after.X - at.X) + Math.Abs(after.Y - at.Y) < 20 ? stuck + 1 : 0;
             }
         }
         if (center is not { } middle)
@@ -216,7 +257,9 @@ public sealed class GatherRunner(GatherParts parts)
         await TapAsync(Back.X, Back.Y, 14, "「<」(지도 닫기)", ct);
         look = await WaitAsync(Screen.World, 6000, ct);
         if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-        if (look.Kind != Screen.World) return new(Visit.Lost, "지도를 닫았는데 월드 화면이 아니라서 멈춰요");
+        if (look.Kind != Screen.World && _p.StopRequested()) return new(Visit.Stopped);
+        if (look.Kind != Screen.World)
+            return new(Visit.Lost, look.Kind == Screen.Map ? "「<」 를 눌렀는데 6초 안에 큰 지도가 안 닫혀서 멈춰요" : "지도를 닫았더니 월드 화면이 아닌 화면이 나와서 멈춰요");
         var view = new WorldView(middle.X, middle.Y);
 
         // 4) 재료 찾기: 세 번 보고 두 번 넘게 빛이 보인 칸 (가까운 칸부터)
@@ -240,33 +283,42 @@ public sealed class GatherRunner(GatherParts parts)
                 seenAt[(gx, gy)] = (old.Times + 1, hit.Longest > old.Best.Longest ? hit : old.Best);
             }
         }
-        var found = seenAt.Where(s => s.Value.Times >= 2)
+        // 누를 점(빛의 가운데 ± 손떨림)이 눌러도 되는 곳 안에 다 들어오는 것만 — 칸 가운데는 안쪽이어도 빛은 16점까지 벗어난다
+        var found = seenAt.Where(s => s.Value.Times >= 2 && NodeTappable(s.Value.Best.X, s.Value.Best.Y))
             .OrderBy(s => Math.Max(Math.Abs(s.Key.X - spot.X), Math.Abs(s.Key.Y - spot.Y))).ThenByDescending(s => s.Value.Best.Longest).ToList();
         if (found.Count == 0) return new(Visit.Empty);
         var node = found[0];
         _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · 빛 {node.Value.Best.Hits}칸 · 이어진 {node.Value.Best.Longest}칸)");
 
         // 5) 재료 누르고 띠 기다리기.
-        //    다시 누를 때: 거절 알림(「현재 상태에서 할 수 없어요.」)을 봤다 · 캐릭터가 서 있다 (좌표 글이 그대로) · 서 있는지 모르겠는데 9초가 지났다.
-        //    닿았다 = 좌표가 재료 칸(한 칸 어긋남까지)이다 · 좌표를 숫자로 못 읽을 때는 「움직였다가 섰다」.
-        //    닿으면 캐릭터가 재료를 가려서 빛으로는 캤는지 못 본다 → 띠(캔 것) · 알림(못 캔다는 문장)을 7초 기다린다.
+        //    다시 누르는 것은 캐릭터가 서 있을 때만 (걷는 중에 누르면 거절 알림만 다시 뜬다):
+        //    거절 알림(「현재 상태에서 할 수 없어요.」)을 봤고 서 있다 · 그냥 서 있다 (좌표 글이 그대로) · 좌표 글을 한 번도 못 읽었는데 9초가 지났다.
+        //    다시 누르기 전에는 그 자리에 빛이 아직 있는지 본다 (다른 사람이 캐 갔거나 다른 창에 가려졌으면 누르지 않는다).
+        //    닿았다 = 좌표가 재료 칸(한 칸 어긋남까지 — 누르기 전부터 그 옆에 서 있었으면 움직인 뒤에만) · 좌표를 숫자로 못 읽을 때는 「움직였다가 섰다」.
+        //    닿으면 캐릭터가 재료를 가려서 빛으로는 캤는지 못 본다 → 띠(캔 것) · 알림(못 캔다는 문장)을 7초 기다린다. 거절 알림이 뜨면 닿은 것이 아니다.
         var start = _p.Clock.Now;
         var lastTap = DateTime.MinValue;
         DateTime? arrivedAt = null;
         string lastLabel = "", lastNotice = "";
-        int taps = 0, still = 0;
+        int taps = 0, still = 0, gone = 0;
         bool moved = false, refused = false;
         while (true)
         {
             if (_p.StopRequested()) return new(Visit.Stopped);
             double since = (_p.Clock.Now - lastTap).TotalMilliseconds;
-            if (taps == 0 || (arrivedAt is null && ((refused && since >= 900) || (still >= 2 && since >= 2500) || since >= 9000)))
+            bool due = taps == 0 || (arrivedAt is null && ((refused && still >= 1 && since >= 1400) || (still >= 2 && since >= 2500) || (lastLabel.Length == 0 && since >= 9000)));
+            if (due && taps > 0 && !NodeFinder.Probe(look.Frame!, node.Value.Best.X, node.Value.Best.Y).IsNode)
             {
-                if (taps >= MaxNodeTaps) return new(Visit.NotGathered, moved ? "움직이기는 했는데 재료까지 못 갔어요" : "재료를 눌러도 움직이지 않아요");
+                if (++gone >= MaxGone) return new(Visit.Empty, "누르려던 재료의 빛이 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)");
+                due = false;
+            }
+            if (due)
+            {
+                if (taps >= MaxNodeTaps) return new(Visit.NotGathered, moved ? "움직이기는 했는데 재료를 못 캤어요" : "재료를 눌러도 움직이지 않아요");
                 if (!await TapAsync(node.Value.Best.X, node.Value.Best.Y, 10, "재료", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 재료 ({node.Value.Best.X}, {node.Value.Best.Y}) 누르기)");
                 taps++;
                 lastTap = _p.Clock.Now;
-                still = 0;
+                still = gone = 0;
                 refused = false;
             }
             await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 120, 250)), ct);
@@ -287,25 +339,41 @@ public sealed class GatherRunner(GatherParts parts)
                 lastLabel = sight.Label;
             }
             bool onNode = sight.Position is { } at
-                ? Math.Max(Math.Abs(at.X - node.Key.X), Math.Abs(at.Y - node.Key.Y)) <= 1
+                ? Math.Max(Math.Abs(at.X - node.Key.X), Math.Abs(at.Y - node.Key.Y)) <= 1 && (moved || (at.X == node.Key.X && at.Y == node.Key.Y))
                 : moved && still >= 2;
-            if (onNode && arrivedAt is null)
+            if (sight.Refused)
             {
-                arrivedAt = _p.Clock.Now;
-                _p.Say("  재료에 닿았어요 — 캐지기를 기다려요");
+                // 거절당했다 = 캐러 간 것이 아니다 (재료 옆에 서 있어도) → 다시 누른다
+                refused = true;
+                arrivedAt = null;
             }
-            if (sight.Refused) refused = true;
-            else if (sight.Notice.Length > 0)
+            else
             {
-                // 닿은 뒤에 뜬 문장 = 못 캔다는 말 (닿는 순간과 같은 장면에 떠도 놓치지 않게, 닿았는지를 먼저 본다)
-                if (arrivedAt is not null && sight.Sentence) return new(Visit.Full, sight.Notice);
-                if (sight.Notice != lastNotice) _p.Say($"  (알림: {sight.Notice})");
+                if (onNode && arrivedAt is null)
+                {
+                    arrivedAt = _p.Clock.Now;
+                    _p.Say("  재료에 닿았어요 — 캐지기를 기다려요");
+                }
+                if (sight.Notice.Length > 0)
+                {
+                    // 닿은 뒤에 뜬 문장 = 못 캔다는 말 (닿는 순간과 같은 장면에 떠도 놓치지 않게, 닿았는지를 먼저 본다)
+                    if (arrivedAt is not null && sight.Sentence) return new(Visit.Full, sight.Notice);
+                    if (sight.Notice != lastNotice) _p.Say($"  (알림: {sight.Notice})");
+                }
             }
             lastNotice = sight.Notice;
             if (arrivedAt is { } arrived && (_p.Clock.Now - arrived).TotalMilliseconds >= ArrivedWaitMs) return new(Visit.Unread);
             if ((_p.Clock.Now - start).TotalMilliseconds >= GatherWaitMs)
-                return new(Visit.NotGathered, moved ? "시간 안에 재료까지 못 갔어요" : "시간 안에 움직이지 않았어요");
+                return new(Visit.NotGathered, moved ? "시간 안에 재료를 못 캤어요" : "시간 안에 움직이지 않았어요");
         }
+    }
+
+    /// <summary>캔 것의 이름이 그 자리의 재료인가 (빈칸은 빼고 · 한쪽이 다른 쪽을 담으면 같은 것으로 본다).</summary>
+    public static bool SameItem(string loot, string name)
+    {
+        static string Flat(string text) => new([.. text.Where(c => !char.IsWhiteSpace(c))]);
+        string a = Flat(loot), b = Flat(name);
+        return a.Length > 0 && b.Length > 0 && (a.Contains(b, StringComparison.Ordinal) || b.Contains(a, StringComparison.Ordinal));
     }
 
     /// <summary>자리 둘레의 걸을 수 있는 칸 (풀밭) — 가까운 것부터.</summary>
@@ -325,6 +393,12 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>큰 지도에서 눌러도 되는 곳 (범례 · 확대 막대 · 아래 단추 · 제목을 피한다).</summary>
     public static bool MapTappable(int x, int y) => x >= 60 && x <= 630 && y >= 380 && y <= 1260;
 
+    /// <summary>재료의 빛 가운데가 여기일 때 눌러도 되나 (누르는 점은 가운데에서 열 점쯤 흔들린다 → 네 귀퉁이가 다 안쪽이어야 한다).</summary>
+    public static bool NodeTappable(int x, int y) => WorldTappable(x - 12, y - 12) && WorldTappable(x + 12, y - 12) && WorldTappable(x - 12, y + 12) && WorldTappable(x + 12, y + 12);
+
+    /// <summary>큰 지도에서 눌렀을 때 흰 네모(141 × 250점)가 범례 · 화면 끝에 안 걸리고 통째로 보이는 곳.</summary>
+    public static bool MapCentral(int x, int y) => x >= 135 && x <= 560 && y >= 480 && y <= 1140;
+
     /// <summary>월드 화면에서 눌러도 되는 곳 (위의 정보 · 미니맵 · 오른쪽 배너 · 아래 채팅과 단추를 피한다).</summary>
     public static bool WorldTappable(int x, int y) => x >= NodeFinder.Margin && x <= 900 - NodeFinder.Margin && y >= 390 && y <= 1205 && !(x >= 740 && y <= 570);
 
@@ -332,7 +406,7 @@ public sealed class GatherRunner(GatherParts parts)
 
     private async Task<Look> LookAsync(CancellationToken ct)
     {
-        var shot = await _p.Emulator.CaptureAsync(ct);
+        var shot = await _emulator.CaptureAsync(ct);
         if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame) return new Look(Screen.NoShot, null, null);
         if (WorldReader.IsWorld(frame, _p.WorldMark)) return new Look(Screen.World, frame, null);
         if (BigMap.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null);
@@ -356,7 +430,7 @@ public sealed class GatherRunner(GatherParts parts)
     {
         var tap = Human.PickTap(_p.Random, new Box(x - half, y - half, x + half, y + half));
         _p.Say($"  {what} 누르기 ({tap.Shown})");
-        await _p.Emulator.PressAsync(tap.X, tap.Y, tap.X2, tap.Y2, tap.DurationMs, ct);
+        await _emulator.PressAsync(tap.X, tap.Y, tap.X2, tap.Y2, tap.DurationMs, ct);
         return _p.Press;
     }
 

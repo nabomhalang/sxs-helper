@@ -198,7 +198,7 @@ public sealed class GatherSessionTests
             GatherAutoViews.Build(kingdom, picked ?? spots, area, snap ?? Snap(), canRun, confirming, last, fresh);
 
         var ready = Card();
-        Assert.Equal(("ready", "숲의 나라 · 4곳을 돌아요", "감자 3곳 · 두두베리 1곳 — 지도에 켜 둔 식재료만 캐요", "시작하기", true), (ready.State, ready.Title, ready.Sub, ready.Primary, ready.PrimaryEnabled));
+        Assert.Equal(("ready", "숲의 나라 · 4곳을 돌아요", "감자 3곳 · 두두베리 1곳 — 지도에 켜 둔 식재료 자리만 돌아요", "시작하기", true), (ready.State, ready.Title, ready.Sub, ready.Primary, ready.PrimaryEnabled));
         Assert.Equal("숲의 나라 1 · 2곳을 돌아요", Card(picked: GatherAutoViews.Spots(kingdom, _ => true, 0), area: "숲의 나라 1").Title);
         var none = Card(picked: []);
         Assert.Equal(("none", "캘 자리가 없어요", false), (none.State, none.Title, none.PrimaryEnabled));
