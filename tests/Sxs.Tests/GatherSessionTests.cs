@@ -28,6 +28,7 @@ public sealed class GatherSessionTests
             Spots = spots,
             Room = new Dictionary<GatherKind, int> { [GatherKind.Rare] = 20, [GatherKind.Epic] = 10 },
             WorldMark = game.Mark,
+            WorldMark2 = game.Mark2,
             Sprites = FakeGame.Sprites,
             Emulator = game,
             TakeLock = () => new Held(),

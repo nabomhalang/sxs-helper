@@ -44,6 +44,9 @@ public sealed record GatherRequest
 
     /// <summary>월드 화면을 알아보는 조각 (data/gather/world.png). 못 읽었으면 null (까닭은 <see cref="MarkProblem"/>).</summary>
     public Picture? WorldMark { get; init; }
+
+    /// <summary>둘째 조각 (data/gather/world2.png · <see cref="WorldReader.LoadMark2"/>). 없으면 첫째만 본다.</summary>
+    public Picture? WorldMark2 { get; init; }
     public string MarkProblem { get; init; } = "";
 
     public required IEmulator Emulator { get; init; }
@@ -123,7 +126,7 @@ public static class GatherSession
 
         // 지금 화면: 맵 탐색 화면이면 어느 나라인지 · 캐릭터가 어디 있는지 읽는다
         (int X, int Y)? start = null;
-        if (WorldReader.IsWorld(first, mark))
+        if (WorldReader.IsWorld(first, mark, r.WorldMark2))
         {
             var label = reader.Read(first, WorldReader.PositionField);
             if (GatherNames.OtherKingdom(label, r.Kingdom) is { } other)
@@ -148,6 +151,7 @@ public static class GatherSession
             Reader = reader,
             Kingdom = r.Kingdom,
             WorldMark = mark,
+            WorldMark2 = r.WorldMark2,
             Press = r.Press,
             Keep = r.Shots is { } shots ? shots.Keep : null,
             Sprites = r.Sprites,

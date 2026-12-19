@@ -63,7 +63,7 @@ public sealed class GatherGuardTests
     private static bool IsBackPress(int x, int y) => Math.Abs(x - GatherRunner.Back.X) < 40 && Math.Abs(y - GatherRunner.Back.Y) < 40;
 
     private static (GatherRunner Runner, List<string> Log) Runner(GatherRunnerTests.FakeGame game, IEmulator emulator, Func<bool>? stop = null, bool press = true,
-        List<string>? kept = null, IReadOnlyDictionary<string, NodeSprite>? sprites = null)
+        List<string>? kept = null, IReadOnlyDictionary<string, NodeSprite>? sprites = null, bool second = true)
     {
         var log = new List<string>();
         var runner = new GatherRunner(new GatherParts
@@ -75,6 +75,7 @@ public sealed class GatherGuardTests
             Reader = game,
             Kingdom = game.Kingdom,
             WorldMark = game.Mark,
+            WorldMark2 = second ? game.Mark2 : null,
             Press = press,
             StopRequested = stop ?? (() => false),
             Keep = kept is null ? null : (tag, _) => kept.Add(tag),
@@ -119,6 +120,65 @@ public sealed class GatherGuardTests
         Assert.True(GatherAutoViews.Can(GatherKind.Epic, "Rounberry") && GatherAutoViews.Can(GatherKind.Rare, "Potato"));
         Assert.False(GatherAutoViews.Can(GatherKind.Rare, "Prickle Pear") || GatherAutoViews.Can(GatherKind.Legendary, "Bird Egg")
             || GatherAutoViews.Can(GatherKind.Refined, "Refined Ore") || GatherAutoViews.Can(GatherKind.Gem, "Mine"));
+    }
+
+    // ───── 12-20 시험판 4: 캐릭터를 가리키는 얼굴 말풍선이 탐색 단추를 덮는다 ─────
+
+    [Theory]
+    [InlineData("left")]
+    [InlineData("right")]
+    public async Task 얼굴_말풍선이_탐색_단추_하나를_덮어도_이어서_캔다(string bubble)
+    {
+        // 실제로: 감자를 캔 뒤 다음 자리로 화면을 옮기자 캐릭터가 화면 밖이 되어 말풍선이 왼쪽 단추를 덮었고,
+        // 그 단추의 그림 하나로만 월드 화면을 알아보던 시험판 4 는 「지도를 닫았더니 월드 화면이 아닌 화면」 으로 멈췄다 (감자가 눈앞에 있었다)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104)) { Bubble = bubble };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Empty(game.Nodes);
+    }
+
+    [Fact]
+    public async Task 탐색_단추가_둘_다_가려지면_아무것도_안_누르고_멈춘다()
+    {
+        // 다른 창이 아래쪽을 다 가렸다 = 맵 탐색 화면이라고 할 수 없다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { Bubble = "both" };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Lost, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Empty(wrap.Sent);
+        Assert.Single(game.Nodes);
+    }
+
+    [Fact]
+    public void 월드_화면은_탐색_단추_둘_중_하나만_보여도_알아본다()
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104));
+        Picture Shot(string bubble)
+        {
+            game.Bubble = bubble;
+            return game.CaptureAsync().Result.Picture!;
+        }
+        Assert.True(WorldReader.IsWorld(Shot(""), game.Mark) && WorldReader.IsWorld(Shot(""), game.Mark, game.Mark2));
+        Assert.False(WorldReader.IsWorld(Shot("left"), game.Mark));                         // 첫째만 보던 때 (시험판 4 까지)
+        Assert.True(WorldReader.IsWorld(Shot("left"), game.Mark, game.Mark2));
+        Assert.True(WorldReader.IsWorld(Shot("right"), game.Mark, game.Mark2));
+        Assert.False(WorldReader.IsWorld(Shot("both"), game.Mark, game.Mark2));
+        game.Screen = "map";
+        Assert.False(WorldReader.IsWorld(Shot(""), game.Mark, game.Mark2));
+
+        // 자료 폴더의 두 조각: 크기가 같고, 놓이는 자리가 말풍선(70점쯤)보다 넓게 떨어져 있다
+        string data = Path.Combine(AppContext.BaseDirectory, "data");
+        var (first, problem) = WorldReader.LoadMark(data);
+        var second = WorldReader.LoadMark2(data);
+        Assert.True(first is { Width: 60, Height: 45 } && second is { Width: 60, Height: 45 }, problem);
+        Assert.True(WorldReader.Mark2X - (WorldReader.MarkX + first!.Width) >= 80);
+        Assert.Null(WorldReader.LoadMark2(Path.Combine(AppContext.BaseDirectory, "no-such-data")));
     }
 
     // ───── 12-20 감자: 흰 빛이 아니라 그림으로 ─────
