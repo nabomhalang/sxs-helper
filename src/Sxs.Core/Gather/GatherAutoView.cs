@@ -18,8 +18,9 @@ public static class GatherAutoViews
 
     /// <summary>
     /// 창에서 대신 캐는 재료: **알아보고 믿고 누를 수 있는 것** —
-    /// 파란 빛이 도는 영웅 등급 (숲의 나라의 두두베리) · 그림을 실제 화면에 대 본 재료 (<see cref="NodeSprite.Verified"/> — 지금은 감자).
-    /// 흰 빛만으로는 벼 · 석상 같은 다른 것에도 걸려서 안 누른다. 화면에서 아직 본 적이 없는 것(새알 · 정제 광석 · 보석 광산 · 다른 나라의 희귀 재료)은 그림이 없어서 못 한다.
+    /// 파란 빛이 도는 영웅 등급 (두두베리 · 밤 · 꽃잎 물고기) · 보랏빛이 도는 가장 귀한 등급 (오아시스 별 · 새알 · 문어 — 받은 화면 두 장으로만 맞춘 것) ·
+    /// 그림을 실제 화면에 대 본 재료 (<see cref="NodeSprite.Verified"/> — 감자 · 선인장 열매 · 아쿠아 댄서).
+    /// 흰 빛만으로는 벼 · 석상 같은 다른 것에도 걸려서 안 누른다. 정제 광석 · 보석 광산 · 화면에서 아직 못 본 나라의 희귀 재료는 못 한다.
     /// </summary>
     /// <param name="item">지도 자료의 재료 이름 (영어).</param>
     public static bool Can(GatherKind kind, string item) => NodeFinder.Trusted(kind) || NodeSprite.Knows(item);

@@ -65,6 +65,12 @@ public static class BigMap
     private const int MinTile = 8, MaxTile = 48, MaxColors = 8, MinCells = 300;
 
     /// <summary>
+    /// 색이 바뀌는 점 중 칸 경계에 놓인 몫이 이만큼은 돼야 지도의 칸으로 본다 · 가장 높은 몫에서 이만큼 안에 든 폭 중 가장 큰 것이 칸의 폭.
+    /// (실제 화면: 참 폭 0.79 ~ 1.00 · 그 배수 0.42 ~ 0.56.)
+    /// </summary>
+    private const double MinGridShare = 0.65, GridSlack = 0.1;
+
+    /// <summary>
     /// 지금 화면이 그 나라의 어디인지. 큰 지도가 아니거나 하나로 정하지 못하면 null.
     /// near = 조금 전에 찾은 자리: 그 둘레(±<see cref="NearCells"/>칸)부터 보고, 거기서 못 찾으면 나라 전체를 본다 (끌거나 누른 직후처럼 멀리 안 갔을 때 빠르게).
     /// </summary>
@@ -232,6 +238,29 @@ public static class BigMap
         return null;
     }
 
+    /// <summary>차원문 표시를 피할 때 보는 둘레 (점). 12-20 실제 게임: 표시 가운데에서 27점 떨어진 곳을 눌렀는데 표시가 눌렸다.</summary>
+    public const int PortalReach = 40;
+
+    private const int MinPortalPoints = 40;
+
+    /// <summary>
+    /// 큰 지도의 그 점 둘레(±<see cref="PortalReach"/>)에 차원문 표시(짙은 하늘색 소용돌이)가 있나.
+    /// 표시가 눌리면 흰 네모는 안 옮겨지고 다른 화면이 뜬다 → 그 옆은 누르지 않는다.
+    /// 빨강이 낮고 파랑이 높은 점을 센다 — 실제 화면: 표시 둘레에서 171 ~ 272점 · 그 밖(땅 · 글자 · 흰 네모 · 캐릭터 표시)은 0 ~ 1점.
+    /// 지도의 물은 빨강이 높거나(숲의 나라 · 밝은 하늘색) 파랑이 낮아서(바위의 나라) 안 걸린다.
+    /// </summary>
+    public static bool NearPortal(Picture frame, int x, int y)
+    {
+        int n = 0;
+        for (int yy = Math.Max(0, y - PortalReach); yy <= Math.Min(frame.Height - 1, y + PortalReach); yy++)
+            for (int xx = Math.Max(0, x - PortalReach); xx <= Math.Min(frame.Width - 1, x + PortalReach); xx++)
+            {
+                int o = (yy * frame.Width + xx) * 3;
+                if (frame.Rgb[o] <= 90 && frame.Rgb[o + 2] >= 150 && frame.Rgb[o + 2] - frame.Rgb[o] >= 80 && ++n >= MinPortalPoints) return true;
+            }
+        return false;
+    }
+
     // ---------- 안쪽
 
     /// <summary>범례 · 확대 막대 · 제목처럼 지도 위에 떠 있는 것들의 자리.</summary>
@@ -244,10 +273,18 @@ public static class BigMap
         return p.Rgb[o] >= 220 && p.Rgb[o + 1] >= 220 && p.Rgb[o + 2] >= 220;
     }
 
+    /// <summary>
+    /// 세 색이 다 이 밑이면 「지도 밖」 의 어두운 바탕으로 친다 (한 색으로 묶는다).
+    /// 안개의 나라는 지도 밖이 비쳐서 뒤의 월드 화면(산호 · 바위)이 어둡게 어른거린다 → 그 얼룩이 칸 경계 아닌 곳에서 색이 바뀌는 점이 돼서
+    /// 지도 밖이 화면의 절반을 채우자 칸을 못 잡았다 (12-20 실제 화면: 경계에 놓인 몫 0.47).
+    /// 실제 지도의 바닥 색 중 가장 어두운 것은 안개의 나라 깊은 물 (34, 59, 85) 이라 이 문턱에 안 걸린다.
+    /// </summary>
+    private const int VoidMax = 58, Void = 0x282828;
+
     private static int Color(Picture p, int x, int y)
     {
         int o = (y * p.Width + x) * 3;
-        return p.Rgb[o] << 16 | p.Rgb[o + 1] << 8 | p.Rgb[o + 2];
+        return p.Rgb[o] <= VoidMax && p.Rgb[o + 1] <= VoidMax && p.Rgb[o + 2] <= VoidMax ? Void : p.Rgb[o] << 16 | p.Rgb[o + 1] << 8 | p.Rgb[o + 2];
     }
 
     /// <summary>같은 바닥으로 치는 색 차이 (빨강 · 초록 · 파랑 저마다). 게임이 같은 바닥도 한두 단계씩 다르게 칠한다.</summary>
@@ -307,17 +344,24 @@ public static class BigMap
         notes?.Add($"색 바뀌는 점 가로 {across.Count} · 세로 {down.Count}");
         if (across.Count < 40 || down.Count < 40) return null;
 
-        (int Tile, int PhaseX, int PhaseY)? found = null;
-        double bestShare = 0;
-        int bestTile = 0;
+        // 폭마다 「경계에 놓인 몫」 (가로 · 세로 중 낮은 쪽)
+        var shares = new (int PhaseX, int PhaseY, double Share)[MaxTile + 1];
+        double top = 0;
         for (int tile = MinTile; tile <= MaxTile; tile++)
         {
             var (px, shareX) = Peak(across, tile);
             var (py, shareY) = Peak(down, tile);
-            if (shareX >= 0.85 && shareY >= 0.85) found = (tile, px, py);
-            if (tile >= 12 && Math.Min(shareX, shareY) > bestShare) (bestShare, bestTile) = (Math.Min(shareX, shareY), tile);
+            shares[tile] = (px, py, Math.Min(shareX, shareY));
+            top = Math.Max(top, shares[tile].Share);
         }
-        if (found is null) notes?.Add($"칸 경계가 한 폭에 안 몰림 (가장 나은 폭 {bestTile} · {bestShare:0.00})");
+        // 참 폭과 그 약수는 몫이 거의 같고 (가장 높다), 참 폭의 배수는 경계가 두 자리로 갈려 절반쯤으로 떨어진다 → 가장 높은 몫에 가까운 것 중 가장 큰 폭.
+        // 몫이 1 이 아닐 수 있다: 지도 위의 글자 · 흰 네모의 가장자리가 바닥 색과 섞여 경계 아닌 곳에서도 색이 바뀐다
+        // (숲의 나라는 1.00 · 바위의 나라는 갈색이 여섯 가지라 0.79 — 12-20 실제 화면. 0.85 를 넘어야 한다던 옛 문턱에 걸려 멈췄다).
+        (int Tile, int PhaseX, int PhaseY)? found = null;
+        if (top >= MinGridShare)
+            for (int tile = MaxTile; tile >= MinTile && found is null; tile--)
+                if (shares[tile].Share >= top - GridSlack) found = (tile, shares[tile].PhaseX, shares[tile].PhaseY);
+        if (found is null) notes?.Add($"칸 경계가 한 폭에 안 몰림 (가장 높은 몫 {top:0.00})");
         return found;
     }
 
@@ -347,7 +391,11 @@ public static class BigMap
             int n = hist[i] + hist[(i + 1) % tile] + hist[(i + tile - 1) % tile];
             if (n > bestCount || (n == bestCount && hist[i] > hist[best])) (best, bestCount) = (i, n);
         }
-        return (best, bestCount / (double)edges.Count);
+        // 몰린 세 값 중 가장 많은 값이 경계다 (경계 아닌 곳에서 바뀐 점이 한쪽 옆에 더 얹히면 가운데가 한 점 밀린다)
+        int left = (best + tile - 1) % tile, right = (best + 1) % tile, peak = best;
+        if (hist[left] > hist[peak]) peak = left;
+        if (hist[right] > hist[peak]) peak = right;
+        return (peak, bestCount / (double)edges.Count);
     }
 
     private static double Entropy(int[] counts, int total)

@@ -4,10 +4,13 @@ using Sxs.Core.Vision;
 namespace Sxs.Core.Gather;
 
 /// <summary>재료 둘레에 도는 빛의 색.</summary>
-public enum NodeLight { None, White, Blue }
+public enum NodeLight { None, White, Blue, Purple }
 
-/// <summary>재료 둘레의 빛을 찾은 것: 고리 가운데 (X, Y) · 반지름 · 빛이 보인 각도 칸 수(72칸 중) · 흰 빛 · 파란 빛 · 가장 길게 이어진 칸 수.</summary>
-public readonly record struct NodeHit(int X, int Y, int Radius, int Hits, int White, int Blue, int Longest)
+/// <summary>
+/// 재료 둘레의 빛을 찾은 것: 고리 가운데 (X, Y) · 반지름 · 빛이 보인 각도 칸 수(72칸 중) · 흰 빛 · 파란 빛 · 가장 길게 이어진 칸 수 · 보랏빛 ·
+/// 가장 길게 이어진 빛의 맞은편(±45도)에 걸린 칸 수.
+/// </summary>
+public readonly record struct NodeHit(int X, int Y, int Radius, int Hits, int White, int Blue, int Longest, int Purple = 0, int Across = 0)
 {
     /// <summary>
     /// 재료로 치는 기준: 빛이 스무 칸 넘게 보이고, 그중 열 칸(50도) 넘게 이어져 있다.
@@ -17,9 +20,10 @@ public readonly record struct NodeHit(int X, int Y, int Radius, int Hits, int Wh
     /// </summary>
     public bool IsNode => Light != NodeLight.None;
 
-    /// <summary>빛의 색 (파란 빛이 기준을 넘으면 파랑 · 아니면 흰 빛 기준 · 둘 다 아니면 없음).</summary>
+    /// <summary>빛의 색 (보랏빛이 기준을 넘으면 보라 · 파란 빛이 넘으면 파랑 · 아니면 흰 빛 기준 · 다 아니면 없음).</summary>
     public NodeLight Light => Hits > NodeFinder.MaxHits ? NodeLight.None
-        : Blue >= NodeFinder.MinBlue && Longest >= NodeFinder.MinBlueLongest ? NodeLight.Blue
+        : Purple >= NodeFinder.MinPurple && Longest >= NodeFinder.MinBlueLongest && Across >= NodeFinder.MinAcross ? NodeLight.Purple
+        : Blue >= NodeFinder.MinBlue && Longest >= NodeFinder.MinBlueLongest && Across >= NodeFinder.MinAcross ? NodeLight.Blue
         : Hits >= NodeFinder.MinHits && Longest >= NodeFinder.MinLongest ? NodeLight.White
         : NodeLight.None;
 }
@@ -33,6 +37,25 @@ public static class NodeFinder
 {
     public const int MinHits = 20, MinLongest = 10, MinBlue = 12, MinBlueLongest = 6, MaxHits = 50;
 
+    /// <summary>
+    /// 파란 빛 · 보랏빛은 **맞은편에도** 이만큼은 걸려야 한다 — 재료의 빛은 두 줄이 마주 보고 있다.
+    /// 12-20 안개의 나라: 해초 잎의 가장자리가 한쪽에만 12 ~ 14칸 이어진 파란 빛으로 읽혔다 (장면 183장 중 9곳 · 맞은편 0 ~ 1칸).
+    /// 진짜(꽃잎 물고기 · 밤)는 물고기 몸이 한 줄을 반쯤 가린 순간에도 맞은편에 4칸은 보였다.
+    /// </summary>
+    public const int MinAcross = 3;
+
+    /// <summary>맞은편으로 치는 폭: 가장 길게 이어진 빛의 가운데에서 반 바퀴 돈 곳의 ±45도 (5도씩 9칸).</summary>
+    private const int AcrossReach = 9;
+
+    /// <summary>보랏빛으로 치는 각도 칸 수 (파란 빛과 같은 문턱).</summary>
+    public const int MinPurple = 12;
+
+    /// <summary>
+    /// 보랏빛: 「빨강 · 파랑 중 낮은 쪽 − 초록」 이 이만큼은 되고(<see cref="PurpleMin"/>), 바로 안쪽 · 바깥쪽보다 이만큼 높다(<see cref="PurpleStep"/>).
+    /// 파란 빛(연보라에 가까운 하늘색 — 빨강과 초록이 비슷하다)은 앞의 값이 0 근처라 안 걸린다.
+    /// </summary>
+    public const int PurpleMin = 30, PurpleStep = 35;
+
     /// <summary>칸 가운데를 잘못 짚은 만큼(±16점) 옮겨 가며 본다.</summary>
     public const int Reach = 16;
 
@@ -41,20 +64,30 @@ public static class NodeFinder
     /// <summary>고리가 그림 밖으로 안 나가려면 가운데가 가장자리에서 이만큼은 떨어져 있어야 한다.</summary>
     public const int Margin = Reach + MaxRadius + Side + 2;
 
-    /// <summary>그 등급 재료에 도는 빛의 색 — 실제 화면에서 본 것만 (감자 = 흰 빛 · 두두베리 = 파란 빛). 본 적 없는 등급은 None 이고, 찾지 않는다.</summary>
+    /// <summary>
+    /// 그 등급 재료에 도는 빛의 색: 희귀 = 흰 빛 (감자 · 선인장 열매 · 아쿠아 댄서) · 영웅 = 파란 빛 (두두베리 · 밤 · 꽃잎 물고기) ·
+    /// 가장 귀한 등급 = 보랏빛 (오아시스 별 · 문어 — 12-20 에 받은 화면 두 장에서 본 것 · 새알은 미루어 본 것).
+    /// 정제 광석(붉은 수정)에도 파란 빛이 돌지만 캐지 않는다 (번개를 쓰는지 아직 모른다) → None.
+    /// </summary>
     public static NodeLight LightOf(GatherKind kind) => kind switch
     {
         GatherKind.Rare => NodeLight.White,
         GatherKind.Epic => NodeLight.Blue,
+        GatherKind.Legendary => NodeLight.Purple,
         _ => NodeLight.None,
     };
 
     /// <summary>
-    /// 빛만 보고 믿고 누를 수 있는 등급인가. **파란 빛뿐이다**: 실제 화면 45장을 통째로 훑어도 재료 말고는 파란 칸이 2칸을 못 넘었다.
+    /// 빛만 보고 믿고 누를 수 있는 등급인가. **파란 빛 · 보랏빛이다.**
+    /// 파란 빛: 맞은편에도 걸려야 한다는 조건(<see cref="MinAcross"/>)을 두면, 12-20 에 훑은 실제 화면 743장(숲 239 · 바위 321 · 안개 183)에서
+    /// 빛이 도는 것(두두베리 · 밤 · 꽃잎 물고기 · 정제 광석 · 조개) 말고 걸린 것은 네 곳이다: 숲의 유적 벽 무늬 한 장면 · 바위의 물음표 석상 두 곳(세 장면 중 한 장면씩) ·
+    /// 화면 위쪽의 깃발 단추 옆 (재료를 찾는 범위 밖). 한 자리를 두 번 봐서 두 번 다 보여야 누르므로 깜빡 걸리는 것은 안 눌린다.
+    /// 조건이 없을 때는 안개의 나라 해초 잎에만 아홉 곳이 걸렸다.
+    /// 보랏빛: 실제 화면 617장에서 한 번도 안 걸렸다 — 다만 진짜 보랏빛 재료는 받은 화면(크기를 줄인 것) 한 장에서만 맞춰 봤다.
     /// 흰 빛은 석상 · 캐릭터 · 고른 칸의 테두리 · 알림 글에도 재료만큼 걸리고 (20 ~ 29칸 · 이어진 10 ~ 16칸 — 진짜 감자가 22 ~ 27칸 · 12 ~ 13칸),
-    /// 12-19 실제 게임에서는 두두베리 자리 옆의 벼를 재료로 보고 캤다. 그래서 창은 믿을 수 있는 등급만 돈다.
+    /// 12-19 실제 게임에서는 두두베리 자리 옆의 벼를 재료로 보고 캤다. 그래서 흰 빛의 재료는 그림이 있을 때만 캔다.
     /// </summary>
-    public static bool Trusted(GatherKind kind) => LightOf(kind) == NodeLight.Blue;
+    public static bool Trusted(GatherKind kind) => LightOf(kind) is NodeLight.Blue or NodeLight.Purple;
 
     /// <summary>이 빛이 그 등급 재료의 것인가 — 색이 맞아야 한다 (두두베리 자리의 흰 빛은 두두베리가 아니다).</summary>
     public static bool Sees(GatherKind kind, NodeHit hit) => LightOf(kind) is var want && want != NodeLight.None && hit.Light == want;
@@ -72,40 +105,61 @@ public static class NodeFinder
             for (int ox = -Reach; ox <= Reach; ox += 2)
                 for (int radius = MinRadius; radius <= MaxRadius; radius++)
                 {
-                    int x0 = cx + ox, y0 = cy + oy, white = 0, blue = 0;
+                    int x0 = cx + ox, y0 = cy + oy, white = 0, blue = 0, purple = 0;
                     for (int k = 0; k < Angles; k++)
                     {
-                        var (cos, sin) = Turn[k];
-                        int p = At(frame, x0 + radius * cos, y0 + radius * sin);
-                        int outer = At(frame, x0 + (radius + Side) * cos, y0 + (radius + Side) * sin);
-                        int inner = At(frame, x0 + (radius - Side) * cos, y0 + (radius - Side) * sin);
-                        int r = Math.Min(frame.Rgb[p] - frame.Rgb[outer], frame.Rgb[p] - frame.Rgb[inner]);
-                        int g = Math.Min(frame.Rgb[p + 1] - frame.Rgb[outer + 1], frame.Rgb[p + 1] - frame.Rgb[inner + 1]);
-                        int b = Math.Min(frame.Rgb[p + 2] - frame.Rgb[outer + 2], frame.Rgb[p + 2] - frame.Rgb[inner + 2]);
-                        int redUp = Math.Max(0, Math.Max(frame.Rgb[p] - frame.Rgb[outer], frame.Rgb[p] - frame.Rgb[inner]));
-                        marks[k] = false;
-                        if (Math.Min(r, Math.Min(g, b)) >= 8)
-                        {
-                            white++;
-                            marks[k] = true;
-                        }
-                        else if (b - redUp >= 30)
-                        {
-                            blue++;
-                            marks[k] = true;
-                        }
+                        var light = LightAt(frame, x0, y0, radius, k);
+                        marks[k] = light != NodeLight.None;
+                        if (light == NodeLight.Purple) purple++;
+                        else if (light == NodeLight.White) white++;
+                        else if (light == NodeLight.Blue) blue++;
                     }
-                    if (white + blue <= best.Hits) continue;
-                    int longest = 0, run = 0;
+                    if (white + blue + purple <= best.Hits) continue;
+                    int longest = 0, run = 0, end = 0;
                     for (int k = 0; k < Angles * 2 && run < Angles; k++)
                     {
                         run = marks[k % Angles] ? run + 1 : 0;
-                        longest = Math.Max(longest, run);
+                        if (run > longest) (longest, end) = (run, k);
                     }
-                    best = new NodeHit(x0, y0, radius, white + blue, white, blue, longest);
+                    int opposite = end - (longest - 1) / 2 + Angles / 2, across = 0;
+                    for (int k = opposite - AcrossReach; longest > 0 && k <= opposite + AcrossReach; k++)
+                        if (marks[k % Angles]) across++;
+                    best = new NodeHit(x0, y0, radius, white + blue + purple, white, blue, longest, purple, across);
                 }
         return best;
     }
 
+    /// <summary>고리의 k번째 각도(5도씩)에 걸린 빛의 색 — 그 점이 바로 안쪽 · 바깥쪽 둘 다보다 밝거나(흰 빛) 파랗거나(파란 빛) 보라다(보랏빛).</summary>
+    private static NodeLight LightAt(Picture frame, int x0, int y0, int radius, int k)
+    {
+        var (cos, sin) = Turn[k];
+        int p = At(frame, x0 + radius * cos, y0 + radius * sin);
+        int outer = At(frame, x0 + (radius + Side) * cos, y0 + (radius + Side) * sin);
+        int inner = At(frame, x0 + (radius - Side) * cos, y0 + (radius - Side) * sin);
+        int r = Math.Min(frame.Rgb[p] - frame.Rgb[outer], frame.Rgb[p] - frame.Rgb[inner]);
+        int g = Math.Min(frame.Rgb[p + 1] - frame.Rgb[outer + 1], frame.Rgb[p + 1] - frame.Rgb[inner + 1]);
+        int b = Math.Min(frame.Rgb[p + 2] - frame.Rgb[outer + 2], frame.Rgb[p + 2] - frame.Rgb[inner + 2]);
+        int redUp = Math.Max(0, Math.Max(frame.Rgb[p] - frame.Rgb[outer], frame.Rgb[p] - frame.Rgb[inner]));
+        // 보랏빛을 먼저 본다 — 어두운 바닥(물속) 위에서는 세 색이 다 올라 흰 빛으로도, 모래 위에서는 파랑만 올라 파란 빛으로도 읽힌다
+        int violet = Violet(frame, p);
+        if (violet >= PurpleMin && violet - Math.Max(Violet(frame, outer), Violet(frame, inner)) >= PurpleStep) return NodeLight.Purple;
+        if (Math.Min(r, Math.Min(g, b)) >= 8) return NodeLight.White;
+        return b - redUp >= 30 ? NodeLight.Blue : NodeLight.None;
+    }
+
+    /// <summary>찾은 고리의 각도마다 걸린 빛을 글자로 (72칸 · 「.」 없음 · w 흰 · b 파랑 · p 보라) — 알아보기를 맞춰 볼 때 쓴다.</summary>
+    public static string Marks(Picture frame, NodeHit hit)
+    {
+        if (hit.Radius == 0) return "";
+        return string.Create(Angles, (frame, hit), static (span, s) =>
+        {
+            for (int k = 0; k < Angles; k++)
+                span[k] = LightAt(s.frame, s.hit.X, s.hit.Y, s.hit.Radius, k) switch { NodeLight.Purple => 'p', NodeLight.White => 'w', NodeLight.Blue => 'b', _ => '.' };
+        });
+    }
+
     private static int At(Picture frame, double x, double y) => ((int)y * frame.Width + (int)x) * 3;
+
+    /// <summary>그 점이 얼마나 보라인가: 빨강 · 파랑 중 낮은 쪽에서 초록을 뺀 값 (보라 = 빨강 · 파랑이 같이 높고 초록이 낮다).</summary>
+    private static int Violet(Picture frame, int o) => Math.Min(frame.Rgb[o], frame.Rgb[o + 2]) - frame.Rgb[o + 1];
 }

@@ -253,6 +253,10 @@ public sealed class GatherRunner(GatherParts parts)
             if (MapCentral(at.X, at.Y) || (stuck >= 2 && MapTappable(at.X, at.Y)))
             {
                 if (mapTaps >= MaxMapTaps) break;
+                // 차원문 표시 옆을 누르면 표시가 눌린다 (네모는 안 옮겨지고 다른 화면이 뜬다) → 표시에서 떨어진 가까운 칸을 누른다
+                if (Aim(look.Frame!, fix, cellX, cellY) is not var (aim, offX, offY)) return new(Visit.Skipped, "자리가 큰 지도의 차원문 표시에 가려서 건너뛰어요");
+                if (offX != 0 || offY != 0) _p.Say($"  차원문 표시를 피해 {Math.Abs(offX) + Math.Abs(offY)}칸 옆을 눌러요");
+                at = aim;
                 mapTaps++;
                 if (!await TapAsync(at.X, at.Y, 3, $"지도의 {spot.Shown}", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 큰 지도의 ({at.X}, {at.Y}) 를 눌러 네모 옮기기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 700, 1000)), ct);
@@ -262,7 +266,8 @@ public sealed class GatherRunner(GatherParts parts)
                 if (BigMap.ViewBox(look.Frame!) is { } box && look.Fix!.GameAt(_p.Kingdom, (box.X0 + box.X1) / 2.0, (box.Y0 + box.Y1) / 2.0) is { } seen)
                 {
                     var onScreen = new WorldView(seen.X, seen.Y).PixelOf(spot.X, spot.Y);
-                    if (Math.Abs(onScreen.X - WorldView.MidX) <= 150 && Math.Abs(onScreen.Y - WorldView.MidY) <= 220) center = seen;
+                    // 옆 칸을 눌렀으면 자리가 그만큼 가운데에서 벗어나 있다
+                    if (Math.Abs(onScreen.X - WorldView.MidX) <= 150 + WorldView.Tile * Math.Abs(offX) && Math.Abs(onScreen.Y - WorldView.MidY) <= 220 + WorldView.Tile * Math.Abs(offY)) center = seen;
                 }
             }
             else
@@ -343,6 +348,7 @@ public sealed class GatherRunner(GatherParts parts)
             {
                 var at = view.PixelOf(gx, gy);
                 if (!WorldTappable(at.X, at.Y)) continue;
+                if (sprite is null && OreCell(spot, gx, gy)) continue;
                 if (See(sprite, spot.Kind, look.Frame!, at.X, at.Y) is not { } seen) continue;
                 var old = seenAt.GetValueOrDefault((gx, gy));
                 seenAt[(gx, gy)] = (old.Times + 1, old.Times == 0 || seen.Rank > old.Best.Rank ? seen : old.Best);
@@ -452,7 +458,7 @@ public sealed class GatherRunner(GatherParts parts)
         }
         var ring = NodeFinder.Probe(frame, x, y);
         if (!NodeFinder.Sees(kind, ring)) return null;
-        return new Seen(ring.X, ring.Y, ring.Longest, $"{(ring.Light == NodeLight.Blue ? "파란" : "흰")} 빛 {ring.Hits}칸 · 이어진 {ring.Longest}칸");
+        return new Seen(ring.X, ring.Y, ring.Longest, $"{ring.Light switch { NodeLight.Purple => "보랏빛", NodeLight.Blue => "파란 빛", _ => "흰 빛" }} {ring.Hits}칸 · 이어진 {ring.Longest}칸");
     }
 
     /// <summary>캔 것의 이름이 그 자리의 재료인가 (빈칸은 빼고 · 한쪽이 다른 쪽을 담으면 같은 것으로 본다).</summary>
@@ -464,6 +470,23 @@ public sealed class GatherRunner(GatherParts parts)
     }
 
     /// <summary>자리 둘레의 걸을 수 있는 칸 (풀밭) — 가까운 것부터.</summary>
+    private IReadOnlyList<GatherTarget>? _ore;
+
+    /// <summary>
+    /// 그 칸이 이 자리보다 정제 광석 자리에 더 가까운가. 정제 광석(붉은 수정) 둘레에도 파란 빛이 돈다 (12-20 바위의 나라 (148, 104) 에서 봄) —
+    /// 빛으로 찾는 재료(영웅 등급)의 자리 바로 옆에 광석 자리가 있으면 그 빛을 재료로 보고 광석을 캘 수 있어서, 그런 칸은 보지 않는다.
+    /// 지도 자료로는 나라마다 영웅 재료 자리 한두 곳이 광석 자리에서 두 칸 안에 있다. 같은 거리면 재료 쪽으로 친다.
+    /// </summary>
+    private bool OreCell(GatherTarget spot, int gx, int gy)
+    {
+        if (spot.Kind == GatherKind.Refined) return false;
+        _ore ??= Targets(_p.Kingdom, kind => kind == GatherKind.Refined, -1);
+        int mine = Math.Max(Math.Abs(gx - spot.X), Math.Abs(gy - spot.Y));
+        foreach (var ore in _ore)
+            if (Math.Max(Math.Abs(gx - ore.X), Math.Abs(gy - ore.Y)) < mine) return true;
+        return false;
+    }
+
     private IEnumerable<(int X, int Y)> Near(GatherTarget spot)
     {
         var all = new List<(int X, int Y)>();
@@ -482,6 +505,24 @@ public sealed class GatherRunner(GatherParts parts)
 
     /// <summary>재료의 빛 가운데가 여기일 때 눌러도 되나 (누르는 점은 가운데에서 열 점쯤 흔들린다 → 네 귀퉁이가 다 안쪽이어야 한다).</summary>
     public static bool NodeTappable(int x, int y) => WorldTappable(x - 12, y - 12) && WorldTappable(x + 12, y - 12) && WorldTappable(x - 12, y + 12) && WorldTappable(x + 12, y + 12);
+
+    /// <summary>차원문 표시를 피해 대신 누를 칸: 가까운 것부터 (가로 두 칸 · 세로 세 칸까지 — 화면이 세로로 길어서 세로로 벗어나는 쪽이 낫다).</summary>
+    private static readonly (int X, int Y)[] AimOffsets =
+        [.. from dy in Enumerable.Range(-3, 7) from dx in Enumerable.Range(-2, 5) orderby dx * dx * 2 + dy * dy, Math.Abs(dx), dy, dx select (dx, dy)];
+
+    /// <summary>
+    /// 큰 지도에서 그 칸을 보려고 누를 점. 칸이 차원문 표시 옆이면 표시에서 떨어진 가까운 칸 (얼마나 옮겼는지와 함께) · 그런 칸이 없으면 null.
+    /// </summary>
+    public static ((int X, int Y) At, int OffX, int OffY)? Aim(Picture frame, BigMapFix fix, int cellX, int cellY)
+    {
+        foreach (var (dx, dy) in AimOffsets)
+        {
+            var at = fix.PixelOf(cellX + dx, cellY + dy);
+            if ((dx != 0 || dy != 0) && !MapTappable(at.X, at.Y)) continue;
+            if (!BigMap.NearPortal(frame, at.X, at.Y)) return (at, dx, dy);
+        }
+        return null;
+    }
 
     /// <summary>큰 지도에서 눌렀을 때 흰 네모(141 × 250점)가 범례 · 화면 끝에 안 걸리고 통째로 보이는 곳.</summary>
     public static bool MapCentral(int x, int y) => x >= 135 && x <= 560 && y >= 480 && y <= 1140;

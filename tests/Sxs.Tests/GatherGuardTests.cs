@@ -110,16 +110,66 @@ public sealed class GatherGuardTests
     public void 빛의_색이_그_등급의_것이어야_재료로_본다()
     {
         var white = new NodeHit(100, 100, 34, 26, 26, 0, 13);
-        var blue = new NodeHit(100, 100, 34, 28, 3, 25, 15);
-        Assert.Equal((NodeLight.White, NodeLight.Blue), (white.Light, blue.Light));
-        Assert.True(NodeFinder.Sees(GatherKind.Rare, white) && !NodeFinder.Sees(GatherKind.Rare, blue));
-        Assert.True(NodeFinder.Sees(GatherKind.Epic, blue) && !NodeFinder.Sees(GatherKind.Epic, white));
+        var blue = new NodeHit(100, 100, 34, 28, 3, 25, 15, Across: 9);
+        var purple = new NodeHit(100, 100, 34, 22, 8, 0, 6, 14, 5);     // 12-20 에 받은 오아시스 별 화면에서 잰 값
+        Assert.Equal((NodeLight.White, NodeLight.Blue, NodeLight.Purple), (white.Light, blue.Light, purple.Light));
+        Assert.True(NodeFinder.Sees(GatherKind.Rare, white) && !NodeFinder.Sees(GatherKind.Rare, blue) && !NodeFinder.Sees(GatherKind.Rare, purple));
+        Assert.True(NodeFinder.Sees(GatherKind.Epic, blue) && !NodeFinder.Sees(GatherKind.Epic, white) && !NodeFinder.Sees(GatherKind.Epic, purple));
+        // 가장 귀한 등급은 보랏빛만
+        Assert.True(NodeFinder.Sees(GatherKind.Legendary, purple) && !NodeFinder.Sees(GatherKind.Legendary, white) && !NodeFinder.Sees(GatherKind.Legendary, blue));
+        // 보랏빛이 모자라거나 이어지지 않으면 보랏빛이 아니다
+        Assert.NotEqual(NodeLight.Purple, (purple with { Purple = NodeFinder.MinPurple - 1 }).Light);
+        Assert.NotEqual(NodeLight.Purple, (purple with { Longest = NodeFinder.MinBlueLongest - 1 }).Light);
+        // 한쪽에만 걸린 파란 빛 · 보랏빛은 재료가 아니다 (12-20 안개의 나라: 해초 잎의 가장자리 — 파랑 14칸 · 이어진 14칸 · 맞은편 0칸)
+        Assert.Equal(NodeLight.None, new NodeHit(100, 100, 31, 14, 0, 14, 14).Light);
+        Assert.Equal(NodeLight.None, new NodeHit(100, 100, 31, 16, 1, 15, 14, Across: 1).Light);
+        Assert.NotEqual(NodeLight.Purple, (purple with { Across = NodeFinder.MinAcross - 1 }).Light);
+        Assert.Equal(NodeLight.Blue, new NodeHit(100, 100, 34, 20, 3, 17, 10, Across: 4).Light);     // 꽃잎 물고기: 몸이 한 줄을 반쯤 가린 순간
         // 빛을 본 적 없는 등급은 무엇이 보여도 재료로 안 친다
-        Assert.False(NodeFinder.Sees(GatherKind.Legendary, white) || NodeFinder.Sees(GatherKind.Legendary, blue) || NodeFinder.Sees(GatherKind.Refined, blue));
-        // 창은 파란 빛이 도는 등급과 그림을 실제 화면에 대 본 재료(감자)만 돈다
-        Assert.True(GatherAutoViews.Can(GatherKind.Epic, "Rounberry") && GatherAutoViews.Can(GatherKind.Rare, "Potato"));
-        Assert.False(GatherAutoViews.Can(GatherKind.Rare, "Prickle Pear") || GatherAutoViews.Can(GatherKind.Legendary, "Bird Egg")
-            || GatherAutoViews.Can(GatherKind.Refined, "Refined Ore") || GatherAutoViews.Can(GatherKind.Gem, "Mine"));
+        Assert.False(NodeFinder.Sees(GatherKind.Refined, white) || NodeFinder.Sees(GatherKind.Refined, blue) || NodeFinder.Sees(GatherKind.Refined, purple) || NodeFinder.Sees(GatherKind.Gem, purple));
+        // 창은 파란 빛 · 보랏빛이 도는 등급과 그림을 실제 화면에 대 본 재료(감자 · 선인장 열매 · 아쿠아 댄서)만 돈다
+        Assert.True(GatherAutoViews.Can(GatherKind.Epic, "Rounberry") && GatherAutoViews.Can(GatherKind.Rare, "Potato") && GatherAutoViews.Can(GatherKind.Rare, "Prickle Pear")
+            && GatherAutoViews.Can(GatherKind.Rare, "Aqua Dancer"));
+        Assert.True(GatherAutoViews.Can(GatherKind.Epic, "Chestnut") && GatherAutoViews.Can(GatherKind.Legendary, "Bird Egg") && GatherAutoViews.Can(GatherKind.Legendary, "Oasis Star"));
+        Assert.False(GatherAutoViews.Can(GatherKind.Rare, "Beans") || GatherAutoViews.Can(GatherKind.Refined, "Refined Ore") || GatherAutoViews.Can(GatherKind.Gem, "Mine"));
+    }
+
+    [Theory]
+    [InlineData(62, false)]     // 광석 자리 그 칸 — 광석의 빛
+    [InlineData(61, true)]      // 두 자리의 한가운데 — 재료 쪽으로 친다
+    public async Task 정제_광석_자리의_파란_빛은_누르지_않는다(int nodeX, bool gathered)
+    {
+        // 12-20 바위의 나라: 정제 광석(붉은 수정) 둘레에도 파란 빛이 돈다. 영웅 재료 자리 (60, 100) 에서 두 칸 옆 (62, 100) 이 광석 자리다
+        var bare = GatherRunnerTests.Kingdom((60, 100), (70, 104));
+        var ore = bare.Cell((62, 100))!.Value;
+        var kingdom = bare with { Layers = [new GatherLayer(GatherKind.Refined, "Refined Ore", null, 240, 420, 4, [], [], []) { Spots = [new GatherSpot(ore.X, ore.Y, 0)] }] };
+        var game = new GatherRunnerTests.FakeGame(kingdom, hero: (57, 104));
+        game.Nodes[(nodeX, 100)] = ("두두베리", 2);     // 파란 빛
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Done && result.Got.Count == (gathered ? 1 : 0) && result.Empty == (gathered ? 0 : 1), $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(gathered, wrap.NodeTaps > 0);
+        Assert.Equal(gathered ? 0 : 1, game.Nodes.Count);
+    }
+
+    [Fact]
+    public async Task 보랏빛이_도는_가장_귀한_재료를_캔다()
+    {
+        // 12-20: 오아시스 별 · 문어 둘레에는 보랏빛이 돈다 — 가장 귀한 등급의 자리에서는 보랏빛만 누른다 (파란 빛 · 흰 빛은 다른 재료)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104), (80, 100)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("새알", 1);            // 보랏빛
+        game.Nodes[(70, 104)] = ("두두베리", 2);        // 파란 빛
+        game.Nodes[(80, 100)] = ("어린벼", 2);          // 흰 빛
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        GatherTarget Egg(int x, int y) => new(GatherKind.Legendary, "Bird Egg", x, y);
+        var result = await runner.RunAsync([Egg(60, 100), Egg(70, 104), Egg(80, 100)], new Dictionary<GatherKind, int> { [GatherKind.Legendary] = 5 });
+        Assert.True(result is { End: GatherEnd.Done, Visited: 3, Empty: 2, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(("새알", 1), (result.Got[0].Item, result.Got[0].Count));
+        Assert.Equal(2, wrap.NodeTaps);                                 // 둘 다 새알 (걸어가는 동안 한 번 더 누른다) — 다른 자리에서는 안 눌렀다
+        Assert.Equal(2, game.Nodes.Count);                              // 두두베리 · 벼는 그대로 있다
+        Assert.Contains(log, l => l.Contains("보랏빛", StringComparison.Ordinal));
     }
 
     // ───── 12-20 시험판 4: 캐릭터를 가리키는 얼굴 말풍선이 탐색 단추를 덮는다 ─────
@@ -252,6 +302,38 @@ public sealed class GatherGuardTests
         Assert.True(sprite.Probe(frame, 600, 1100).Share < 0.2);        // 빈 풀밭
         Assert.Equal(default, sprite.Probe(frame, 40, 700));            // 화면 끝에 걸리면 안 본다
         Assert.Equal("bird-egg", NodeSprite.FileName(" Bird Egg "));
+    }
+
+    [Fact]
+    public void 바닥과_색이_비슷한_재료는_색을_더_좁게_본다()
+    {
+        // 12-20 안개의 나라: 초록 풀(아쿠아 댄서)의 그림이 풀밭 · 덤불에도 0.85 까지 맞았다 — 그 그림만 색 차이를 22 로 좁힌다
+        Assert.Equal((22, NodeSprite.Tolerance, NodeSprite.Tolerance), (NodeSprite.ToleranceOf("aqua-dancer"), NodeSprite.ToleranceOf("potato"), NodeSprite.ToleranceOf("prickle-pear")));
+        var art = new byte[88 * 88 * 3];
+        for (int i = 0; i < art.Length; i += 3) (art[i], art[i + 1], art[i + 2]) = (255, 0, 255);
+        for (int y = 20; y < 70; y++)
+            for (int x = 30; x < 60; x++)
+                (art[(y * 88 + x) * 3], art[(y * 88 + x) * 3 + 1], art[(y * 88 + x) * 3 + 2]) = (70, 150, 80);
+        var picture = new Picture(88, 88, art);
+        // 화면: 풀밭 (104, 166, 104) 위에 같은 풀 하나(300, 300) · 30씩 다른 초록 덩어리 하나(600, 300)
+        var rgb = new byte[900 * 600 * 3];
+        for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (150, 200, 150);
+        void Stamp(int cx, int cy, int shade)
+        {
+            for (int y = 20; y < 70; y++)
+                for (int x = 30; x < 60; x++)
+                {
+                    int o = ((cy - 44 + y) * 900 + cx - 44 + x) * 3;
+                    (rgb[o], rgb[o + 1], rgb[o + 2]) = ((byte)(70 + shade), (byte)(150 + shade), (byte)(80 + shade));
+                }
+        }
+        Stamp(300, 300, 0);
+        Stamp(600, 300, 30);
+        var frame = new Picture(900, 600, rgb);
+        var (narrow, wide) = (new NodeSprite("aqua-dancer", picture), new NodeSprite("potato", picture));
+        Assert.True(narrow.Probe(frame, 300, 300) is { IsMatch: true, Share: 1.0 } && wide.Probe(frame, 300, 300) is { IsMatch: true, Share: 1.0 });
+        Assert.True(wide.Probe(frame, 600, 300).IsMatch);                   // 보통 그림은 30 다른 색도 같은 것으로 친다
+        Assert.True(narrow.Probe(frame, 600, 300).Share < 0.1);             // 좁게 보는 그림은 아니다
     }
 
     [Fact]
