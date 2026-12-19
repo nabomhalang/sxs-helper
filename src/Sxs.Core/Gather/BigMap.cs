@@ -56,6 +56,18 @@ public static class BigMap
     /// <summary>이 점수 밑이거나 둘째와 이만큼 안 벌어지면 「못 찾음」.</summary>
     public const double MinScore = 0.6, MinLead = 0.15;
 
+    /// <summary>
+    /// 점수가 <see cref="MinScore"/> 밑이어도 받아 주는 선: 둘째와 이만큼 벌어지고 점수가 <see cref="LowScore"/> 는 넘을 때.
+    /// 게임이 따로 칠하는 구역이 있다 (숲의 나라 「거미 여왕 숲」: 풀 = 갈색 · 나무 = 회색). 그 구역이 화면에 크게 들어오면
+    /// 「바닥이 같으면 색이 같다」 가 그만큼 깨져서 점수만 내려간다 — 자리는 여전히 하나로 정해진다
+    /// (12-20 실제 화면: 0.57 · 둘째 0.16. 그 밖의 실제 화면 열한 장은 0.69 ~ 1.00 · 벌어짐 0.41 ~ 0.85).
+    /// </summary>
+    public const double LowScore = 0.4, ClearLead = 0.3;
+
+    /// <summary>점수와 둘째로 「찾았다」 고 할 수 있나.</summary>
+    public static bool Sure(double score, double runnerUp) =>
+        (score >= MinScore && score - runnerUp >= MinLead) || (score >= LowScore && score - runnerUp >= ClearLead);
+
     private const int MinTile = 8, MaxTile = 48, MaxColors = 8, MinCells = 300;
 
     /// <summary>
@@ -71,12 +83,22 @@ public static class BigMap
     /// <summary>near 둘레만 볼 때의 폭 (한 번 끌기 760점 = 38칸).</summary>
     public const int NearCells = 45;
 
-    private static BigMapFix? Search(Picture frame, GatherKingdom kingdom, BigMapFix? near)
+    /// <summary>못 찾았을 때 어디서 걸렸는지 (기록에 남기는 한 줄 — 색 수 · 칸 폭 · 칸 수 · 점수).</summary>
+    public static string Explain(Picture frame, GatherKingdom kingdom)
     {
-        if (frame.Width != 900 || frame.Height != 1600) return null;
+        var notes = new List<string>();
+        var fix = Search(frame, kingdom, null, notes);
+        return fix is null ? string.Join(" · ", notes) : $"찾음 칸폭 {fix.Tile} 점수 {fix.Score:0.00}/{fix.RunnerUp:0.00}";
+    }
+
+    private static BigMapFix? Search(Picture frame, GatherKingdom kingdom, BigMapFix? near, List<string>? notes = null)
+    {
+        if (frame.Width != 900 || frame.Height != 1600) { notes?.Add($"화면 크기 {frame.Width}x{frame.Height}"); return null; }
         var palette = Palette(frame);
+        notes?.Add($"바닥 색 {palette.Count}가지");
         if (palette.Count < 2) return null;
-        if (Grid(frame, palette) is not var (tile, phaseX, phaseY)) return null;
+        if (Grid(frame, palette, notes) is not var (tile, phaseX, phaseY)) return null;
+        notes?.Add($"칸폭 {tile}");
 
         // 화면의 칸: 가운데와 네 귀가 다 같은 바닥 색인 칸만 (글자 · 아이콘 · 네모가 걸친 칸은 뺀다)
         var cells = new List<(int I, int J, int Color)>();
@@ -93,6 +115,7 @@ public static class BigMap
                 cells.Add((i, j, c));
             }
         }
+        notes?.Add($"읽은 칸 {cells.Count}");
         if (cells.Count < MinCells) return null;
 
         // 자료의 바닥을 번호로 (지도 밖 = 0)
@@ -156,7 +179,8 @@ public static class BigMap
             if (Math.Abs(x - bestX) <= 2 && Math.Abs(y - bestY) <= 2) continue;
             runnerUp = Math.Max(runnerUp, scores[n]);
         }
-        if (scores[best] < MinScore || scores[best] - runnerUp < MinLead) return null;
+        notes?.Add($"점수 {scores[best]:0.00} · 둘째 {runnerUp:0.00} · 경계 ({phaseX},{phaseY}) · 왼쪽위 칸 ({bestX},{bestY})");
+        if (!Sure(scores[best], runnerUp)) return null;
         return new BigMapFix(tile, phaseX, phaseY, bestX, bestY, scores[best], runnerUp, cells.Count);
     }
 
@@ -261,21 +285,26 @@ public static class BigMap
     /// 칸의 폭과 경계 자리: 바닥 색이 바뀌는 점은 모두 칸 경계에 놓인다 → 폭으로 나눈 나머지가 한 값에 몰리는 가장 큰 폭.
     /// (참 폭의 약수도 똑같이 몰리므로 큰 쪽을 고른다.)
     /// </summary>
-    private static (int Tile, int PhaseX, int PhaseY)? Grid(Picture frame, List<int> palette)
+    private static (int Tile, int PhaseX, int PhaseY)? Grid(Picture frame, List<int> palette, List<string>? notes = null)
     {
         var across = new List<int>();
         var down = new List<int>();
         for (int y = BandTop; y < BandBottom; y += 7) Edges(frame, palette, y, horizontal: true, across);
         for (int x = 4; x < frame.Width; x += 7) Edges(frame, palette, x, horizontal: false, down);
+        notes?.Add($"색 바뀌는 점 가로 {across.Count} · 세로 {down.Count}");
         if (across.Count < 40 || down.Count < 40) return null;
 
         (int Tile, int PhaseX, int PhaseY)? found = null;
+        double bestShare = 0;
+        int bestTile = 0;
         for (int tile = MinTile; tile <= MaxTile; tile++)
         {
             var (px, shareX) = Peak(across, tile);
             var (py, shareY) = Peak(down, tile);
             if (shareX >= 0.85 && shareY >= 0.85) found = (tile, px, py);
+            if (tile >= 12 && Math.Min(shareX, shareY) > bestShare) (bestShare, bestTile) = (Math.Min(shareX, shareY), tile);
         }
+        if (found is null) notes?.Add($"칸 경계가 한 폭에 안 몰림 (가장 나은 폭 {bestTile} · {bestShare:0.00})");
         return found;
     }
 

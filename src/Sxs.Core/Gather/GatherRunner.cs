@@ -97,6 +97,9 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>미니맵 · 「&lt;」 를 누른 뒤 화면이 바뀌기를 기다리는 시간 (한 번마다).</summary>
     public const int DoorWaitMs = 3000;
 
+    /// <summary>큰 지도를 누르거나 끈 뒤 지도로 안 읽히면 이만큼은 다시 본다 (한 장만 보고 「다른 화면」 이라 하지 않는다 — 끌린 지도가 미끄러지는 중일 수 있다).</summary>
+    public const int MapSettleMs = 2500;
+
     private readonly GatherParts _p = parts;
 
     // 보기만 하는 판은 부른 쪽이 잊어도 여기서 막는다 (누르는 명령이 진짜 에뮬레이터로 가지 않게)
@@ -223,7 +226,7 @@ public sealed class GatherRunner(GatherParts parts)
         if (look.Kind != Screen.Map)
             return new(Visit.Lost, !opened ? "월드 화면도 그 나라의 큰 지도도 아니라서 아무것도 안 누르고 멈춰요"
                 : look.Kind == Screen.World ? $"미니맵을 {MaxDoorTaps}번 눌렀는데 큰 지도가 안 열려서 멈춰요"
-                : "미니맵을 눌렀더니 이 나라의 큰 지도로 안 보이는 화면이 나와서 멈춰요 (다른 나라에 있거나 · 지도를 확대 · 축소해 뒀거나 · 다른 창이 뜬 것일 수 있어요)");
+                : "미니맵을 눌렀더니 이 나라의 큰 지도로 안 보이는 화면이 나와서 멈춰요 (다른 나라에 있거나 · 지도를 확대 · 축소해 뒀거나 · 다른 창이 뜬 것일 수 있어요)" + WhyNotMap(look));
 
         // 2) 흰 네모를 자리로.
         //    네모(141 × 250점)가 통째로 보이는 가운데 쪽에서만 누른다 — 가장자리에서 누르면 네모가 범례 · 화면 끝에 걸려 못 읽는다.
@@ -241,9 +244,9 @@ public sealed class GatherRunner(GatherParts parts)
                 mapTaps++;
                 if (!await TapAsync(at.X, at.Y, 3, $"지도의 {spot.Shown}", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 큰 지도의 ({at.X}, {at.Y}) 를 눌러 네모 옮기기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 700, 1000)), ct);
-                look = await LookAsync(ct);
+                look = await WaitAsync(Screen.Map, MapSettleMs, ct);
                 if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-                if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 눌렀더니 다른 화면이 나와서 멈춰요");
+                if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 눌렀더니 다른 화면이 나와서 멈춰요" + WhyNotMap(look));
                 if (BigMap.ViewBox(look.Frame!) is { } box && look.Fix!.GameAt(_p.Kingdom, (box.X0 + box.X1) / 2.0, (box.Y0 + box.Y1) / 2.0) is { } seen)
                 {
                     var onScreen = new WorldView(seen.X, seen.Y).PixelOf(spot.X, spot.Y);
@@ -261,9 +264,9 @@ public sealed class GatherRunner(GatherParts parts)
                 await _emulator.PressAsync(x0, y0, x0 + dx, y0 + dy, ms, ct);
                 if (!_p.Press) return new(Visit.LookOnly, "보기만 하는 판이라 여기까지예요 (다음 = 자리가 보이게 큰 지도 끌기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1400)), ct);
-                look = await LookAsync(ct);
+                look = await WaitAsync(Screen.Map, MapSettleMs, ct);
                 if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-                if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 끌었더니 다른 화면이 나와서 멈춰요");
+                if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 끌었더니 다른 화면이 나와서 멈춰요" + WhyNotMap(look));
                 var after = look.Fix!.PixelOf(cellX, cellY);
                 stuck = Math.Abs(after.X - at.X) + Math.Abs(after.Y - at.Y) < 20 ? stuck + 1 : 0;
             }
@@ -433,6 +436,9 @@ public sealed class GatherRunner(GatherParts parts)
 
     private BigMapFix? _lastFix;
     private Picture? _lastFrame;
+
+    /// <summary>큰 지도로 못 읽은 화면이 어디서 걸렸는지 (기록에 남기는 꼬리말 — 다음에 고칠 때 본다).</summary>
+    private string WhyNotMap(Look look) => look.Frame is { } frame && look.Kind == Screen.Other ? $" (지도 읽기: {BigMap.Explain(frame, _p.Kingdom)})" : "";
 
     private async Task<Look> LookAsync(CancellationToken ct)
     {
