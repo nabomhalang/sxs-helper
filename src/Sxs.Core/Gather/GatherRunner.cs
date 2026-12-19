@@ -34,6 +34,15 @@ public sealed record GatherParts
 
     /// <summary>헷갈린 장면을 남기는 곳 (이름표 · 그 화면). 없으면 안 남긴다.</summary>
     public Action<string, Picture>? Keep { get; init; }
+
+    /// <summary>재료의 그림 (data/gather/nodes · <see cref="NodeSprite.Load"/>). 빛만으로 못 믿는 재료(감자)는 이 그림이 맞을 때만 누른다.</summary>
+    public IReadOnlyDictionary<string, NodeSprite> Sprites { get; init; } = NodeSprite.None;
+
+    /// <summary>
+    /// 둘러보기: 자리마다 화면만 옮겨서 세 장을 남기고 **재료는 누르지 않는다** (새 재료가 화면에 어떻게 보이는지 모을 때).
+    /// 누르는 것은 미니맵 · 큰 지도의 자리 · 「&lt;」 뿐이다.
+    /// </summary>
+    public bool Tour { get; init; }
 }
 
 public enum GatherEnd
@@ -56,7 +65,7 @@ public sealed record GatherResult(GatherEnd End, string Why, IReadOnlyList<Gathe
 /// <summary>
 /// 표시된 자리를 돌며 재료를 캔다. 월드 화면(맵 탐색)이나 그 큰 지도에서 시작한다.
 /// 한 자리마다: 미니맵을 눌러 큰 지도 → 자리가 안 보이면 지도를 끌고 → 자리를 눌러 흰 네모를 옮기고 (네모 가운데를 읽어 확인) →
-/// 「&lt;」 로 닫으면 월드 화면이 그 자리를 비춘다 → 둘레 세 칸 안에서 재료의 빛을 찾아 (두 번 넘게 보인 칸) → 재료를 누르고,
+/// 「&lt;」 로 닫으면 월드 화면이 그 자리를 비춘다 → 둘레 세 칸 안에서 재료를 찾아 (그림이 있는 재료는 그림 · 없으면 파란 빛 · 두 번 넘게 보인 칸) → 재료를 누르고,
 /// 「감자x4」 띠가 뜰 때까지 기다린다 (캐릭터가 서 있는데 안 캐지면 다시 누른다 — 한 번에는 안 될 수 있다).
 /// **누르는 것은 미니맵 · 지도의 자리 · 「&lt;」 · 재료뿐**이고, 월드 화면도 큰 지도도 아닌 화면에서는 아무것도 안 누르고 멈춘다.
 /// </summary>
@@ -132,7 +141,7 @@ public sealed class GatherRunner(GatherParts parts)
             var visit = await VisitAsync(spot, ct);
             visited++;
             // 못 캔 자리는 마지막으로 본 화면을 남긴다 (왜 못 캤는지 나중에 볼 수 있게 — 캔 자리는 재료를 찾은 장면이 이미 남았다)
-            if (_lastFrame is { } last && visit.Kind switch
+            if (!_p.Tour && _lastFrame is { } last && visit.Kind switch
                 {
                     Visit.Empty => "empty", Visit.Unread => "unread", Visit.Full => "full", Visit.NotGathered => "notgathered", Visit.Skipped => "skipped", Visit.Lost => "lost", _ => null,
                 } is { } tag) _p.Keep?.Invoke(tag, last);
@@ -290,12 +299,36 @@ public sealed class GatherRunner(GatherParts parts)
             return new(Visit.Lost, look.Kind == Screen.Map ? $"「<」 를 {MaxDoorTaps}번 눌렀는데 큰 지도가 안 닫혀서 멈춰요" : "지도를 닫았더니 월드 화면이 아닌 화면이 나와서 멈춰요");
         var view = new WorldView(middle.X, middle.Y);
 
-        // 4) 재료 찾기: 세 번 보고 두 번 넘게 **그 등급의 빛**이 보인 칸 (가까운 칸부터).
-        //    믿을 수 있는 빛(파랑)은 두 번 보면 정해진다 — 두 번 다 보였거나, 두 번 다 아무 데도 안 보였으면 셋째는 안 본다.
-        var seenAt = new Dictionary<(int X, int Y), (int Times, NodeHit Best)>();
+        if (_p.Tour)
+        {
+            // 둘러보기: 재료를 찾지도 누르지도 않고 이 자리의 화면만 세 장 남긴다 (빛이 도는 것이 보이게 사이를 둔다)
+            var at = view.PixelOf(spot.X, spot.Y);
+            _p.Say(FormattableString.Invariant($"  둘러보기 — 화면 가운데 ({middle.X:0.00}, {middle.Y:0.00}) · 자리의 화면 점 ({at.X}, {at.Y})"));
+            string code = spot.Kind switch { GatherKind.Rare => "r", GatherKind.Epic => "e", GatherKind.Legendary => "l", GatherKind.Refined => "o", _ => "g" };
+            for (int n = 0; n < 3; n++)
+            {
+                if (n > 0)
+                {
+                    await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 300, 500)), ct);
+                    look = await LookAsync(ct);
+                    if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
+                    if (look.Kind != Screen.World) return new(Visit.Lost, "둘러보는 중에 다른 화면이 나와서 멈춰요");
+                }
+                _p.Keep?.Invoke($"t{code}-{spot.X}-{spot.Y}-{n}", look.Frame!);
+            }
+            return new(Visit.Empty, "둘러봤어요");
+        }
+
+        // 4) 재료 찾기: 두 번 넘게 보인 칸 (가까운 칸부터). 보는 법은 재료마다 하나다:
+        //    그림이 있는 재료(감자)는 **그 그림이 맞을 때만** · 그림이 없으면 믿을 수 있는 빛(파랑 = 두두베리)만.
+        //    흰 빛만으로는 누르지 않는다 (벼 · 석상 · 캐릭터에도 걸린다 — 12-19 실제 게임에서 벼를 캤다).
+        //    두 번 보면 정해진다 — 두 번 다 보였거나, 두 번 다 아무 데도 안 보였으면 셋째는 안 본다.
+        var sprite = NodeSprite.Of(_p.Sprites, spot.Item);
+        if (sprite is null && !NodeFinder.Trusted(spot.Kind)) return new(Visit.Empty, "이 재료는 알아보는 그림이 아직 없어서 누르지 않아요");
+        var seenAt = new Dictionary<(int X, int Y), (int Times, Seen Best)>();
         for (int n = 0; n < 3; n++)
         {
-            if (n == 2 && NodeFinder.Trusted(spot.Kind) && (seenAt.Count == 0 || seenAt.Values.Any(s => s.Times >= 2))) break;
+            if (n == 2 && (seenAt.Count == 0 || seenAt.Values.Any(s => s.Times >= 2))) break;
             if (n > 0)
             {
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 300, 500)), ct);
@@ -307,24 +340,23 @@ public sealed class GatherRunner(GatherParts parts)
             {
                 var at = view.PixelOf(gx, gy);
                 if (!WorldTappable(at.X, at.Y)) continue;
-                var hit = NodeFinder.Probe(look.Frame!, at.X, at.Y);
-                if (!NodeFinder.Sees(spot.Kind, hit)) continue;
+                if (See(sprite, spot.Kind, look.Frame!, at.X, at.Y) is not { } seen) continue;
                 var old = seenAt.GetValueOrDefault((gx, gy));
-                seenAt[(gx, gy)] = (old.Times + 1, hit.Longest > old.Best.Longest ? hit : old.Best);
+                seenAt[(gx, gy)] = (old.Times + 1, old.Times == 0 || seen.Rank > old.Best.Rank ? seen : old.Best);
             }
         }
-        // 누를 점(빛의 가운데 ± 손떨림)이 눌러도 되는 곳 안에 다 들어오는 것만 — 칸 가운데는 안쪽이어도 빛은 16점까지 벗어난다
+        // 누를 점(재료의 가운데 ± 손떨림)이 눌러도 되는 곳 안에 다 들어오는 것만 — 칸 가운데는 안쪽이어도 재료는 조금 벗어난다
         var found = seenAt.Where(s => s.Value.Times >= 2 && NodeTappable(s.Value.Best.X, s.Value.Best.Y))
-            .OrderBy(s => Math.Max(Math.Abs(s.Key.X - spot.X), Math.Abs(s.Key.Y - spot.Y))).ThenByDescending(s => s.Value.Best.Longest).ToList();
+            .OrderBy(s => Math.Max(Math.Abs(s.Key.X - spot.X), Math.Abs(s.Key.Y - spot.Y))).ThenByDescending(s => s.Value.Best.Rank).ToList();
         if (found.Count == 0) return new(Visit.Empty);
         var node = found[0];
-        _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · {(node.Value.Best.Light == NodeLight.Blue ? "파란" : "흰")} 빛 {node.Value.Best.Hits}칸 · 이어진 {node.Value.Best.Longest}칸)");
+        _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · {node.Value.Best.How})");
         _p.Keep?.Invoke("node", look.Frame!);
 
         // 5) 재료 누르고 띠 기다리기.
         //    다시 누르는 것은 캐릭터가 서 있을 때만 (걷는 중에 누르면 거절 알림만 다시 뜬다):
         //    거절 알림(「현재 상태에서 할 수 없어요.」)을 봤고 서 있다 · 그냥 서 있다 (좌표 글이 그대로) · 좌표 글을 한 번도 못 읽었는데 9초가 지났다.
-        //    다시 누르기 전에는 그 자리에 빛이 아직 있는지 본다 (다른 사람이 캐 갔거나 다른 창에 가려졌으면 누르지 않는다).
+        //    다시 누르기 전에는 그 자리에 재료가 아직 있는지 본다 (다른 사람이 캐 갔거나 다른 창에 가려졌으면 누르지 않는다).
         //    닿았다 = 좌표가 재료 칸(한 칸 어긋남까지 — 누르기 전부터 그 옆에 서 있었으면 움직인 뒤에만) · 좌표를 숫자로 못 읽을 때는 「움직였다가 섰다」.
         //    닿으면 캐릭터가 재료를 가려서 빛으로는 캤는지 못 본다 → 띠(캔 것) · 알림(못 캔다는 문장)을 7초 기다린다. 거절 알림이 뜨면 닿은 것이 아니다.
         var start = _p.Clock.Now;
@@ -338,9 +370,9 @@ public sealed class GatherRunner(GatherParts parts)
             if (_p.StopRequested()) return new(Visit.Stopped);
             double since = (_p.Clock.Now - lastTap).TotalMilliseconds;
             bool due = taps == 0 || (arrivedAt is null && ((refused && still >= 1 && since >= 1400) || (still >= 2 && since >= 2500) || (lastLabel.Length == 0 && since >= 9000)));
-            if (due && taps > 0 && !NodeFinder.Sees(spot.Kind, NodeFinder.Probe(look.Frame!, node.Value.Best.X, node.Value.Best.Y)))
+            if (due && taps > 0 && See(sprite, spot.Kind, look.Frame!, node.Value.Best.X, node.Value.Best.Y, again: true) is null)
             {
-                if (++gone >= MaxGone) return new(Visit.Empty, "누르려던 재료의 빛이 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)");
+                if (++gone >= MaxGone) return new(Visit.Empty, sprite is null ? "누르려던 재료의 빛이 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)" : "누르려던 재료가 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)");
                 due = false;
             }
             if (due)
@@ -398,6 +430,26 @@ public sealed class GatherRunner(GatherParts parts)
             if ((_p.Clock.Now - start).TotalMilliseconds >= GatherWaitMs)
                 return new(Visit.NotGathered, moved ? "시간 안에 재료를 못 캤어요" : "시간 안에 움직이지 않았어요");
         }
+    }
+
+    /// <summary>재료를 본 것: 누를 점 · 여럿일 때 고르는 값(클수록 뚜렷하다) · 기록에 적을 말.</summary>
+    private readonly record struct Seen(int X, int Y, double Rank, string How);
+
+    /// <summary>
+    /// (x, y) 둘레에 그 재료가 보이나. 그림이 있으면 그림으로 (again = 이미 찾은 것을 다시 볼 때: 제자리 둘레만 · 덮개 · 캐릭터에 가려도 되게 낮은 기준),
+    /// 없으면 그 등급의 빛으로.
+    /// </summary>
+    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again = false)
+    {
+        if (sprite is not null)
+        {
+            var hit = sprite.Probe(frame, x, y, again ? 6 : NodeSprite.Reach);
+            if (hit.Share < (again ? NodeSprite.StillShare : NodeSprite.MinShare)) return null;
+            return new Seen(hit.X, hit.Y, hit.Share, FormattableString.Invariant($"그림이 {hit.Share * 100:0}% 맞아요"));
+        }
+        var ring = NodeFinder.Probe(frame, x, y);
+        if (!NodeFinder.Sees(kind, ring)) return null;
+        return new Seen(ring.X, ring.Y, ring.Longest, $"{(ring.Light == NodeLight.Blue ? "파란" : "흰")} 빛 {ring.Hits}칸 · 이어진 {ring.Longest}칸");
     }
 
     /// <summary>캔 것의 이름이 그 자리의 재료인가 (빈칸은 빼고 · 한쪽이 다른 쪽을 담으면 같은 것으로 본다).</summary>

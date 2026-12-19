@@ -17,23 +17,25 @@ public static class GatherAutoViews
     public const string Go = "시작하기", ConfirmText = "채집 시작", StopText = "멈추기";
 
     /// <summary>
-    /// 창에서 대신 캐는 등급: **빛만 보고 믿고 누를 수 있는 것** (지금은 파란 빛이 도는 영웅 등급 — 숲의 나라의 두두베리).
-    /// 흰 빛(감자)은 벼 · 석상 같은 다른 것에도 걸려서, 빛을 본 적 없는 것(새알)은 못 찾아서 뺐다. 정제 광석 · 보석 광산도 아직 안 한다.
+    /// 창에서 대신 캐는 재료: **알아보고 믿고 누를 수 있는 것** —
+    /// 파란 빛이 도는 영웅 등급 (숲의 나라의 두두베리) · 그림을 실제 화면에 대 본 재료 (<see cref="NodeSprite.Verified"/> — 지금은 감자).
+    /// 흰 빛만으로는 벼 · 석상 같은 다른 것에도 걸려서 안 누른다. 화면에서 아직 본 적이 없는 것(새알 · 정제 광석 · 보석 광산 · 다른 나라의 희귀 재료)은 그림이 없어서 못 한다.
     /// </summary>
-    public static bool Can(GatherKind kind) => NodeFinder.Trusted(kind);
+    /// <param name="item">지도 자료의 재료 이름 (영어).</param>
+    public static bool Can(GatherKind kind, string item) => NodeFinder.Trusted(kind) || NodeSprite.Knows(item);
 
-    /// <summary>이 나라의 식재료 중 지금 대신 캐는 것의 이름 (「두두베리」). 없으면 빈칸.</summary>
-    public static string Now(GatherKingdom kingdom) => Names(kingdom, Can);
+    /// <summary>이 나라의 식재료 중 지금 대신 캐는 것의 이름 (「감자 · 두두베리」). 없으면 빈칸.</summary>
+    public static string Now(GatherKingdom kingdom) => Names(kingdom, l => Can(l.Kind, l.Name));
 
-    /// <summary>이 나라의 식재료 중 아직 대신 못 캐는 것의 이름 (「감자 · 새알」). 없으면 빈칸.</summary>
-    public static string Later(GatherKingdom kingdom) => Names(kingdom, kind => (kind is GatherKind.Rare or GatherKind.Epic or GatherKind.Legendary) && !Can(kind));
+    /// <summary>이 나라의 식재료 중 아직 대신 못 캐는 것의 이름 (「새알」). 없으면 빈칸.</summary>
+    public static string Later(GatherKingdom kingdom) => Names(kingdom, l => (l.Kind is GatherKind.Rare or GatherKind.Epic or GatherKind.Legendary) && !Can(l.Kind, l.Name));
 
-    private static string Names(GatherKingdom kingdom, Func<GatherKind, bool> which) =>
-        string.Join(" · ", kingdom.Layers.Where(l => which(l.Kind)).Select(l => GatherNames.Item(l.Name)).Distinct(StringComparer.Ordinal));
+    private static string Names(GatherKingdom kingdom, Func<GatherLayer, bool> which) =>
+        string.Join(" · ", kingdom.Layers.Where(which).Select(l => GatherNames.Item(l.Name)).Distinct(StringComparer.Ordinal));
 
     /// <summary>지도에 지금 보이는 자리 중 대신 캘 자리: 켜 둔 식재료 · 고른 구역(-1 = 전체).</summary>
     public static IReadOnlyList<GatherTarget> Spots(GatherKingdom kingdom, Func<GatherKind, bool> on, int area) =>
-        GatherRunner.Targets(kingdom, kind => Can(kind) && on(kind), area);
+        [.. GatherRunner.Targets(kingdom, on, area).Where(s => Can(s.Kind, s.Item))];
 
     /// <summary>등급마다 하루에 캘 수 있는 수 (지도 자료의 하루 한도 — 오늘 이미 캔 수는 모르므로, 한도가 차면 게임의 알림을 보고 멈춘다).</summary>
     public static IReadOnlyDictionary<GatherKind, int> Room(GatherKingdom kingdom, IReadOnlyList<GatherTarget> spots) =>

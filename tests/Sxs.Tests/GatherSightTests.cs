@@ -88,7 +88,8 @@ public sealed class GatherSightTests
     public void 따로_칠한_구역이_화면에_크게_들어와도_자리를_찾는다()
     {
         // 12-20 실제 게임: 숲의 나라 「거미 여왕 숲」 은 큰 지도에서 풀 = 갈색 · 나무 · 언덕 = 회색으로 칠한다 (서른 칸 x 열아홉 칸).
-        // 그 구역이 화면에 다 들어오자 「바닥이 같으면 색이 같다」 점수가 0.57 로 떨어져 멀쩡한 지도를 「다른 화면」 으로 보고 멈췄다 (둘째 자리는 0.16).
+        // 그 구역이 화면에 다 들어오자 「바닥이 같으면 색이 같다」 점수(칸 하나의 색을 보던 옛 점수)가 0.57 로 떨어져 멀쩡한 지도를 「다른 화면」 으로 보고 두 번 멈췄다
+        // (둘째 자리 0.16 · 0.30). 이웃한 칸끼리 색이 다른지를 보는 지금 점수는 구역 안에서도 그대로라 0.79 · 둘째 0.03 이다.
         var k = Kingdom(inland: true);
         var frame = Map(k, 20, 18, 17, 10, 30, zone: (cx, cy, ch) => cx is >= 18 and <= 47 && cy is >= 53 and <= 71
             ? ch switch { '.' => (133, 125, 100), 't' or 'h' => (172, 172, 172), _ => null }
@@ -96,18 +97,16 @@ public sealed class GatherSightTests
         var fix = BigMap.Locate(frame, k);
         Assert.True(fix is not null, BigMap.Explain(frame, k));
         Assert.Equal((20, 18, 17, 10, 30), (fix!.Tile, fix.PhaseX, fix.PhaseY, fix.OffsetX, fix.OffsetY));
-        Assert.True(fix.Score - fix.RunnerUp >= BigMap.ClearLead, $"점수 {fix.Score} 둘째 {fix.RunnerUp}");
+        Assert.True(fix.Score > 0.7 && fix.Score - fix.RunnerUp > 0.5, $"점수 {fix.Score} 둘째 {fix.RunnerUp}");
     }
 
     [Theory]
-    [InlineData(0.57, 0.16, true)]       // 12-20 실제 화면 (거미 여왕 숲이 다 보일 때)
-    [InlineData(0.69, 0.23, true)]
-    [InlineData(1.00, 0.50, true)]
-    [InlineData(0.65, 0.45, true)]       // 점수가 넉넉하면 조금만 벌어져도 된다
-    [InlineData(0.60, 0.50, false)]
-    [InlineData(0.55, 0.35, false)]      // 낮은 점수는 둘째와 크게 벌어질 때만
-    [InlineData(0.39, 0.00, false)]      // 너무 낮으면 벌어져도 안 받는다
-    public void 낮은_점수는_둘째와_크게_벌어질_때만_받는다(double score, double runnerUp, bool sure) =>
+    [InlineData(0.79, 0.03, true)]       // 12-20 실제 화면 (거미 여왕 숲이 다 보일 때 · 이웃 점수)
+    [InlineData(1.00, 0.22, true)]
+    [InlineData(0.55, 0.20, true)]
+    [InlineData(0.55, 0.30, false)]      // 둘째와 안 벌어지면 하나로 못 정한다
+    [InlineData(0.45, 0.00, false)]      // 너무 낮으면 벌어져도 안 받는다
+    public void 점수가_넉넉하고_둘째와_벌어져야_찾았다고_한다(double score, double runnerUp, bool sure) =>
         Assert.Equal(sure, BigMap.Sure(score, runnerUp));
 
     [Fact]

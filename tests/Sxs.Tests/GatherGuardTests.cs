@@ -63,7 +63,7 @@ public sealed class GatherGuardTests
     private static bool IsBackPress(int x, int y) => Math.Abs(x - GatherRunner.Back.X) < 40 && Math.Abs(y - GatherRunner.Back.Y) < 40;
 
     private static (GatherRunner Runner, List<string> Log) Runner(GatherRunnerTests.FakeGame game, IEmulator emulator, Func<bool>? stop = null, bool press = true,
-        List<string>? kept = null)
+        List<string>? kept = null, IReadOnlyDictionary<string, NodeSprite>? sprites = null)
     {
         var log = new List<string>();
         var runner = new GatherRunner(new GatherParts
@@ -78,6 +78,7 @@ public sealed class GatherGuardTests
             Press = press,
             StopRequested = stop ?? (() => false),
             Keep = kept is null ? null : (tag, _) => kept.Add(tag),
+            Sprites = sprites ?? GatherRunnerTests.FakeGame.Sprites,
         });
         return (runner, log);
     }
@@ -114,8 +115,97 @@ public sealed class GatherGuardTests
         Assert.True(NodeFinder.Sees(GatherKind.Epic, blue) && !NodeFinder.Sees(GatherKind.Epic, white));
         // 빛을 본 적 없는 등급은 무엇이 보여도 재료로 안 친다
         Assert.False(NodeFinder.Sees(GatherKind.Legendary, white) || NodeFinder.Sees(GatherKind.Legendary, blue) || NodeFinder.Sees(GatherKind.Refined, blue));
-        // 창은 파란 빛이 도는 등급만 돈다
-        Assert.Equal([GatherKind.Epic], Enum.GetValues<GatherKind>().Where(GatherAutoViews.Can));
+        // 창은 파란 빛이 도는 등급과 그림을 실제 화면에 대 본 재료(감자)만 돈다
+        Assert.True(GatherAutoViews.Can(GatherKind.Epic, "Rounberry") && GatherAutoViews.Can(GatherKind.Rare, "Potato"));
+        Assert.False(GatherAutoViews.Can(GatherKind.Rare, "Prickle Pear") || GatherAutoViews.Can(GatherKind.Legendary, "Bird Egg")
+            || GatherAutoViews.Can(GatherKind.Refined, "Refined Ore") || GatherAutoViews.Can(GatherKind.Gem, "Mine"));
+    }
+
+    // ───── 12-20 감자: 흰 빛이 아니라 그림으로 ─────
+
+    [Fact]
+    public async Task 감자_자리_옆의_벼는_흰_빛이_돌아도_누르지_않는다()
+    {
+        // 감자와 벼는 둘 다 흰 빛이 돈다 — 감자의 그림이 맞는 칸만 누른다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104));
+        game.Nodes[(61, 100)] = ("어린벼", 2);          // 흰 빛만
+        game.Nodes[(70, 105)] = ("감자", 4);            // 흰 빛 + 감자 그림
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Empty: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(("감자", 4), (result.Got[0].Item, result.Got[0].Count));
+        Assert.Equal([(61, 100)], game.Nodes.Keys);                     // 벼는 그대로 있다
+        Assert.Contains(log, l => l.Contains("그림이 100% 맞아요", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 그림이_없는_재료는_흰_빛이_보여도_누르지_않는다()
+    {
+        // 감자 그림을 못 읽었거나(빈 목록) 그림이 없는 재료(새알)면 그 자리는 그냥 지나간다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap, sprites: NodeSprite.None);
+        var result = await runner.RunAsync([Potato(60, 100), new GatherTarget(GatherKind.Legendary, "Bird Egg", 70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Rare] = 20, [GatherKind.Legendary] = 5 });
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Empty: 2, Got.Count: 0 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(0, wrap.NodeTaps);
+        Assert.Equal(2, game.Nodes.Count);
+        Assert.Contains(log, l => l.Contains("알아보는 그림이 아직 없어서", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void 재료_그림은_제_그림에만_맞고_조금_가려도_알아본다()
+    {
+        var art = GatherRunnerTests.FakeGame.PotatoArt;
+        var sprite = new NodeSprite("potato", art);
+        Assert.Equal((88, 88), (sprite.Width, sprite.Height));
+        Assert.InRange(sprite.Points, 2700, 2900);                      // 반지름 30 의 동그라미 (자홍색으로 비운 곳은 안 센다)
+
+        var rgb = new byte[900 * 1600 * 3];
+        for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (104, 166, 104);
+        void Stamp(int cx, int cy, int shade = 0, int coverRows = 0)
+        {
+            for (int y = 0; y < 88; y++)
+                for (int x = 0; x < 88; x++)
+                {
+                    int o = (y * 88 + x) * 3, to = ((cy - 44 + y) * 900 + cx - 44 + x) * 3;
+                    if (art.Rgb[o] == 255 && art.Rgb[o + 1] == 0 && art.Rgb[o + 2] == 255) continue;
+                    bool covered = y - 14 < coverRows;                  // 위에서부터 그만큼을 다른 것(흰색)이 가린다
+                    for (int c = 0; c < 3; c++) rgb[to + c] = covered ? (byte)250 : (byte)Math.Clamp(art.Rgb[o + c] + shade, 0, 255);
+                }
+        }
+        Stamp(300, 700);                    // 그대로
+        Stamp(500, 700, shade: 25);         // 조금 밝게 (누른 칸의 덮개)
+        Stamp(700, 700, coverRows: 12);     // 위 5분의 1쯤 가림
+        Stamp(300, 1000, coverRows: 40);    // 3분의 2쯤 가림
+        var frame = new Picture(900, 1600, rgb);
+
+        var exact = sprite.Probe(frame, 300 + 17, 700 - 23);            // 칸 가운데를 17 · 23점 잘못 짚어도
+        Assert.Equal((300, 700, 1.0), (exact.X, exact.Y, exact.Share));
+        Assert.True(sprite.Probe(frame, 500, 700) is { IsMatch: true, Share: 1.0 });
+        var partly = sprite.Probe(frame, 700, 700);
+        Assert.True(partly.IsMatch && partly.Share is > 0.75 and < 0.95, $"{partly.Share}");
+        var mostly = sprite.Probe(frame, 300, 1000);
+        Assert.True(!mostly.IsMatch && mostly.Share < NodeSprite.StillShare, $"{mostly.Share}");
+        Assert.True(sprite.Probe(frame, 600, 1100).Share < 0.2);        // 빈 풀밭
+        Assert.Equal(default, sprite.Probe(frame, 40, 700));            // 화면 끝에 걸리면 안 본다
+        Assert.Equal("bird-egg", NodeSprite.FileName(" Bird Egg "));
+    }
+
+    [Fact]
+    public void 그림을_대_본_재료마다_자료_폴더에_그림이_있다()
+    {
+        var (sprites, problem) = NodeSprite.Load(Path.Combine(AppContext.BaseDirectory, "data"));
+        Assert.Equal("", problem);
+        foreach (string item in NodeSprite.Verified)
+        {
+            var sprite = NodeSprite.Of(sprites, item);
+            Assert.True(sprite is { Width: 88, Height: 88, Points: > 1500 }, $"{item}: {sprite?.Points}");
+        }
+        // 폴더가 없으면 빈 목록 (까닭 없이) — 그림이 필요한 재료는 한 판이 시작을 거절한다
+        Assert.Equal((0, ""), (NodeSprite.Load(Path.Combine(AppContext.BaseDirectory, "no-such-data")) is var (none, why) ? (none.Count, why) : default));
     }
 
     [Fact]
@@ -236,7 +326,7 @@ public sealed class GatherGuardTests
     }
 
     [Fact]
-    public async Task 다시_누르려는데_재료의_빛이_사라졌으면_그_자리를_더_누르지_않는다()
+    public async Task 다시_누르려는데_재료가_사라졌으면_그_자리를_더_누르지_않는다()
     {
         var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104));
         game.Nodes[(60, 101)] = ("감자", 4);
@@ -254,7 +344,7 @@ public sealed class GatherGuardTests
         var (runner, log) = Runner(game, wrap);
         var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
         Assert.True(result is { End: GatherEnd.Done, Visited: 2, Empty: 1, Got.Count: 1 }, $"{result.End} v={result.Visited} e={result.Empty} got={result.Got.Count}\n{string.Join("\n", log)}");
-        Assert.Contains(log, l => l.Contains("빛이 사라졌어요", StringComparison.Ordinal));
+        Assert.Contains(log, l => l.Contains("재료가 사라졌어요", StringComparison.Ordinal));
         Assert.Empty(game.Nodes);
     }
 
@@ -262,13 +352,14 @@ public sealed class GatherGuardTests
     public async Task 자리_옆의_다른_재료를_캐면_그_등급의_수에는_넣지_않는다()
     {
         var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false };
-        game.Nodes[(61, 100)] = ("벼", 3);
-        game.Nodes[(70, 104)] = ("감자", 4);
+        // 같은 파란 빛이 도는 다른 것(지어낸 이름)을 캤을 때 — 캔 것의 이름이 그 자리의 재료와 다르면 한도에서 빼지 않는다
+        game.Nodes[(61, 100)] = ("블루베리", 3);
+        game.Nodes[(70, 104)] = ("두두베리", 2);
         var wrap = new Wrap(game);
         var (runner, log) = Runner(game, wrap);
-        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Rare] = 1 });
+        var result = await runner.RunAsync([Berry(60, 100), Berry(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Epic] = 1 });
         Assert.True(result is { End: GatherEnd.Done, Visited: 2 }, string.Join("\n", log));
-        Assert.Equal(["벼x3", "감자x4"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
+        Assert.Equal(["블루베리x3", "두두베리x2"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
         Assert.Contains(log, l => l.Contains("이름이 달라서 이 등급의 수에는 안 넣어요", StringComparison.Ordinal));
         Assert.True(GatherRunner.SameItem("두두베리", "두두베리") && GatherRunner.SameItem("통통한두두베리", "통통한 두두베리") && !GatherRunner.SameItem("벼", "감자") && !GatherRunner.SameItem("", "감자"));
     }

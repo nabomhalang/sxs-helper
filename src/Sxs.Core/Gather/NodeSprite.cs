@@ -1,0 +1,170 @@
+using Sxs.Core.Vision;
+
+namespace Sxs.Core.Gather;
+
+/// <summary>재료의 그림을 찾은 것: 그림 가운데 (X, Y) · 재료인 점 중 색이 맞은 몫 (0 ~ 1).</summary>
+public readonly record struct SpriteHit(int X, int Y, double Share)
+{
+    public bool IsMatch => Share >= NodeSprite.MinShare;
+}
+
+/// <summary>
+/// 재료의 그림 한 장 — 월드 화면에 그려지는 그대로 (실제 화면에서 잘라 낸 것).
+/// 재료가 아닌 점(바닥 · 둘레의 빛)은 자홍색 (255, 0, 255) 으로 비워 두고, 그 점은 보지 않는다.
+///
+/// 빛만으로는 재료를 못 가른다: 감자와 벼는 둘 다 흰 빛이 돌고 (12-19 실제 게임에서 벼를 캤다),
+/// 정제 광석 자리 둘레에는 ⚡ 를 쓰는 모래 더미가 널려 있다. 그래서 **그 재료의 그림이 맞을 때만** 누른다.
+/// 월드 화면은 늘 같은 크기로 그려져서(한 칸 128점) 그림을 그대로 대 보면 된다.
+/// </summary>
+public sealed class NodeSprite
+{
+    /// <summary>한 점의 색이 맞는다고 치는 차이 (빨강 · 초록 · 파랑 저마다).</summary>
+    public const int Tolerance = 36;
+
+    /// <summary>재료인 점 중 이만큼 넘게 맞아야 그 재료다 (캐릭터 · 알림에 조금 가려져도 되게 다 맞기를 바라지 않는다).</summary>
+    public const double MinShare = 0.72;
+
+    /// <summary>칸 가운데를 잘못 짚은 만큼 옮겨 가며 본다.</summary>
+    public const int Reach = 28;
+
+    /// <summary>
+    /// 이미 찾은 재료가 아직 그 자리에 있는지 다시 볼 때의 기준 — 누른 칸에는 흰 덮개가 덮이고 (실제 화면 0.77),
+    /// 캐릭터가 다가서면 반쯤 가린다.
+    /// </summary>
+    public const double StillShare = 0.5;
+
+    /// <summary>
+    /// 그림을 실제 화면에 대 본 재료 (지도 자료의 영어 이름). **여기 있는 것만 창이 그림으로 찾아 캔다.**
+    /// 감자: 손 녹화 · 실제로 돈 판 · 둘러본 판의 월드 화면 239장을 통째로 훑어 진짜 감자 13곳은 다 1.00 (누른 칸의 덮개 아래 0.77),
+    /// 그 밖에 가장 높게 걸린 것이 0.53 (큰 버섯의 갓) · 벼는 0.3 도 안 됐다.
+    /// 새알 · 정제 광석과 다른 나라의 재료는 아직 화면에서 본 적이 없어서 그림이 없다.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Potato" };
+
+    /// <summary>이 재료를 그림으로 찾을 수 있나.</summary>
+    public static bool Knows(string item) => Verified.Contains(item);
+
+    private const byte KeyR = 255, KeyG = 0, KeyB = 255;
+
+    private readonly int[] _dx, _dy;
+    private readonly byte[] _r, _g, _b;
+    private readonly int[] _coarse;
+
+    public string Name { get; }
+    public int Width { get; }
+    public int Height { get; }
+
+    /// <summary>재료인 점의 수.</summary>
+    public int Points => _dx.Length;
+
+    public NodeSprite(string name, Picture image)
+    {
+        Name = name;
+        Width = image.Width;
+        Height = image.Height;
+        var dx = new List<int>();
+        var dy = new List<int>();
+        var r = new List<byte>();
+        var g = new List<byte>();
+        var b = new List<byte>();
+        for (int y = 0; y < image.Height; y++)
+            for (int x = 0; x < image.Width; x++)
+            {
+                int o = (y * image.Width + x) * 3;
+                if (image.Rgb[o] == KeyR && image.Rgb[o + 1] == KeyG && image.Rgb[o + 2] == KeyB) continue;
+                dx.Add(x - image.Width / 2);
+                dy.Add(y - image.Height / 2);
+                r.Add(image.Rgb[o]);
+                g.Add(image.Rgb[o + 1]);
+                b.Add(image.Rgb[o + 2]);
+            }
+        if (dx.Count < 200) throw new ArgumentException($"재료 그림 {name}: 재료인 점이 너무 적어요 ({dx.Count}).");
+        (_dx, _dy, _r, _g, _b) = ([.. dx], [.. dy], [.. r], [.. g], [.. b]);
+        // 거칠게 볼 때 쓰는 점 (일곱 점마다 하나)
+        _coarse = [.. Enumerable.Range(0, _dx.Length).Where(i => i % 7 == 0)];
+    }
+
+    /// <summary>(cx, cy) 둘레에서 이 그림이 가장 잘 맞는 자리. 화면 밖에 걸리면 빈 값.</summary>
+    public SpriteHit Probe(Picture frame, int cx, int cy, int reach = Reach)
+    {
+        int halfW = Width / 2 + 1, halfH = Height / 2 + 1;
+        if (cx - reach - halfW < 0 || cy - reach - halfH < 0 || cx + reach + halfW >= frame.Width || cy + reach + halfH >= frame.Height) return default;
+
+        // 1) 두 점 간격으로 거칠게 — 가장 나은 몇 곳만 남긴다
+        Span<(int Score, int X, int Y)> top = stackalloc (int, int, int)[4];
+        for (int oy = -reach; oy <= reach; oy += 2)
+            for (int ox = -reach; ox <= reach; ox += 2)
+            {
+                int score = Count(frame, cx + ox, cy + oy, _coarse);
+                for (int i = 0; i < top.Length; i++)
+                {
+                    if (score <= top[i].Score) continue;
+                    for (int j = top.Length - 1; j > i; j--) top[j] = top[j - 1];
+                    top[i] = (score, cx + ox, cy + oy);
+                    break;
+                }
+            }
+
+        // 2) 남은 곳의 둘레 한 점까지 모든 점으로
+        var best = default(SpriteHit);
+        foreach (var (score, x0, y0) in top)
+        {
+            if (score == 0) continue;
+            for (int oy = -1; oy <= 1; oy++)
+                for (int ox = -1; ox <= 1; ox++)
+                {
+                    double share = Count(frame, x0 + ox, y0 + oy, null) / (double)_dx.Length;
+                    if (share > best.Share) best = new SpriteHit(x0 + ox, y0 + oy, share);
+                }
+        }
+        return best;
+    }
+
+    private int Count(Picture frame, int x0, int y0, int[]? only)
+    {
+        int hit = 0, n = only?.Length ?? _dx.Length;
+        byte[] rgb = frame.Rgb;
+        for (int k = 0; k < n; k++)
+        {
+            int i = only is null ? k : only[k];
+            int o = ((y0 + _dy[i]) * frame.Width + x0 + _dx[i]) * 3;
+            if (Math.Abs(rgb[o] - _r[i]) <= Tolerance && Math.Abs(rgb[o + 1] - _g[i]) <= Tolerance && Math.Abs(rgb[o + 2] - _b[i]) <= Tolerance) hit++;
+        }
+        return hit;
+    }
+
+    /// <summary>재료 이름(자료의 영어 이름)으로 그림 파일 이름을: "Bird Egg" → "bird-egg".</summary>
+    public static string FileName(string item) =>
+        new string([.. item.Trim().ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')]).Trim('-');
+
+    /// <summary>자료 폴더(data)의 재료 그림 (gather/nodes/*.png). 못 읽으면 빈 것과 까닭.</summary>
+    public static (IReadOnlyDictionary<string, NodeSprite> Sprites, string Problem) Load(string dataDir)
+    {
+        try
+        {
+            return (LoadAll(Path.Combine(dataDir, "gather", "nodes")), "");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            return (None, e.Message);
+        }
+    }
+
+    public static readonly IReadOnlyDictionary<string, NodeSprite> None = new Dictionary<string, NodeSprite>();
+
+    /// <summary>이 재료의 그림 (없으면 null).</summary>
+    public static NodeSprite? Of(IReadOnlyDictionary<string, NodeSprite> sprites, string item) => sprites.GetValueOrDefault(FileName(item));
+
+    /// <summary>폴더의 재료 그림을 모두 읽는다 (파일 이름 = 재료 이름). 폴더가 없으면 빈 것.</summary>
+    public static IReadOnlyDictionary<string, NodeSprite> LoadAll(string dir)
+    {
+        var all = new Dictionary<string, NodeSprite>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(dir)) return all;
+        foreach (string file in Directory.GetFiles(dir, "*.png").OrderBy(f => f, StringComparer.Ordinal))
+        {
+            string name = Path.GetFileNameWithoutExtension(file);
+            all[name] = new NodeSprite(name, Picture.Load(file));
+        }
+        return all;
+    }
+}

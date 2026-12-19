@@ -62,7 +62,7 @@ internal static class GatherCommand
     private static string Shown((int X, int Y)? at) => at is { } p ? $"({p.X},{p.Y})" : "(?)";
 
     /// <summary>
-    /// sxs-cli gather --data data --map gathermap.json [--kingdom 11] [--kinds rare,epic] [--spots 3] [--have rare:5] [--only "25,124;70,79"] [--keep 폴더] [--press yes] [--seconds 600]
+    /// sxs-cli gather --data data --map gathermap.json [--kingdom 11] [--kinds rare,epic] [--spots 3] [--have rare:5] [--only "25,124;70,79"] [--keep 폴더] [--tour yes] [--press yes] [--seconds 600]
     ///   월드 화면(맵 탐색)이나 그 큰 지도를 띄워 둔 채로 부른다. **기본은 안 누른다** — 지금 화면을 읽고 처음 누를 것만 적는다.
     ///   --press yes 를 줘야 누른다 (자기야가 볼 때만). 누르는 것은 미니맵 · 큰 지도의 자리 · 「&lt;」 · 재료뿐.
     ///   --kinds: 캘 등급 (rare · epic · legendary · refined · gem · 기본 rare,epic) · --spots: 들를 자리 수 · --have: 오늘 이미 캔 수 · --only: 이 표시 자리만 (게임 좌표).
@@ -116,7 +116,13 @@ internal static class GatherCommand
         if (plan.Count == 0) return 0;
 
         // --keep 폴더: 헷갈린 장면(빈 자리 · 재료로 본 화면 · 멈춘 화면)을 거기에 남긴다 (창과 같은 것 · 가장 새것 200장)
-        var shots = a.Get("keep") is { } keep ? new GatherShots(Path.GetFullPath(keep), () => DateTime.Now, 200) : null;
+        var shots = a.Get("keep") is { } keep ? new GatherShots(Path.GetFullPath(keep), () => DateTime.Now, 1000) : null;
+        // --tour yes: 자리마다 화면만 옮겨 세 장씩 남기고 재료는 누르지 않는다 (--keep 과 같이 쓴다)
+        bool tour = a.Get("tour") == "yes";
+        if (tour && shots is null) throw new ArgumentException("--tour 는 --keep 폴더와 같이 써요.");
+        var (sprites, spriteProblem) = NodeSprite.Load(Path.GetFullPath(a.Need("data")));
+        if (spriteProblem.Length > 0) s.Say($"재료 그림을 못 읽었어요 — {spriteProblem}");
+        else s.Say($"재료 그림 {sprites.Count}장 ({string.Join(" · ", sprites.Keys)}) — 그림이 없는 재료는 파란 빛(영웅 등급)만 눌러요");
         var runner = new GatherRunner(new GatherParts
         {
             Emulator = press ? s.Emulator : new DryEmulator(s.Emulator, s.Say),
@@ -129,6 +135,8 @@ internal static class GatherCommand
             WorldMark = mark,
             Press = press,
             Keep = shots is null ? null : shots.Keep,
+            Tour = tour,
+            Sprites = sprites,
         });
         var result = runner.RunAsync(plan, room).GetAwaiter().GetResult();
         if (shots is { Saved: > 0 }) s.Say($"장면 {shots.Saved}장을 남겼어요 — {shots.Dir}");
@@ -147,6 +155,41 @@ internal static class GatherCommand
             var p = at.Split(',').Select(int.Parse).ToArray();
             var hit = NodeFinder.Probe(frame, p[0], p[1]);
             Console.WriteLine($"({p[0]},{p[1]}) {hit.Light switch { NodeLight.Blue => "파란빛", NodeLight.White => "흰빛", _ => "아님" }} 빛={hit.Hits} 흰={hit.White} 파랑={hit.Blue} 이어진={hit.Longest} 자리=({hit.X},{hit.Y}) R={hit.Radius}");
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// sxs-cli gather-sprites --shots 폴더 --nodes data\gather\nodes [--min 0.5] — 저장 화면을 통째로 훑어 재료 그림이 맞는 곳을 적는다
+    /// (재료 그림을 맞춰 볼 때 — 진짜 재료에서 얼마나 맞고 다른 것에서 얼마나 걸리는지).
+    /// </summary>
+    public static int Sprites(Args a)
+    {
+        var sprites = NodeSprite.LoadAll(Path.GetFullPath(a.Need("nodes")));
+        double min = double.Parse(a.Get("min") ?? "0.5", System.Globalization.CultureInfo.InvariantCulture);
+        Console.WriteLine($"재료 그림 {sprites.Count}장: {string.Join(" · ", sprites.Values.Select(s => $"{s.Name}({s.Width}x{s.Height} · {s.Points}점)"))}");
+        int step = NodeSprite.Reach * 2 - 8;
+        foreach (var (file, rel) in OcrCommands.Frames(Path.GetFullPath(a.Need("shots")), a.Get("only")))
+        {
+            if (OcrCommands.TryLoad(file) is not { Width: ShopLayouts.ScreenWidth, Height: ShopLayouts.ScreenHeight } frame) continue;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var found = new List<string>();
+            foreach (var sprite in sprites.Values)
+            {
+                var hits = new List<SpriteHit>();
+                for (int y = 300; y <= 1300; y += step)
+                    for (int x = 80; x <= 820; x += step)
+                    {
+                        var hit = sprite.Probe(frame, x, y);
+                        if (hit.Share < min) continue;
+                        // 같은 것을 이웃한 두 점에서 찾으면 더 잘 맞은 쪽을 남긴다
+                        int same = hits.FindIndex(h => Math.Abs(h.X - hit.X) <= 12 && Math.Abs(h.Y - hit.Y) <= 12);
+                        if (same < 0) hits.Add(hit);
+                        else if (hit.Share > hits[same].Share) hits[same] = hit;
+                    }
+                found.AddRange(hits.OrderByDescending(h => h.Share).Select(h => $"{sprite.Name}@({h.X},{h.Y})={h.Share:0.00}"));
+            }
+            Console.WriteLine($"{rel} {(found.Count == 0 ? "-" : string.Join(" ", found))} {watch.ElapsedMilliseconds}ms");
         }
         return 0;
     }
