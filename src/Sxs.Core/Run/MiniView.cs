@@ -1,7 +1,7 @@
 namespace Sxs.Core.Run;
 
 /// <summary>작은 창(최소화했을 때 맨 위에 뜨는 것)에 보이는 것 전부.</summary>
-/// <param name="Homework">아이콘: 숙제(달력) · 아니면 던전(문).</param>
+/// <param name="Homework">아이콘: 숙제 · 자동 채집(달력) · 아니면 던전(문).</param>
 /// <param name="Stop">단추가 「멈추기」 인가 (아니면 「시작하기」).</param>
 /// <param name="CanPress">단추를 누를 수 있나.</param>
 public sealed record MiniView(ViewTone Tone, bool Homework, string Title, string Sub, bool Stop, bool CanPress)
@@ -17,13 +17,14 @@ public static class MiniViews
     public static MiniView Of(MacroSnapshot s, DungeonView view, string picked, bool ready)
     {
         string last = s.Lines.Count > 0 ? DungeonViews.Message(s.Lines[^1]) : "";
-        bool homework = s.Kind == MacroKind.Homework;
+        bool homework = s.Kind != MacroKind.Dungeon;
+        bool gather = s.Kind == MacroKind.Gather;
         string count = $"{view.Cycles}바퀴 · {view.Elapsed}";
 
         if (s.Running)
         {
             if (s.StopAsked) return new(ViewTone.Warn, homework, "멈추는 중이에요", "지금 하던 동작만 끝내고 멈춰요", true, false);
-            if (homework) return new(ViewTone.Run, true, "숙제 사는 중이에요", last, true, true);
+            if (homework) return new(ViewTone.Run, true, gather ? "재료 캐는 중이에요" : "숙제 사는 중이에요", last, true, true);
             return view.Tone == ViewTone.Break
                 ? new(ViewTone.Break, false, "쉬는 중이에요", $"{view.BreakValue} 뒤에 이어서 해요 · {view.Cycles}바퀴", true, true)
                 : new(view.Tone, false, view.Title, count, true, true);
@@ -31,7 +32,7 @@ public static class MiniViews
         if (view.Title != DungeonViews.ReadyTitle)
             return new(view.Tone, false, view.Title, view is { Tone: ViewTone.Stop, Title: DungeonViews.EndedTitle } ? count : view.Sub, false, ready);
         return homework && s.Runs > 0
-            ? new(ViewTone.Stop, true, "숙제 사기가 끝났어요", last, false, ready)
+            ? new(ViewTone.Stop, true, gather ? "자동 채집이 끝났어요" : "숙제 사기가 끝났어요", last, false, ready)
             : new(ViewTone.Stop, false, "멈춰 있어요", picked, false, ready);
     }
 }

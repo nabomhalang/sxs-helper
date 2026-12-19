@@ -9,8 +9,10 @@ public readonly record struct NodeHit(int X, int Y, int Radius, int Hits, int Wh
     /// 재료로 치는 기준: 빛이 스무 칸 넘게 보이고, 그중 열 칸(50도) 넘게 이어져 있다.
     /// 파란 빛은 다른 것에 거의 안 걸리므로(실제 화면의 빈 칸 · 나무 · 바위에서 많아야 2칸) 열두 칸 · 이어진 여섯 칸이면 된다 —
     /// 빛이 돌다가 재료 그림에 반쯤 가린 순간에도 놓치지 않게.
+    /// 빛이 한 바퀴를 거의 다 돌면 재료가 아니다 — 방금 누른 자리에 잠깐 뜨는 노란 동그라미가 그렇다 (72칸 중 71칸). 재료의 빛은 많아야 33칸이었다.
     /// </summary>
-    public bool IsNode => (Hits >= NodeFinder.MinHits && Longest >= NodeFinder.MinLongest) || (Blue >= NodeFinder.MinBlue && Longest >= NodeFinder.MinBlueLongest);
+    public bool IsNode => Hits <= NodeFinder.MaxHits
+        && ((Hits >= NodeFinder.MinHits && Longest >= NodeFinder.MinLongest) || (Blue >= NodeFinder.MinBlue && Longest >= NodeFinder.MinBlueLongest));
 }
 
 /// <summary>
@@ -20,7 +22,7 @@ public readonly record struct NodeHit(int X, int Y, int Radius, int Hits, int Wh
 /// </summary>
 public static class NodeFinder
 {
-    public const int MinHits = 20, MinLongest = 10, MinBlue = 12, MinBlueLongest = 6;
+    public const int MinHits = 20, MinLongest = 10, MinBlue = 12, MinBlueLongest = 6, MaxHits = 50;
 
     /// <summary>칸 가운데를 잘못 짚은 만큼(±16점) 옮겨 가며 본다.</summary>
     public const int Reach = 16;

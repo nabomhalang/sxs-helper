@@ -19,6 +19,21 @@ public static class GatherNames
         _ => (kingdom.Name, kingdom.Name),
     };
 
+    /// <summary>우리가 이름을 아는 나라들 (게임 화면의 「숲의 나라 16 (25, 125)」 에 적히는 말).</summary>
+    public static readonly IReadOnlyList<string> KnownKingdoms = ["숲의 나라", "바위의 나라", "안개의 나라", "비늘의 나라", "바람의 나라", "하파디", "이그니스"];
+
+    /// <summary>
+    /// 화면에서 읽은 글(여러 번 읽은 것)에 **다른** 나라 이름이 적혀 있으면 그 이름. 이 나라 이름이 읽혔거나 아무 나라도 못 읽었으면 null.
+    /// </summary>
+    public static string? OtherKingdom(IEnumerable<string> texts, GatherKingdom kingdom)
+    {
+        static string Squeeze(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+        var read = texts.Select(Squeeze).ToList();
+        string mine = Squeeze(Kingdom(kingdom).Full);
+        if (read.Any(t => t.Contains(mine, StringComparison.Ordinal))) return null;
+        return KnownKingdoms.FirstOrDefault(name => Squeeze(name) != mine && read.Any(t => t.Contains(Squeeze(name), StringComparison.Ordinal)));
+    }
+
     /// <summary>구역 이름: 「Verdantglade XVII」 → 「숲의 나라 17」.</summary>
     public static string Area(GatherKingdom kingdom, int area) =>
         AreaNumber(kingdom, area) is { } n ? $"{Kingdom(kingdom).Full} {n}" : kingdom.Areas[area];

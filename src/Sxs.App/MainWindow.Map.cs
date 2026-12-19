@@ -7,7 +7,9 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Sxs.Core;
+using Sxs.Core.Gather;
 using Sxs.Core.Maps;
+using Sxs.Core.Run;
 
 namespace Sxs.App;
 
@@ -40,6 +42,12 @@ public partial class MainWindow
         GatherOut.Click += (_, _) => _board.ZoomStep(closer: false);
         GatherFit.Click += (_, _) => _board.Fit();
         GatherWhole.Click += (_, _) => FocusArea(-1);
+        GatherAutoGo.Click += (_, _) => PressGatherAuto();
+        GatherAutoCancel.Click += (_, _) =>
+        {
+            _gaConfirm = false;
+            RenderGatherAuto(_host.Snapshot());
+        };
         foreach (var kind in GatherViews.ReadOff(_settings.GatherOff)) _board.Turn(kind, false);
         if (_gather is null) return;
         _gatherCanvas = new GatherCanvas(_board, _gather.Icon);
@@ -197,6 +205,91 @@ public partial class MainWindow
             GatherAreas.Children.Add(row);
         }
         RenderGatherTip();
+        // 고른 것(나라 · 재료 · 구역)이 바뀌면 묻던 것 · 지난 결과는 접는다
+        _gaConfirm = false;
+        _gaLastFresh = false;
+        RenderGatherAuto(_host.Snapshot());
+    }
+
+    // ───── 자동 채집 카드 ─────
+
+    private bool _gaConfirm;                 // 「시작하기」 를 한 번 눌러 묻는 중
+    private GatherLast? _gaLast;             // 지난번 자동 채집이 끝난 모습
+    private bool _gaLastFresh;               // 그 결과를 아직 보여 줄 때인가 (고른 것을 바꾸면 접는다)
+    private GatherCard? _gaCard;
+    private long _gaPressedAt;               // 큰 단추를 마지막으로 받은 때 — 두 번 누르기(더블 클릭)가 확인을 건너뛰지 않게
+    private bool _gaScripted;                // 창 없이 점검하는 중 (연달아 눌러도 받는다)
+
+    /// <summary>지도에 지금 보이는 자리 중 대신 캘 자리 (켜 둔 식재료 · 고른 구역).</summary>
+    private IReadOnlyList<GatherTarget> GatherSpots() =>
+        _board.Kingdom is { } kingdom ? GatherAutoViews.Spots(kingdom, _board.IsOn, _board.Area) : [];
+
+    /// <summary>큰 단추: 「시작하기」 → 확인 · 「채집 시작」 → 켬 · 「멈추기」 → 멈춰 달라고.</summary>
+    private void PressGatherAuto()
+    {
+        if (_gaCard is not { PrimaryEnabled: true } card) return;
+        long now = Environment.TickCount64;
+        if (!_gaScripted && now - _gaPressedAt < 600) return;
+        _gaPressedAt = now;
+        if (card.PrimaryStop)
+        {
+            _host.Stop();
+            return;
+        }
+        if (card.State == "confirm")
+        {
+            StartGather();
+            return;
+        }
+        _gaConfirm = true;
+        RenderGatherAuto(_host.Snapshot());
+    }
+
+    private void StartGather()
+    {
+        _gaConfirm = false;
+        _gaLastFresh = false;
+        if (_board.Kingdom is not { } kingdom) return;
+        var spots = GatherSpots();
+        var room = GatherAutoViews.Room(kingdom, spots);
+        _notice = null;
+        var (files, settings) = (_files, _settings);
+        bool press = !LookOnly;
+        _host.StartGather(hooks => Macros.Gather(files, settings, hooks, kingdom, spots, room, press));
+        RenderMacro();
+    }
+
+    /// <summary>손잡이가 방금 자동 채집을 끝냈을 때 (RenderMacro 가 부른다): 결과를 들고 있는다 (던전을 켜면 손잡이 쪽은 지워지므로).</summary>
+    private void KeepGatherResult(MacroSnapshot s)
+    {
+        _gaLast = new GatherLast(s.Gather, s.Problem, Clock());
+        _gaLastFresh = true;
+    }
+
+    /// <summary>카드를 지금 모습으로 (고른 것 · 손잡이가 바뀔 때마다).</summary>
+    private void RenderGatherAuto(MacroSnapshot s)
+    {
+        var kingdom = _board.Kingdom;
+        string area = kingdom is not null && _board.Area >= 0 ? GatherNames.Area(kingdom, _board.Area) : "";
+        var card = GatherAutoViews.Build(kingdom, GatherSpots(), area, s, _host.CanRunGather, _gaConfirm, _gaLast, _gaLastFresh);
+        _gaCard = card;
+        GatherAutoDot.Fill = (Brush)FindResource(card.Tone switch
+        {
+            ViewTone.Run => "Green",
+            ViewTone.Break => "AccentText",
+            ViewTone.Warn => "Orange",
+            _ => "Gray",
+        });
+        GatherAutoPill.Text = card.Pill;
+        GatherAutoTitle.Text = card.Title;
+        GatherAutoTitle.ToolTip = card.Title;
+        GatherAutoSub.Text = card.Sub;
+        GatherAutoSub.ToolTip = card.Sub.Length > 0 ? card.Sub : null;
+        GatherAutoSub.Visibility = Seen(card.Sub.Length > 0);
+        GatherAutoGo.Content = card.Primary;
+        GatherAutoGo.Style = (Style)FindResource(card.PrimaryStop ? "BtnStop" : "BtnPri");
+        GatherAutoGo.IsEnabled = card.PrimaryEnabled;
+        GatherAutoCancel.Visibility = Seen(card.ShowCancel);
     }
 
     /// <summary>가리킨 채집 자리의 설명을 그 옆에 (지도 밖으로 안 나가게).</summary>
@@ -218,7 +311,9 @@ public partial class MainWindow
         $"kingdoms={(GatherKingdomBox.Visibility == Visibility.Visible ? GatherKingdoms.Children.Count : 0)} head=[{Korean.Plain(GatherTitle.Text)} · {Korean.Plain(GatherCount.Text)}] whole={GatherWhole.Visibility == Visibility.Visible} " +
         $"layers=[{string.Join(",", GatherLayers.Children.OfType<CheckBox>().Select(b => b.Tag + (b.IsChecked == true ? "+" : "-")))}] areas={GatherAreas.Children.Count} " +
         $"tip=[{(GatherTip.Visibility == Visibility.Visible ? Korean.Plain(GatherTipTitle.Text) : "")}] reload={MapReloadBtn.IsEnabled} foot=[{Korean.Plain(GatherFoot.Text).Split('\n')[0]}] " +
-        $"saved={_settings.GatherKingdom}/{_settings.GatherOff} title={PageTitle.Text} sub={Korean.Plain(SubTitle.Text)}";
+        $"saved={_settings.GatherKingdom}/{_settings.GatherOff} title={PageTitle.Text} sub={Korean.Plain(SubTitle.Text)} " +
+        $"auto=[{_gaCard?.State}|{GatherAutoPill.Text}|{Korean.Plain(GatherAutoTitle.Text)}|{GatherAutoGo.Content}:{GatherAutoGo.IsEnabled}|cancel={GatherAutoCancel.Visibility == Visibility.Visible}] " +
+        $"autoSub=[{(GatherAutoSub.Visibility == Visibility.Visible ? Korean.Plain(GatherAutoSub.Text) : "")}]";
 
     /// <summary>지도를 보는 자리 (끌기 · 휠이 먹었나 볼 때).</summary>
     internal string DescribeBoard() => _board.Describe();
@@ -226,7 +321,7 @@ public partial class MainWindow
     /// <summary>지도 칸 (화면 좌표 · 창을 진짜로 띄웠을 때).</summary>
     internal Rect GatherOnScreen() => new(GatherSlot.PointToScreen(new Point()), GatherSlot.PointToScreen(new Point(GatherSlot.ActualWidth, GatherSlot.ActualHeight)));
 
-    /// <summary>창 없이 시험할 때: kingdom:14 · layer:rare · area:많은 차례 · tap:그 구역 · hover(첫 자리) · in · out · fit · whole.</summary>
+    /// <summary>창 없이 시험할 때: kingdom:14 · layer:rare · area:많은 차례 · tap:그 구역 · hover(첫 자리) · in · out · fit · whole · auto(자동 채집의 큰 단추) · auto-cancel.</summary>
     internal void PressGather(string what)
     {
         var click = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
@@ -249,6 +344,20 @@ public partial class MainWindow
             case ["out"]: GatherOut.RaiseEvent(click); break;
             case ["fit"]: GatherFit.RaiseEvent(click); break;
             case ["whole"]: GatherWhole.RaiseEvent(click); break;
+            case ["auto"]:
+                _gaScripted = true;
+                try
+                {
+                    if (GatherAutoGo.IsEnabled) GatherAutoGo.RaiseEvent(click);
+                }
+                finally
+                {
+                    _gaScripted = false;
+                }
+                break;
+            case ["auto-cancel"]:
+                if (GatherAutoCancel.Visibility == Visibility.Visible) GatherAutoCancel.RaiseEvent(click);
+                break;
             default: throw new ArgumentException("모르는 단추: " + what);
         }
     }

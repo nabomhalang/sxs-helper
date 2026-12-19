@@ -110,7 +110,7 @@ public static class HomeworkAutoViews
             : anyOn ? "고른 숙제의 횟수가 0이거나 길드를 껐어요" : "아래에서 대신 할 숙제를 체크해요";
         string readyTitle = $"고른 숙제 {requests.Count}개 · 최대 {HomeworkPlan.Luna(Cost(table, s, requests))}";
         if (snap.Running)
-            return Card("blocked", ViewTone.Stop, "멈춰 있어요", requests.Count > 0 ? readyTitle : noneTitle, "던전 매크로가 멈춘 뒤에 할 수 있어요");
+            return Card("blocked", ViewTone.Stop, "멈춰 있어요", requests.Count > 0 ? readyTitle : noneTitle, snap.Kind == MacroKind.Gather ? "자동 채집이 멈춘 뒤에 할 수 있어요" : "던전 매크로가 멈춘 뒤에 할 수 있어요");
         if (confirming is { Count: > 0 })
             // 루나는 맨 앞 (설명이 길어 잘려도 얼마인지는 보이게)
         {

@@ -165,7 +165,9 @@ internal static partial class Headless
         using var hold = new ManualResetEventSlim();
         // --map-screen notice: 화면 지도에서 그 화면이 「지금 화면」 인 모습 (도는 중이면 매크로가 그 화면을 본 것처럼)
         string mapScreen = Value(args, "--map-screen") ?? "";
-        var host = DemoHost(macro, files, hold, mapScreen, hw);
+        // 자동 채집 그림 (--gather …,gather:auto,gather:auto): 「auto-hold」 가 있으면 캐는 중인 채로 붙잡아 둔다 (아니면 가짜 채집이 바로 끝난다)
+        using var gaHold = new ManualResetEventSlim(!(Value(args, "--gather") ?? "").Contains("auto-hold", StringComparison.Ordinal));
+        var host = DemoHost(macro, files, hold, mapScreen, hw, gaHold: gaHold);
         var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
         // 블랙리스트 · 최근 만난 사람은 지어낸 이름으로 (진짜 장부는 안 읽는다)
         var people = DemoPeople(Path.Combine(temp, "people"));
@@ -247,6 +249,13 @@ internal static partial class Headless
                 Pump(TimeSpan.FromMilliseconds(150), () => false);
                 root.UpdateLayout();
             }
+            // 자동 채집을 켰으면: 붙잡아 둔 판은 기록이 나올 때까지 · 아니면 끝날 때까지
+            if (host.Snapshot().Kind == MacroKind.Gather)
+            {
+                Pump(TimeSpan.FromSeconds(3), () => gaHold.IsSet ? !host.Running : host.Snapshot().Lines.Count >= 2);
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+                root.UpdateLayout();
+            }
         }
         if (page == "map")
         {
@@ -262,6 +271,7 @@ internal static partial class Headless
         using (var file = File.Create(path)) encoder.Save(file);
 
         hold.Set();
+        gaHold.Set();
         host.Idle.Wait(TimeSpan.FromSeconds(5));
         try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
         Say($"rendered {page} macro={macro} state={state}{(hw.Length > 0 ? " hw=" + hw : "")} {bitmap.PixelWidth}x{bitmap.PixelHeight} font={FontOf(window)}");
@@ -277,7 +287,7 @@ internal static partial class Headless
     /// </summary>
     /// <param name="hw">가짜 숙제 사기가 끝나는 모습: done · stopped · warn (running · stopping 은 hold 까지 붙잡아 둠).</param>
     /// <param name="hwHold">주면 숙제 사기가 이것을 기다렸다 끝난다 (단추 시험에서 「사는 중」 을 볼 때).</param>
-    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null)
+    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null, ManualResetEventSlim? gaHold = null)
     {
         var start = DateTime.Now.AddMinutes(-83).AddSeconds(-12);
         var reached = new ManualResetEventSlim();
@@ -356,7 +366,8 @@ internal static partial class Headless
             return Task.FromResult(new HomeworkRun(HomeworkResult.Ran, bought, []));
         }
 
-        var host = new MacroHost(Play, homework: Buy);
+        // 자동 채집도 가짜: 두 줄 적고, gaHold 가 풀리면 감자 여덟 개를 캔 것으로 끝낸다
+        var host = new MacroHost(Play, homework: Buy, gather: (r, ct) => Task.FromResult(DemoGather.Dig(r, () => gaHold?.Wait(ct))));
         if (macro is "idle" or "nodata" || files.Data is null) return host;
         var emulator = Macros.Emulator(new AppSettings());
         host.Start(hooks => new LiveRequest
@@ -505,7 +516,8 @@ internal static partial class Headless
         var files = GameFiles.Load();
         using var hold = new ManualResetEventSlim();
         using var hwHold = new ManualResetEventSlim();
-        var host = DemoHost("running", files, hold, hwHold: hwHold);
+        using var gaHold = new ManualResetEventSlim();
+        var host = DemoHost("running", files, hold, hwHold: hwHold, gaHold: gaHold);
         var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
         var people = DemoPeople(Path.Combine(temp, "people"));
         var site = new DemoGather { Hold = new() };
@@ -827,6 +839,36 @@ internal static partial class Headless
                 Hw("auto-off", "pick:arena_ticket", ",arena_ticket:False,guild_donate:False", "card=none", "go=시작하기:False", "cardTitle=[할 숙제를 골라 주세요]");
             }
 
+            // 자동 채집 카드: 고른 자리 → 확인 → 캐는 중(던전 띠에도) → 결과 → 고른 것을 바꾸면 접힘
+            foreach (var (what, press, want) in DemoGather.AutoScript)
+            {
+                string seen;
+                if (press.StartsWith("page:", StringComparison.Ordinal))
+                {
+                    window.Press(press[5..]);
+                    Pump(TimeSpan.FromMilliseconds(100), () => false);
+                    seen = window.Describe();
+                    window.Press("map");
+                }
+                else
+                {
+                    if (press == "wait:running")
+                    {
+                        window.Press("gather:auto");
+                        Pump(TimeSpan.FromSeconds(3), () => host.Snapshot() is { Running: true, Kind: MacroKind.Gather, Lines: [.., var last] } && last.Contains("칸에 보여요", StringComparison.Ordinal));
+                    }
+                    else if (press == "wait:done")
+                    {
+                        gaHold.Set();
+                        Pump(TimeSpan.FromSeconds(5), () => !host.Running);
+                    }
+                    else window.Press(press);
+                    Pump(TimeSpan.FromMilliseconds(150), () => false);
+                    seen = window.DescribeMapSite();
+                }
+                Check(what, seen, want);
+            }
+
             // 장부 자체가 그렇게 바뀌었나
             string names = string.Join(",", people.Black().Select(p => p.Name.Length > 0 ? p.Name : "(그림만)"));
             bool ledger = names == "꿀떡,(그림만),식혜,유자차,단팥죽";
@@ -839,6 +881,7 @@ internal static partial class Headless
         {
             hold.Set();
             hwHold.Set();
+            gaHold.Set();
             host.Idle.Wait(TimeSpan.FromSeconds(5));
             window.Close();
             try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
