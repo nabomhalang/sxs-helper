@@ -47,7 +47,7 @@ internal static class GatherCommand
             }
             if (reader is null)
             {
-                Console.WriteLine($"{rel} 지도 아님");
+                Console.WriteLine($"{rel} 지도 아님 ({BigMap.Explain(frame, kingdom)})");
                 continue;
             }
             worlds++;
@@ -62,7 +62,7 @@ internal static class GatherCommand
     private static string Shown((int X, int Y)? at) => at is { } p ? $"({p.X},{p.Y})" : "(?)";
 
     /// <summary>
-    /// sxs-cli gather --data data --map gathermap.json [--kingdom 11] [--kinds rare,epic] [--spots 3] [--have rare:5] [--only "25,124;70,79"] [--press yes] [--seconds 600]
+    /// sxs-cli gather --data data --map gathermap.json [--kingdom 11] [--kinds rare,epic] [--spots 3] [--have rare:5] [--only "25,124;70,79"] [--keep 폴더] [--press yes] [--seconds 600]
     ///   월드 화면(맵 탐색)이나 그 큰 지도를 띄워 둔 채로 부른다. **기본은 안 누른다** — 지금 화면을 읽고 처음 누를 것만 적는다.
     ///   --press yes 를 줘야 누른다 (자기야가 볼 때만). 누르는 것은 미니맵 · 큰 지도의 자리 · 「&lt;」 · 재료뿐.
     ///   --kinds: 캘 등급 (rare · epic · legendary · refined · gem · 기본 rare,epic) · --spots: 들를 자리 수 · --have: 오늘 이미 캔 수 · --only: 이 표시 자리만 (게임 좌표).
@@ -115,6 +115,8 @@ internal static class GatherCommand
         s.Say($"{GatherNames.Kingdom(kingdom).Full} · 들를 자리 {plan.Count}곳 · 남은 한도 {string.Join(" · ", room.Select(r => $"{r.Key} {r.Value}"))}");
         if (plan.Count == 0) return 0;
 
+        // --keep 폴더: 헷갈린 장면(빈 자리 · 재료로 본 화면 · 멈춘 화면)을 거기에 남긴다 (창과 같은 것 · 가장 새것 200장)
+        var shots = a.Get("keep") is { } keep ? new GatherShots(Path.GetFullPath(keep), () => DateTime.Now, 200) : null;
         var runner = new GatherRunner(new GatherParts
         {
             Emulator = press ? s.Emulator : new DryEmulator(s.Emulator, s.Say),
@@ -126,8 +128,10 @@ internal static class GatherCommand
             Kingdom = kingdom,
             WorldMark = mark,
             Press = press,
+            Keep = shots is null ? null : shots.Keep,
         });
         var result = runner.RunAsync(plan, room).GetAwaiter().GetResult();
+        if (shots is { Saved: > 0 }) s.Say($"장면 {shots.Saved}장을 남겼어요 — {shots.Dir}");
         s.Say($"끝: {result.End}{(result.Why.Length > 0 ? " — " + result.Why : "")} · 들른 자리 {result.Visited} · 빈 자리 {result.Empty} · 캔 것 {result.Got.Count} ({string.Join(" · ", result.Got.Select(g => $"{g.Item}x{g.Count}"))})");
         return result.End is GatherEnd.Done or GatherEnd.LookOnly or GatherEnd.Stopped ? 0 : 1;
     }
