@@ -138,6 +138,7 @@ internal static class Macros
             Say = message => hooks.Log.Line(clock.Now, message),
             StopRequested = hooks.StopRequested,
             Press = press,
+            Shots = new GatherShots(AppPaths.GatherShotsDir, () => clock.Now),
         };
     }
 

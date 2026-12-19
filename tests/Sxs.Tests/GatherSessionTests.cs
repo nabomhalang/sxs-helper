@@ -166,7 +166,8 @@ public sealed class GatherSessionTests
         var layer = new GatherLayer(GatherKind.Rare, "Potato", null, 240, 420, 20, [], [], []);
         return new GatherKingdom(11, "Verdantglade", 100, 100, new char[100 * 100], new short[100 * 100], ["Verdantglade I", "Verdantglade II"],
             [layer with { Spots = [new GatherSpot(10, 10, 0), new GatherSpot(20, 10, 0), new GatherSpot(50, 50, 1)] },
-             layer with { Kind = GatherKind.Epic, Name = "Rounberry", Daily = 10, Spots = [new GatherSpot(14, 12, 1)] },
+             layer with { Kind = GatherKind.Epic, Name = "Rounberry", Daily = 10, Spots = [new GatherSpot(14, 12, 1), new GatherSpot(40, 40, 0)] },
+             layer with { Kind = GatherKind.Legendary, Name = "Bird Egg", Daily = 5, Spots = [new GatherSpot(60, 60, 0)] },
              layer with { Kind = GatherKind.Refined, Name = "Refined Ore", Daily = 4, Spots = [new GatherSpot(30, 30, 0)] },
              layer with { Kind = GatherKind.Gem, Name = "Mine", Daily = 5, Spots = [new GatherSpot(13, 12, 0)] }]) { Origin = (0, 0) };
     }
@@ -179,14 +180,15 @@ public sealed class GatherSessionTests
     {
         var kingdom = Shown();
         var all = GatherAutoViews.Spots(kingdom, _ => true, -1);
-        Assert.Equal(4, all.Count);                                                    // 광석 · 보석은 안 캔다
-        Assert.DoesNotContain(all, s => s.Kind is GatherKind.Refined or GatherKind.Gem);
-        Assert.Equal(["Potato (10, 89)", "Potato (20, 89)"], GatherAutoViews.Spots(kingdom, _ => true, 0).Select(s => $"{s.Item} ({s.X}, {s.Y})"));
-        Assert.Equal("Rounberry", Assert.Single(GatherAutoViews.Spots(kingdom, kind => kind != GatherKind.Rare, -1)).Item);
+        // 파란 빛이 도는 것(두두베리)만 캔다 — 감자(흰 빛은 다른 것에도 걸린다) · 새알(빛을 본 적 없다) · 광석 · 보석은 안 캔다
+        Assert.Equal(["Rounberry (14, 87)", "Rounberry (40, 59)"], all.Select(s => $"{s.Item} ({s.X}, {s.Y})"));
+        Assert.Equal("Rounberry (14, 87)", Assert.Single(GatherAutoViews.Spots(kingdom, _ => true, 1)) is var one ? $"{one.Item} ({one.X}, {one.Y})" : "");
+        Assert.Empty(GatherAutoViews.Spots(kingdom, kind => kind != GatherKind.Epic, -1));
         Assert.Empty(GatherAutoViews.Spots(kingdom with { Origin = null }, _ => true, -1));
-        Assert.Equal("감자 3곳 · 두두베리 1곳", GatherAutoViews.Count(all));
+        Assert.Equal("두두베리 2곳", GatherAutoViews.Count(all));
         var room = GatherAutoViews.Room(kingdom, all);
-        Assert.Equal((20, 10, 2), (room[GatherKind.Rare], room[GatherKind.Epic], room.Count));
+        Assert.Equal((10, 1), (room[GatherKind.Epic], room.Count));
+        Assert.Equal(("두두베리", "감자 · 새알"), (GatherAutoViews.Now(kingdom), GatherAutoViews.Later(kingdom)));
     }
 
     [Fact]
@@ -198,10 +200,10 @@ public sealed class GatherSessionTests
             GatherAutoViews.Build(kingdom, picked ?? spots, area, snap ?? Snap(), canRun, confirming, last, fresh);
 
         var ready = Card();
-        Assert.Equal(("ready", "숲의 나라 · 4곳을 돌아요", "감자 3곳 · 두두베리 1곳 — 지도에 켜 둔 식재료 자리만 돌아요", "시작하기", true), (ready.State, ready.Title, ready.Sub, ready.Primary, ready.PrimaryEnabled));
-        Assert.Equal("숲의 나라 1 · 2곳을 돌아요", Card(picked: GatherAutoViews.Spots(kingdom, _ => true, 0), area: "숲의 나라 1").Title);
+        Assert.Equal(("ready", "숲의 나라 · 2곳을 돌아요", "두두베리 2곳 — 지도에 켜 둔 자리만 돌아요 (아직 안 캐는 것: 감자 · 새알 · 광석 · 보석)", "시작하기", true), (ready.State, ready.Title, ready.Sub, ready.Primary, ready.PrimaryEnabled));
+        Assert.Equal("숲의 나라 1 · 1곳을 돌아요", Card(picked: GatherAutoViews.Spots(kingdom, _ => true, 0), area: "숲의 나라 1").Title);
         var none = Card(picked: []);
-        Assert.Equal(("none", "캘 자리가 없어요", false), (none.State, none.Title, none.PrimaryEnabled));
+        Assert.Equal(("none", "캘 자리가 없어요", false, "지금은 두두베리만 캐요 — 아래 재료에서 켜 주세요 (아직 안 캐는 것: 감자 · 새알 · 광석 · 보석)"), (none.State, none.Title, none.PrimaryEnabled, none.Sub));
         Assert.Equal("off", Card(canRun: false).State);
 
         var confirm = Card(confirming: true);
@@ -217,7 +219,7 @@ public sealed class GatherSessionTests
         Assert.Equal("숙제 사기가 끝난 뒤에 할 수 있어요", Card(Snap(running: true, kind: MacroKind.Homework)).Sub);
 
         // 결과: 끝난 뒤로 고른 것을 안 바꿨을 때만
-        var got = new GatherResult(GatherEnd.Done, "", [new GatherGot(spots[0], "감자", 4), new GatherGot(spots[1], "감자", 4), new GatherGot(spots[3], "두두베리", 2)], 5, 2);
+        var got = new GatherResult(GatherEnd.Done, "", [new GatherGot(spots[0], "감자", 4), new GatherGot(spots[0], "감자", 4), new GatherGot(spots[1], "두두베리", 2)], 5, 2);
         var at = new DateTime(2026, 12, 19, 9, 30, 0);
         var done = Card(last: new GatherLast(new GatherRun(GatherStart.Ran, got), "", at), fresh: true);
         Assert.Equal(("done", "끝났어요", "감자 8개 · 두두베리 2개 캤어요", "들른 자리 5곳 · 빈 자리 2곳", true), (done.State, done.Pill, done.Title, done.Sub, done.PrimaryEnabled));
@@ -271,7 +273,7 @@ public sealed class GatherSessionTests
         await host.Idle;
         var after = host.Snapshot();
         Assert.Equal((false, MacroKind.Gather, GatherStart.Ran, 2), (after.Running, after.Kind, after.Gather!.Start, after.Gather.Result!.Got.Count));
-        Assert.EndsWith("다 돌았어요 — 캔 것: 감자 8개 · 들른 자리 3곳 · 빈 자리 1곳", after.Lines[^1], StringComparison.Ordinal);
+        Assert.EndsWith("다 돌았어요 — 캔 것: 두두베리 4개 · 들른 자리 3곳 · 빈 자리 1곳", after.Lines[^1], StringComparison.Ordinal);
 
         // 돌리는 길을 안 넘겨받은 손잡이는 못 켠다 · 뜻밖의 오류는 까닭으로 남는다
         var plain = new MacroHost();

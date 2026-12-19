@@ -1,6 +1,10 @@
+using Sxs.Core.Maps;
 using Sxs.Core.Vision;
 
 namespace Sxs.Core.Gather;
+
+/// <summary>재료 둘레에 도는 빛의 색.</summary>
+public enum NodeLight { None, White, Blue }
 
 /// <summary>재료 둘레의 빛을 찾은 것: 고리 가운데 (X, Y) · 반지름 · 빛이 보인 각도 칸 수(72칸 중) · 흰 빛 · 파란 빛 · 가장 길게 이어진 칸 수.</summary>
 public readonly record struct NodeHit(int X, int Y, int Radius, int Hits, int White, int Blue, int Longest)
@@ -11,8 +15,13 @@ public readonly record struct NodeHit(int X, int Y, int Radius, int Hits, int Wh
     /// 빛이 돌다가 재료 그림에 반쯤 가린 순간에도 놓치지 않게.
     /// 빛이 한 바퀴를 거의 다 돌면 재료가 아니다 — 방금 누른 자리에 잠깐 뜨는 노란 동그라미가 그렇다 (72칸 중 71칸). 재료의 빛은 많아야 33칸이었다.
     /// </summary>
-    public bool IsNode => Hits <= NodeFinder.MaxHits
-        && ((Hits >= NodeFinder.MinHits && Longest >= NodeFinder.MinLongest) || (Blue >= NodeFinder.MinBlue && Longest >= NodeFinder.MinBlueLongest));
+    public bool IsNode => Light != NodeLight.None;
+
+    /// <summary>빛의 색 (파란 빛이 기준을 넘으면 파랑 · 아니면 흰 빛 기준 · 둘 다 아니면 없음).</summary>
+    public NodeLight Light => Hits > NodeFinder.MaxHits ? NodeLight.None
+        : Blue >= NodeFinder.MinBlue && Longest >= NodeFinder.MinBlueLongest ? NodeLight.Blue
+        : Hits >= NodeFinder.MinHits && Longest >= NodeFinder.MinLongest ? NodeLight.White
+        : NodeLight.None;
 }
 
 /// <summary>
@@ -31,6 +40,24 @@ public static class NodeFinder
 
     /// <summary>고리가 그림 밖으로 안 나가려면 가운데가 가장자리에서 이만큼은 떨어져 있어야 한다.</summary>
     public const int Margin = Reach + MaxRadius + Side + 2;
+
+    /// <summary>그 등급 재료에 도는 빛의 색 — 실제 화면에서 본 것만 (감자 = 흰 빛 · 두두베리 = 파란 빛). 본 적 없는 등급은 None 이고, 찾지 않는다.</summary>
+    public static NodeLight LightOf(GatherKind kind) => kind switch
+    {
+        GatherKind.Rare => NodeLight.White,
+        GatherKind.Epic => NodeLight.Blue,
+        _ => NodeLight.None,
+    };
+
+    /// <summary>
+    /// 빛만 보고 믿고 누를 수 있는 등급인가. **파란 빛뿐이다**: 실제 화면 45장을 통째로 훑어도 재료 말고는 파란 칸이 2칸을 못 넘었다.
+    /// 흰 빛은 석상 · 캐릭터 · 고른 칸의 테두리 · 알림 글에도 재료만큼 걸리고 (20 ~ 29칸 · 이어진 10 ~ 16칸 — 진짜 감자가 22 ~ 27칸 · 12 ~ 13칸),
+    /// 12-19 실제 게임에서는 두두베리 자리 옆의 벼를 재료로 보고 캤다. 그래서 창은 믿을 수 있는 등급만 돈다.
+    /// </summary>
+    public static bool Trusted(GatherKind kind) => LightOf(kind) == NodeLight.Blue;
+
+    /// <summary>이 빛이 그 등급 재료의 것인가 — 색이 맞아야 한다 (두두베리 자리의 흰 빛은 두두베리가 아니다).</summary>
+    public static bool Sees(GatherKind kind, NodeHit hit) => LightOf(kind) is var want && want != NodeLight.None && hit.Light == want;
 
     private static readonly (double Cos, double Sin)[] Turn =
         Enumerable.Range(0, Angles).Select(k => (Math.Cos(2 * Math.PI * k / Angles), Math.Sin(2 * Math.PI * k / Angles))).ToArray();

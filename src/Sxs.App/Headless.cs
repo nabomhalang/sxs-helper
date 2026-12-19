@@ -366,7 +366,7 @@ internal static partial class Headless
             return Task.FromResult(new HomeworkRun(HomeworkResult.Ran, bought, []));
         }
 
-        // 자동 채집도 가짜: 두 줄 적고, gaHold 가 풀리면 감자 여덟 개를 캔 것으로 끝낸다
+        // 자동 채집도 가짜: 두 줄 적고, gaHold 가 풀리면 두두베리 네 개를 캔 것으로 끝낸다
         var host = new MacroHost(Play, homework: Buy, gather: (r, ct) => Task.FromResult(DemoGather.Dig(r, () => gaHold?.Wait(ct))));
         if (macro is "idle" or "nodata" || files.Data is null) return host;
         var emulator = Macros.Emulator(new AppSettings());

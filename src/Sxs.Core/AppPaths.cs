@@ -35,6 +35,9 @@ public static class AppPaths
     /// <summary>모르는 화면을 모아 두는 곳 (찍은 화면 그대로 — 다른 사람 닉네임이 찍힐 수 있다 · 이 PC 에만).</summary>
     public static string UnknownDir => Path.Combine(DataRoot, "captures", "unknown");
 
+    /// <summary>자동 채집이 헷갈린 장면 (찍은 화면 그대로 — 다른 사람 닉네임 · 채팅이 찍힐 수 있다 · 이 PC 에만 · 가장 새것 몇십 장만).</summary>
+    public static string GatherShotsDir => Path.Combine(DataRoot, "captures", "gather");
+
     /// <summary>채집 지도 자료 (사이트에서 받아 둔 것 · 지워도 다시 받는다).</summary>
     public static string GatherDir => Path.Combine(DataRoot, "gather");
 

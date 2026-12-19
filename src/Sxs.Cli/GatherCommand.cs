@@ -142,7 +142,7 @@ internal static class GatherCommand
         {
             var p = at.Split(',').Select(int.Parse).ToArray();
             var hit = NodeFinder.Probe(frame, p[0], p[1]);
-            Console.WriteLine($"({p[0]},{p[1]}) {(hit.IsNode ? "재료" : "아님")} 빛={hit.Hits} 흰={hit.White} 파랑={hit.Blue} 이어진={hit.Longest} 자리=({hit.X},{hit.Y}) R={hit.Radius}");
+            Console.WriteLine($"({p[0]},{p[1]}) {hit.Light switch { NodeLight.Blue => "파란빛", NodeLight.White => "흰빛", _ => "아님" }} 빛={hit.Hits} 흰={hit.White} 파랑={hit.Blue} 이어진={hit.Longest} 자리=({hit.X},{hit.Y}) R={hit.Radius}");
         }
         return 0;
     }

@@ -17,9 +17,19 @@ public static class GatherAutoViews
     public const string Go = "시작하기", ConfirmText = "채집 시작", StopText = "멈추기";
 
     /// <summary>
-    /// 창에서 대신 캐는 등급: 식재료 셋. 정제 광석 · 보석 광산은 아직 안 한다 (게임에서 어떻게 캐지는지 본 적이 없다).
+    /// 창에서 대신 캐는 등급: **빛만 보고 믿고 누를 수 있는 것** (지금은 파란 빛이 도는 영웅 등급 — 숲의 나라의 두두베리).
+    /// 흰 빛(감자)은 벼 · 석상 같은 다른 것에도 걸려서, 빛을 본 적 없는 것(새알)은 못 찾아서 뺐다. 정제 광석 · 보석 광산도 아직 안 한다.
     /// </summary>
-    public static bool Can(GatherKind kind) => kind is GatherKind.Rare or GatherKind.Epic or GatherKind.Legendary;
+    public static bool Can(GatherKind kind) => NodeFinder.Trusted(kind);
+
+    /// <summary>이 나라의 식재료 중 지금 대신 캐는 것의 이름 (「두두베리」). 없으면 빈칸.</summary>
+    public static string Now(GatherKingdom kingdom) => Names(kingdom, Can);
+
+    /// <summary>이 나라의 식재료 중 아직 대신 못 캐는 것의 이름 (「감자 · 새알」). 없으면 빈칸.</summary>
+    public static string Later(GatherKingdom kingdom) => Names(kingdom, kind => (kind is GatherKind.Rare or GatherKind.Epic or GatherKind.Legendary) && !Can(kind));
+
+    private static string Names(GatherKingdom kingdom, Func<GatherKind, bool> which) =>
+        string.Join(" · ", kingdom.Layers.Where(l => which(l.Kind)).Select(l => GatherNames.Item(l.Name)).Distinct(StringComparer.Ordinal));
 
     /// <summary>지도에 지금 보이는 자리 중 대신 캘 자리: 켜 둔 식재료 · 고른 구역(-1 = 전체).</summary>
     public static IReadOnlyList<GatherTarget> Spots(GatherKingdom kingdom, Func<GatherKind, bool> on, int area) =>
@@ -80,14 +90,18 @@ public static class GatherAutoViews
         string readyTitle = spots.Count > 0 ? $"{where} · {spots.Count}곳을 돌아요" : "캘 자리가 없어요";
         if (snap.Running)
             return Card("blocked", ViewTone.Stop, idle, readyTitle, snap.Kind == MacroKind.Homework ? "숙제 사기가 끝난 뒤에 할 수 있어요" : "던전 매크로가 멈춘 뒤에 할 수 있어요");
+        string now = kingdom is null ? "" : Now(kingdom), later = kingdom is null ? "" : Later(kingdom);
+        string notYet = later.Length > 0 ? $"{later} · 광석 · 보석" : "광석 · 보석";
         if (kingdom is null || spots.Count == 0)
             return Card("none", ViewTone.Stop, idle, readyTitle,
-                kingdom is { Origin: null } ? "이 나라는 지도 자료에 좌표 기준이 없어서 아직 못 해요" : "아래 재료에서 식재료(감자 · 두두베리 같은 것)를 켜 주세요. 광석 · 보석은 아직 안 캐요");
+                kingdom is { Origin: null } ? "이 나라는 지도 자료에 좌표 기준이 없어서 아직 못 해요"
+                : now.Length == 0 ? $"이 나라에는 지금 대신 캘 수 있는 재료가 없어요 (아직 안 캐는 것: {notYet})"
+                : $"지금은 {now}만 캐요 — 아래 재료에서 켜 주세요 (아직 안 캐는 것: {notYet})");
         if (confirming)
             return Card("confirm", ViewTone.Warn, "확인", "정말 시작할까요?",
                 $"게임에서 {name}의 「맵 탐색」 화면을 띄워 두세요. 캐는 동안에는 게임을 만지지 말아 주세요", ConfirmText, enabled: true, cancel: true);
         if (fresh && last is not null) return Done(last);
-        return Card("ready", ViewTone.Stop, idle, readyTitle, $"{Count(spots)} — 지도에 켜 둔 식재료 자리만 돌아요", enabled: true);
+        return Card("ready", ViewTone.Stop, idle, readyTitle, $"{Count(spots)} — 지도에 켜 둔 자리만 돌아요 (아직 안 캐는 것: {notYet})", enabled: true);
 
         static GatherCard Done(GatherLast last)
         {
