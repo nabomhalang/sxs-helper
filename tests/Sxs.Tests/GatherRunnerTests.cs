@@ -107,16 +107,17 @@ public sealed class GatherRunnerTests
                         Put(WorldReader.MarkX + x, WorldReader.MarkY + y, Mark.Rgb[(y * 60 + x) * 3], Mark.Rgb[(y * 60 + x) * 3 + 1], Mark.Rgb[(y * 60 + x) * 3 + 2]);
                 var view = new WorldView(Camera.X, Camera.Y);
                 double spin = Shots * 0.7;
-                foreach (var node in Nodes.Keys)
+                foreach (var (node, what) in Nodes)
                 {
                     var at = view.PixelOf(node.X, node.Y);
-                    // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다)
+                    // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리는 파란 빛 · 나머지(감자 · 벼)는 흰 빛
+                    var (lr, lg, lb) = what.Item == "두두베리" ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
                     for (int arc = 0; arc < 2; arc++)
                         for (double a = 0; a < 80; a += 0.5)
                             for (int r = 35; r <= 37; r++)
                             {
                                 double rad = (a + arc * 180) * Math.PI / 180 + spin;
-                                Put(at.X + (int)Math.Round(r * Math.Cos(rad)), at.Y + (int)Math.Round(r * Math.Sin(rad)), 190, 220, 190);
+                                Put(at.X + (int)Math.Round(r * Math.Cos(rad)), at.Y + (int)Math.Round(r * Math.Sin(rad)), lr, lg, lb);
                             }
                 }
             }

@@ -62,7 +62,8 @@ public sealed class GatherGuardTests
     private static bool IsMinimapPress(int x, int y) => Math.Abs(x - GatherRunner.Minimap.X) < 60 && Math.Abs(y - GatherRunner.Minimap.Y) < 60;
     private static bool IsBackPress(int x, int y) => Math.Abs(x - GatherRunner.Back.X) < 40 && Math.Abs(y - GatherRunner.Back.Y) < 40;
 
-    private static (GatherRunner Runner, List<string> Log) Runner(GatherRunnerTests.FakeGame game, IEmulator emulator, Func<bool>? stop = null, bool press = true)
+    private static (GatherRunner Runner, List<string> Log) Runner(GatherRunnerTests.FakeGame game, IEmulator emulator, Func<bool>? stop = null, bool press = true,
+        List<string>? kept = null)
     {
         var log = new List<string>();
         var runner = new GatherRunner(new GatherParts
@@ -76,8 +77,119 @@ public sealed class GatherGuardTests
             WorldMark = game.Mark,
             Press = press,
             StopRequested = stop ?? (() => false),
+            Keep = kept is null ? null : (tag, _) => kept.Add(tag),
         });
         return (runner, log);
+    }
+
+    private static GatherTarget Berry(int x, int y) => new(GatherKind.Epic, "Rounberry", x, y);
+
+    // ───── 12-19 실제 게임에서 나온 것 ─────
+
+    [Fact]
+    public async Task 두두베리_자리_옆의_흰_빛은_누르지_않는다()
+    {
+        // 실제로 두두베리 (88, 87) 자리 옆 칸의 벼를 재료로 보고 캤다 — 두두베리의 빛은 파랗다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104));
+        game.Nodes[(61, 100)] = ("어린벼", 2);          // 흰 빛
+        game.Nodes[(70, 104)] = ("두두베리", 2);        // 파란 빛
+        var wrap = new Wrap(game);
+        var kept = new List<string>();
+        var (runner, log) = Runner(game, wrap, kept: kept);
+        var result = await runner.RunAsync([Berry(60, 100), Berry(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Empty: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal("두두베리", result.Got[0].Item);
+        Assert.Equal([(61, 100)], game.Nodes.Keys);                     // 벼는 그대로 있다
+        Assert.Contains(log, l => l.Contains("파란 빛", StringComparison.Ordinal));
+        Assert.Equal(["empty", "node", "arrived"], kept);               // 빈 자리로 본 화면 · 재료로 본 화면 · 닿은 화면을 남긴다
+    }
+
+    [Fact]
+    public void 빛의_색이_그_등급의_것이어야_재료로_본다()
+    {
+        var white = new NodeHit(100, 100, 34, 26, 26, 0, 13);
+        var blue = new NodeHit(100, 100, 34, 28, 3, 25, 15);
+        Assert.Equal((NodeLight.White, NodeLight.Blue), (white.Light, blue.Light));
+        Assert.True(NodeFinder.Sees(GatherKind.Rare, white) && !NodeFinder.Sees(GatherKind.Rare, blue));
+        Assert.True(NodeFinder.Sees(GatherKind.Epic, blue) && !NodeFinder.Sees(GatherKind.Epic, white));
+        // 빛을 본 적 없는 등급은 무엇이 보여도 재료로 안 친다
+        Assert.False(NodeFinder.Sees(GatherKind.Legendary, white) || NodeFinder.Sees(GatherKind.Legendary, blue) || NodeFinder.Sees(GatherKind.Refined, blue));
+        // 창은 파란 빛이 도는 등급만 돈다
+        Assert.Equal([GatherKind.Epic], Enum.GetValues<GatherKind>().Where(GatherAutoViews.Can));
+    }
+
+    [Fact]
+    public async Task 닫기가_한_번_안_먹어도_다시_눌러서_이어_간다()
+    {
+        // 실제로 「<」 를 일곱 번은 잘 닫다가 여덟 번째에 안 닫혀서 통째로 멈췄다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        int backs = 0;
+        wrap.Swallow = (x, y, x2, y2) => game.Screen == "map" && IsBackPress(x, y) && ++backs == 1;
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(2, backs);
+        Assert.Contains(log, l => l.Contains("「<」 를 다시 눌러요", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 닫기가_끝내_안_먹으면_세_번만_누르고_멈추고_그_화면을_남긴다()
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        int backs = 0;
+        wrap.Swallow = (x, y, x2, y2) => game.Screen == "map" && IsBackPress(x, y) && ++backs > 0;
+        var kept = new List<string>();
+        var (runner, log) = Runner(game, wrap, kept: kept);
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Lost, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Contains("「<」 를 3번 눌렀는데 큰 지도가 안 닫혀서 멈춰요", result.Why, StringComparison.Ordinal);
+        Assert.Equal(GatherRunner.MaxDoorTaps, backs);
+        Assert.Equal(0, wrap.NodeTaps);
+        Assert.Equal(["lost"], kept);
+    }
+
+    [Fact]
+    public async Task 미니맵이_한_번_안_먹어도_다시_눌러서_이어_간다()
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        int minis = 0;
+        wrap.Swallow = (x, y, x2, y2) => game.Screen == "world" && IsMinimapPress(x, y) && ++minis == 1;
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(2, minis);
+    }
+
+    [Fact]
+    public void 헷갈린_장면은_가장_새것_몇_장만_남긴다()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "sxs-gather-shots-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var at = new DateTime(2026, 12, 19, 19, 15, 0);
+            var shots = new GatherShots(dir, () => at, max: 3);
+            var frame = new Picture(4, 2, new byte[4 * 2 * 3]);
+            foreach (string tag in new[] { "empty", "node", "arrived", "lost/../x", "empty" })
+            {
+                shots.Keep(tag, frame);
+                at = at.AddSeconds(7);
+            }
+            Assert.Equal(5, shots.Saved);
+            Assert.Equal(["1219-191514-003-arrived.png", "1219-191521-004-lostx.png", "1219-191528-005-empty.png"],
+                Directory.GetFiles(dir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            var back = Picture.Load(Path.Combine(dir, "1219-191528-005-empty.png"));
+            Assert.Equal((4, 2), (back.Width, back.Height));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
     }
 
     private static readonly IReadOnlyDictionary<GatherKind, int> Room = new Dictionary<GatherKind, int> { [GatherKind.Rare] = 20, [GatherKind.Epic] = 10 };

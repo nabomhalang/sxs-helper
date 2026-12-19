@@ -62,6 +62,9 @@ public sealed record GatherRequest
 
     /// <summary>실제로 누를지. **기본은 안 누른다**: 지금 화면을 읽고 처음 누를 것만 적는다.</summary>
     public bool Press { get; init; }
+
+    /// <summary>헷갈린 장면을 남기는 곳. 없으면 안 남긴다.</summary>
+    public GatherShots? Shots { get; init; }
 }
 
 /// <summary>어떻게 끝났나 · 돌았으면 그 결과 · 못 돌았으면 까닭.</summary>
@@ -138,9 +141,11 @@ public static class GatherSession
             Kingdom = r.Kingdom,
             WorldMark = mark,
             Press = r.Press,
+            Keep = r.Shots is { } shots ? shots.Keep : null,
         });
         var result = await runner.RunAsync(order, r.Room, ct).ConfigureAwait(false);
         say(GatherAutoViews.EndLine(result));
+        if (r.Shots is { Saved: > 0 } kept) say($"헷갈린 장면 {kept.Saved}장을 남겼어요 — {kept.Dir} (이 PC 에만 · 문제를 찾을 때 봐요)");
         return new GatherRun(result.End == GatherEnd.LookOnly ? GatherStart.Looked : GatherStart.Ran, result, result.Why);
     }
 }

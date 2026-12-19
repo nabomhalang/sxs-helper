@@ -63,33 +63,33 @@ public sealed class DemoGather : IGatherWeb
     public static IReadOnlyList<(string What, string Press, string[] Want)> AutoScript { get; } =
     [
         ("auto-open", "map", []),
-        ("auto-ready", "map-site", ["site=True screens=False", "auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|시작하기:True|cancel=False]", "autoSub=[얼음 새우 22곳 — 지도에 켜 둔 식재료 자리만 돌아요]"]),
+        ("auto-ready", "map-site", ["site=True screens=False", "auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|시작하기:True|cancel=False]", "autoSub=[얼음 새우 22곳 — 지도에 켜 둔 자리만 돌아요 (아직 안 캐는 것: "]),
         ("auto-confirm", "gather:auto", ["auto=[confirm|확인|정말 시작할까요?|채집 시작:True|cancel=True]", "autoSub=[게임에서 이그니스의 「맵 탐색」 화면을 띄워 두세요."]),
-        ("auto-pick-closes", "gather:layer:rare", ["auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|시작하기:True|cancel=False]"]),      // 고른 것을 바꾸면 확인은 닫힘
-        ("auto-ore-not-counted", "gather:layer:refined", ["채집 자리 72곳]", "auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|"]),      // 광석은 지도에만 보이고 캐지는 않는다
+        ("auto-pick-closes", "gather:layer:rare", ["채집 자리 56곳]", "auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|시작하기:True|cancel=False]"]),      // 고른 것을 바꾸면 확인은 닫힘 · 흰 빛 재료는 지도에만 보이고 캐지는 않는다
+        ("auto-ore-not-counted", "gather:layer:refined", ["채집 자리 72곳]", "auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|"]),      // 광석도 지도에만 보이고 캐지는 않는다
         ("auto-ore-off", "gather:layer:refined", ["채집 자리 56곳]"]),
         ("auto-confirm-again", "gather:auto", ["auto=[confirm|"]),
         ("auto-cancel", "gather:auto-cancel", ["auto=[ready|", "cancel=False]"]),
         ("auto-area", "gather:area:0", ["auto=[ready|멈춰 있어요|이그니스 ", "곳을 돌아요|시작하기:True"]),
-        ("auto-whole", "gather:whole", ["auto=[ready|멈춰 있어요|이그니스 · 56곳을 돌아요|"]),
+        ("auto-whole", "gather:whole", ["auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|"]),
         ("auto-start", "gather:auto", ["auto=[confirm|"]),
         ("auto-running", "wait:running", ["auto=[running|캐는 중|재료를 캐는 중이에요|멈추기:True|cancel=False]", "autoSub=[재료가 (31, 78) 칸에 보여요"]),
         ("auto-dungeon-band", "page:dungeon", ["button=멈추기", "pill=재료 캐는 중", "title=재료를 캐는 중이에요"]),
-        ("auto-done", "wait:done", ["auto=[done|끝났어요|감자 8개 캤어요|시작하기:True|cancel=False]", "autoSub=[들른 자리 3곳 · 빈 자리 1곳]"]),
+        ("auto-done", "wait:done", ["auto=[done|끝났어요|두두베리 4개 캤어요|시작하기:True|cancel=False]", "autoSub=[들른 자리 3곳 · 빈 자리 1곳]"]),
         ("auto-dungeon-after", "page:dungeon", ["button=시작하기", "pill=멈춰 있어요"]),
         ("auto-pick-clears", "gather:layer:rare", ["auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|"]),                                 // 고른 것을 바꾸면 지난 결과는 접힘
         ("auto-none", "gather:layer:epic", ["auto=[none|멈춰 있어요|캘 자리가 없어요|시작하기:False|cancel=False]"]),
         ("auto-back", "gather:layer:epic", ["auto=[ready|"]),
     ];
 
-    /// <summary>가짜 채집 한 판 (창 없는 점검 · 그림): 두 줄을 적고, wait 가 풀리면 감자 여덟 개를 캔 것으로 끝낸다.</summary>
+    /// <summary>가짜 채집 한 판 (창 없는 점검 · 그림): 두 줄을 적고, wait 가 풀리면 두두베리 네 개를 캔 것으로 끝낸다.</summary>
     public static Gather.GatherRun Dig(Gather.GatherRequest r, Action wait)
     {
-        r.Say("감자 (31, 77) 자리로 가요");
-        r.Say("  재료가 (31, 78) 칸에 보여요 (화면 421,804 · 빛 25칸 · 이어진 11칸)");
+        r.Say("두두베리 (31, 77) 자리로 가요");
+        r.Say("  재료가 (31, 78) 칸에 보여요 (화면 421,804 · 파란 빛 28칸 · 이어진 15칸)");
         wait();
         var spot = r.Spots[0];
-        var result = new Gather.GatherResult(Gather.GatherEnd.Done, "", [new Gather.GatherGot(spot, "감자", 4), new Gather.GatherGot(spot, "감자", 4)], 3, 1);
+        var result = new Gather.GatherResult(Gather.GatherEnd.Done, "", [new Gather.GatherGot(spot, "두두베리", 2), new Gather.GatherGot(spot, "두두베리", 2)], 3, 1);
         r.Say(Gather.GatherAutoViews.EndLine(result));
         return new Gather.GatherRun(Gather.GatherStart.Ran, result);
     }
