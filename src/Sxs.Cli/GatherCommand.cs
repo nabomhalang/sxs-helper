@@ -127,7 +127,7 @@ internal static class GatherCommand
         if (tour && shots is null) throw new ArgumentException("--tour 는 --keep 폴더와 같이 써요.");
         var (sprites, spriteProblem) = NodeSprite.Load(Path.GetFullPath(a.Need("data")));
         if (spriteProblem.Length > 0) s.Say($"재료 그림을 못 읽었어요 — {spriteProblem}");
-        else s.Say($"재료 그림 {sprites.Count}장 ({string.Join(" · ", sprites.Keys)}) — 그림이 없는 재료는 파란 빛(영웅 등급)만 눌러요");
+        else s.Say($"재료 그림 {sprites.Count}장 ({string.Join(" · ", sprites.Keys)}) — 그림이 없는 재료는 파란 빛(영웅 등급) · 보랏빛(가장 귀한 등급)만 눌러요");
         var runner = new GatherRunner(new GatherParts
         {
             Emulator = press ? s.Emulator : new DryEmulator(s.Emulator, s.Say),
@@ -152,15 +152,39 @@ internal static class GatherCommand
 
     /// <summary>
     /// sxs-cli gather-rings --shot 화면.png --at "310,880;425,810" — 저장 화면의 그 점들 둘레에서 재료의 빛을 찾아 본다 (재료 알아보기를 맞춰 볼 때).
+    /// sxs-cli gather-rings --shots 폴더 [--light purple] — 저장 화면을 통째로 훑어 그 색의 빛이 걸린 곳을 적는다 (다른 것에 얼마나 걸리는지 볼 때 · 기본 purple).
     /// </summary>
     public static int Rings(Args a)
     {
+        static string Name(NodeLight light) => light switch { NodeLight.Purple => "보랏빛", NodeLight.Blue => "파란빛", NodeLight.White => "흰빛", _ => "아님" };
+        if (a.Get("shots") is { } shots)
+        {
+            var want = (a.Get("light") ?? "purple") switch { "blue" => NodeLight.Blue, "white" => NodeLight.White, _ => NodeLight.Purple };
+            int frames = 0, withHit = 0;
+            foreach (var (file, rel) in OcrCommands.Frames(Path.GetFullPath(shots), a.Get("only")))
+            {
+                if (OcrCommands.TryLoad(file) is not { Width: ShopLayouts.ScreenWidth, Height: ShopLayouts.ScreenHeight } shot) continue;
+                frames++;
+                var hits = new List<NodeHit>();
+                for (int y = 300; y <= 1300; y += NodeFinder.Reach * 2)
+                    for (int x = 80; x <= 820; x += NodeFinder.Reach * 2)
+                    {
+                        var hit = NodeFinder.Probe(shot, x, y);
+                        if (hit.Light == want && !hits.Any(h => Math.Abs(h.X - hit.X) <= 20 && Math.Abs(h.Y - hit.Y) <= 20)) hits.Add(hit);
+                    }
+                if (hits.Count == 0) continue;
+                withHit++;
+                Console.WriteLine($"{rel} {string.Join(" ", hits.Select(h => $"({h.X},{h.Y}) 빛={h.Hits} 흰={h.White} 파랑={h.Blue} 보라={h.Purple} 이어진={h.Longest} 맞은편={h.Across} R={h.Radius} {NodeFinder.Marks(shot, h)}"))}");
+            }
+            Console.WriteLine($"화면 {frames}장 중 {Name(want)}이 걸린 화면 {withHit}장");
+            return 0;
+        }
         var frame = Sxs.Core.Vision.Picture.Load(a.Need("shot"));
         foreach (string at in a.Need("at").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var p = at.Split(',').Select(int.Parse).ToArray();
             var hit = NodeFinder.Probe(frame, p[0], p[1]);
-            Console.WriteLine($"({p[0]},{p[1]}) {hit.Light switch { NodeLight.Blue => "파란빛", NodeLight.White => "흰빛", _ => "아님" }} 빛={hit.Hits} 흰={hit.White} 파랑={hit.Blue} 이어진={hit.Longest} 자리=({hit.X},{hit.Y}) R={hit.Radius}");
+            Console.WriteLine($"({p[0]},{p[1]}) {Name(hit.Light)} 빛={hit.Hits} 흰={hit.White} 파랑={hit.Blue} 보라={hit.Purple} 이어진={hit.Longest} 맞은편={hit.Across} 자리=({hit.X},{hit.Y}) R={hit.Radius} {NodeFinder.Marks(frame, hit)}");
         }
         return 0;
     }

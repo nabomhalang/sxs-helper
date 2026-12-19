@@ -30,6 +30,8 @@ public sealed class GatherRunnerTests
         public (int X, int Y) MapOffset;
         public readonly Dictionary<(int X, int Y), (string Item, int Count)> Nodes = [];
         public readonly List<string> Presses = [];
+        /// <summary>큰 지도의 차원문 표시 (게임 좌표). 표시 가운데에서 30점 안을 누르면 네모는 안 옮겨지고 다른 창이 뜬다 (12-20 실제 게임).</summary>
+        public readonly List<(int X, int Y)> Portals = [];
         public bool Full, RefuseFirst = true, Off, HideLoot;
         /// <summary>한도가 찼을 때 뜨는 글.</summary>
         public string FullText = "이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.";
@@ -115,6 +117,13 @@ public sealed class GatherRunnerTests
                         else if (ch == ' ') Put(x, y, 46, 48, 48);
                         else Put(x, y, 69, 109, 59);
                     }
+                foreach (var portal in Portals)
+                {
+                    var at = MapPixel((portal.X + 0.5, portal.Y + 0.5));
+                    for (int dy = -15; dy <= 15; dy++)
+                        for (int dx = -15; dx <= 15; dx++)
+                            if (dx * dx + dy * dy <= 15 * 15) Put((int)at.X + dx, (int)at.Y + dy, 38, 130, 180);
+                }
                 var mid = MapPixel(Camera);
                 int x0 = (int)mid.X - 66, x1 = (int)mid.X + 66, y0 = (int)mid.Y - 120, y1 = (int)mid.Y + 120;
                 for (int x = x0; x <= x1; x++)
@@ -149,8 +158,10 @@ public sealed class GatherRunnerTests
                 foreach (var (node, what) in Nodes)
                 {
                     var at = view.PixelOf(node.X, node.Y);
-                    // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리(「…베리」)는 파란 빛 · 나머지(감자 · 벼)는 흰 빛
-                    var (lr, lg, lb) = what.Item.EndsWith("베리", StringComparison.Ordinal) ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
+                    // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리(「…베리」)는 파란 빛 · 새알(전설)은 보랏빛 · 나머지(감자 · 벼)는 흰 빛
+                    // 보랏빛의 색은 12-20 에 받은 오아시스 별 화면의 고리에서 잰 것 (225, 146, 240)
+                    var (lr, lg, lb) = what.Item == "새알" ? ((byte)225, (byte)146, (byte)240)
+                        : what.Item.EndsWith("베리", StringComparison.Ordinal) ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
                     for (int arc = 0; arc < 2; arc++)
                         for (double a = 0; a < 80; a += 0.5)
                             for (int r = 35; r <= 37; r++)
@@ -232,6 +243,7 @@ public sealed class GatherRunnerTests
                     Screen = "world";
                     _refused = false;
                 }
+                else if (Portals.Any(portal => MapPixel((portal.X + 0.5, portal.Y + 0.5)) is var at && Math.Abs(at.X - x) <= 30 && Math.Abs(at.Y - y) <= 30)) Screen = "portal";
                 else Camera = GameAt(x, y);
             }
             return Task.FromResult(true);
@@ -300,6 +312,37 @@ public sealed class GatherRunnerTests
         Assert.Empty(game.Nodes);
         // 누른 차례: 미니맵 → 지도의 자리 → 「<」 → 재료(거절) → 재료
         Assert.Equal(["world:tap", "map:tap", "map:tap", "world:tap", "world:tap"], game.Presses.Select(p => p[..p.LastIndexOf(':')]));
+    }
+
+    [Theory]
+    [InlineData(1, 1)]       // 표시가 자리의 오른쪽 위 한 칸 (12-20 실제 게임: 바위의 나라 선인장 열매 (187, 82) 옆의 차원문)
+    [InlineData(0, 0)]       // 표시가 자리 바로 위
+    [InlineData(-1, 0)]
+    public async Task 자리_옆에_차원문_표시가_있으면_표시를_피해_옆_칸을_누른다(int dx, int dy)
+    {
+        var game = new FakeGame(Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false };
+        game.Portals.Add((60 + dx, 100 + dy));
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var (runner, log, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Done, string.Join("\n", log.Concat(game.Presses)));
+        Assert.Contains(log, l => l.Contains("차원문 표시를 피해", StringComparison.Ordinal));
+        Assert.Equal("world", game.Screen);           // 차원문 창이 한 번도 안 떴다
+        var got = Assert.Single(result.Got);
+        Assert.Equal(("감자", 4), (got.Item, got.Count));
+    }
+
+    [Fact]
+    public async Task 차원문_표시가_멀면_자리를_그대로_누른다()
+    {
+        var game = new FakeGame(Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false };
+        game.Portals.Add((66, 100));
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var (runner, log, _) = Runner(game);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Done, string.Join("\n", log.Concat(game.Presses)));
+        Assert.DoesNotContain(log, l => l.Contains("차원문 표시를 피해", StringComparison.Ordinal));
+        Assert.Single(result.Got);
     }
 
     [Fact]
@@ -496,9 +539,31 @@ public sealed class GatherRunnerTests
         var blue = NodeFinder.Probe(frame, 280, 120);
         Assert.True(blue.IsNode, blue.ToString());
         Assert.True(blue.Blue > blue.White);
+        Assert.True(blue.Across >= NodeFinder.MinAcross, blue.ToString());
         Assert.False(NodeFinder.Probe(frame, 120, 280).IsNode);
         Assert.False(NodeFinder.Probe(frame, 280, 280).IsNode);
         Assert.False(NodeFinder.Probe(frame, 20, 20).IsNode);      // 가장자리
+
+        // 한쪽에만 걸린 파란 빛은 재료가 아니다 — 안개의 나라의 해초 잎 가장자리가 그렇게 보인다 (12-20 · 70도쯤 이어진 한 줄)
+        var kelp = new byte[400 * 400 * 3];
+        for (int i = 0; i < kelp.Length; i += 3) (kelp[i], kelp[i + 1], kelp[i + 2]) = (70, 120, 130);
+        void Leaf(int cx, int arcs)
+        {
+            for (int arc = 0; arc < arcs; arc++)
+                for (double a = 145; a < 215; a += 0.5)
+                    for (int r = 33; r <= 35; r++)
+                    {
+                        double rad = (a + arc * 180) * Math.PI / 180;
+                        int o = ((200 + (int)Math.Round(r * Math.Sin(rad))) * 400 + cx + (int)Math.Round(r * Math.Cos(rad))) * 3;
+                        (kelp[o], kelp[o + 1], kelp[o + 2]) = (70, 150, 200);      // 빨강은 그대로 · 파랑만 오른다 (흰 빛이 아니다)
+                    }
+        }
+        Leaf(120, 1);
+        Leaf(280, 2);
+        var oneSide = NodeFinder.Probe(new Picture(400, 400, kelp), 120, 200);
+        Assert.True(oneSide is { Blue: >= NodeFinder.MinBlue, Longest: >= NodeFinder.MinBlueLongest, Across: < NodeFinder.MinAcross } && !oneSide.IsNode, oneSide.ToString());
+        var bothSides = NodeFinder.Probe(new Picture(400, 400, kelp), 280, 200);
+        Assert.True(bothSides.Light == NodeLight.Blue && bothSides.Across >= NodeFinder.MinAcross, bothSides.ToString());
 
         // 방금 누른 자리에 뜨는 동그라미 (한 바퀴를 다 도는 빛)는 재료가 아니다
         for (double a = 0; a < 360; a += 0.5)

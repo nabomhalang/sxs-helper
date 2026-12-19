@@ -18,8 +18,18 @@ public readonly record struct SpriteHit(int X, int Y, double Share)
 /// </summary>
 public sealed class NodeSprite
 {
-    /// <summary>한 점의 색이 맞는다고 치는 차이 (빨강 · 초록 · 파랑 저마다).</summary>
+    /// <summary>한 점의 색이 맞는다고 치는 차이 (빨강 · 초록 · 파랑 저마다). 재료마다 다르게 둘 수 있다 (<see cref="Tolerances"/>).</summary>
     public const int Tolerance = 36;
+
+    /// <summary>
+    /// 둘레의 바닥과 색이 비슷한 재료는 색을 더 좁게 본다 (그림 파일 이름 → 차이).
+    /// 아쿠아 댄서(초록 풀): 12-20 안개의 나라 93자리의 화면을 통째로 훑으니 36 으로는 풀밭 · 덤불이 0.85 까지 걸렸다 (진짜는 땅 위 0.95 ~ 1.00 · 물속 0.85 ~ 0.92).
+    /// 22 로 좁히면 진짜가 0.81 넘고(물속 포함) 그 밖은 0.56 을 못 넘는다.
+    /// </summary>
+    private static readonly Dictionary<string, int> Tolerances = new(StringComparer.OrdinalIgnoreCase) { ["aqua-dancer"] = 22 };
+
+    /// <summary>그 그림에 쓰는 색 차이.</summary>
+    public static int ToleranceOf(string name) => Tolerances.GetValueOrDefault(name, Tolerance);
 
     /// <summary>재료인 점 중 이만큼 넘게 맞아야 그 재료다 (캐릭터 · 알림에 조금 가려져도 되게 다 맞기를 바라지 않는다).</summary>
     public const double MinShare = 0.72;
@@ -36,10 +46,13 @@ public sealed class NodeSprite
     /// <summary>
     /// 그림을 실제 화면에 대 본 재료 (지도 자료의 영어 이름). **여기 있는 것만 창이 그림으로 찾아 캔다.**
     /// 감자: 손 녹화 · 실제로 돈 판 · 둘러본 판의 월드 화면 239장을 통째로 훑어 진짜 감자 13곳은 다 1.00 (누른 칸의 덮개 아래 0.77),
-    /// 그 밖에 가장 높게 걸린 것이 0.53 (큰 버섯의 갓) · 벼는 0.3 도 안 됐다.
-    /// 새알 · 정제 광석과 다른 나라의 재료는 아직 화면에서 본 적이 없어서 그림이 없다.
+    /// 그 밖에 가장 높게 걸린 것이 0.53 (큰 버섯의 갓) · 벼는 0.3 도 안 됐다. 12-20 에 실제로 캤다.
+    /// 선인장 열매(바위의 나라): 12-20 둘러본 화면 123장에서 진짜 30곳은 다 1.00 · 그 밖은 0.59 를 못 넘었다 — **실제로 캐 보지는 못했다.**
+    /// 아쿠아 댄서(안개의 나라): 12-20 둘러본 93자리의 화면에서 진짜 48곳이 0.81 넘고(땅 위 0.88 ~ 1.00 · 물속 0.81 ~ 0.88) 그 밖은 0.53 을 못 넘었다
+    /// (색을 좁게 봐서 — <see cref="Tolerances"/>). 물속 깊이 잠긴 한 곳은 0.56 이라 놓친다 — **실제로 캐 보지는 못했다.**
+    /// 정제 광석과 다른 나라의 재료는 아직 화면에서 본 적이 없어서 그림이 없다.
     /// </summary>
-    public static readonly IReadOnlySet<string> Verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Potato" };
+    public static readonly IReadOnlySet<string> Verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Potato", "Prickle Pear", "Aqua Dancer" };
 
     /// <summary>이 재료를 그림으로 찾을 수 있나.</summary>
     public static bool Knows(string item) => Verified.Contains(item);
@@ -49,6 +62,7 @@ public sealed class NodeSprite
     private readonly int[] _dx, _dy;
     private readonly byte[] _r, _g, _b;
     private readonly int[] _coarse;
+    private readonly int _tolerance;
 
     public string Name { get; }
     public int Width { get; }
@@ -60,6 +74,7 @@ public sealed class NodeSprite
     public NodeSprite(string name, Picture image)
     {
         Name = name;
+        _tolerance = ToleranceOf(name);
         Width = image.Width;
         Height = image.Height;
         var dx = new List<int>();
@@ -122,13 +137,13 @@ public sealed class NodeSprite
 
     private int Count(Picture frame, int x0, int y0, int[]? only)
     {
-        int hit = 0, n = only?.Length ?? _dx.Length;
+        int hit = 0, n = only?.Length ?? _dx.Length, t = _tolerance;
         byte[] rgb = frame.Rgb;
         for (int k = 0; k < n; k++)
         {
             int i = only is null ? k : only[k];
             int o = ((y0 + _dy[i]) * frame.Width + x0 + _dx[i]) * 3;
-            if (Math.Abs(rgb[o] - _r[i]) <= Tolerance && Math.Abs(rgb[o + 1] - _g[i]) <= Tolerance && Math.Abs(rgb[o + 2] - _b[i]) <= Tolerance) hit++;
+            if (Math.Abs(rgb[o] - _r[i]) <= t && Math.Abs(rgb[o + 1] - _g[i]) <= t && Math.Abs(rgb[o + 2] - _b[i]) <= t) hit++;
         }
         return hit;
     }

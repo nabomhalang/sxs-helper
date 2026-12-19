@@ -188,22 +188,29 @@ public sealed class GatherSessionTests
     {
         var kingdom = Shown();
         var all = GatherAutoViews.Spots(kingdom, _ => true, -1);
-        // 알아볼 수 있는 것만 캔다: 감자(그림) · 두두베리(파란 빛) — 새알 · 광석 · 보석은 화면에서 본 적이 없어서 안 캔다
-        Assert.Equal(["Potato (10, 89)", "Potato (20, 89)", "Potato (50, 49)", "Rounberry (14, 87)", "Rounberry (40, 59)"], all.Select(s => $"{s.Item} ({s.X}, {s.Y})"));
+        // 알아볼 수 있는 것만 캔다: 감자(그림) · 두두베리(파란 빛) · 새알(보랏빛) — 광석 · 보석은 화면에서 본 적이 없어서 안 캔다
+        Assert.Equal(["Potato (10, 89)", "Potato (20, 89)", "Potato (50, 49)", "Rounberry (14, 87)", "Rounberry (40, 59)", "Bird Egg (60, 39)"], all.Select(s => $"{s.Item} ({s.X}, {s.Y})"));
         Assert.Equal(["Potato (50, 49)", "Rounberry (14, 87)"], GatherAutoViews.Spots(kingdom, _ => true, 1).Select(s => $"{s.Item} ({s.X}, {s.Y})"));
-        // 켜 둔 것만: 감자만 켜면 감자만 · 두두베리만 켜면 두두베리만 · 못 캐는 것만 켜면 없음
+        // 켜 둔 것만: 감자만 켜면 감자만 · 두두베리만 켜면 두두베리만 · 새알만 켜면 새알만 · 못 캐는 것만 켜면 없음
         Assert.Equal(["Potato", "Potato", "Potato"], GatherAutoViews.Spots(kingdom, kind => kind == GatherKind.Rare, -1).Select(s => s.Item));
         Assert.Equal(["Rounberry", "Rounberry"], GatherAutoViews.Spots(kingdom, kind => kind == GatherKind.Epic, -1).Select(s => s.Item));
-        Assert.Empty(GatherAutoViews.Spots(kingdom, kind => kind is not (GatherKind.Rare or GatherKind.Epic), -1));
+        Assert.Equal(["Bird Egg"], GatherAutoViews.Spots(kingdom, kind => kind == GatherKind.Legendary, -1).Select(s => s.Item));
+        Assert.Empty(GatherAutoViews.Spots(kingdom, kind => kind is GatherKind.Refined or GatherKind.Gem, -1));
         Assert.Empty(GatherAutoViews.Spots(kingdom with { Origin = null }, _ => true, -1));
-        Assert.Equal("감자 3곳 · 두두베리 2곳", GatherAutoViews.Count(all));
+        Assert.Equal("감자 3곳 · 두두베리 2곳 · 새알 1곳", GatherAutoViews.Count(all));
         var room = GatherAutoViews.Room(kingdom, all);
-        Assert.Equal((20, 10, 2), (room[GatherKind.Rare], room[GatherKind.Epic], room.Count));
-        Assert.Equal(("감자 · 두두베리", "새알"), (GatherAutoViews.Now(kingdom), GatherAutoViews.Later(kingdom)));
-        // 다른 나라의 희귀 재료는 그림이 없어서 아직이다
-        var rock = kingdom with { Layers = [.. kingdom.Layers.Select(l => l.Kind == GatherKind.Rare ? l with { Name = "Prickle Pear" } : l)] };
-        Assert.DoesNotContain(GatherAutoViews.Spots(rock, _ => true, -1), s => s.Kind == GatherKind.Rare);
-        Assert.Equal("두두베리", GatherAutoViews.Now(rock));
+        Assert.Equal((20, 10, 5, 3), (room[GatherKind.Rare], room[GatherKind.Epic], room[GatherKind.Legendary], room.Count));
+        Assert.Equal(("감자 · 두두베리 · 새알", ""), (GatherAutoViews.Now(kingdom), GatherAutoViews.Later(kingdom)));
+        // 그림이 없는 희귀 재료는 아직이다 (화면에서 아직 못 본 나라의 콩)
+        var far = kingdom with { Layers = [.. kingdom.Layers.Select(l => l.Kind == GatherKind.Rare ? l with { Name = "Beans" } : l)] };
+        Assert.DoesNotContain(GatherAutoViews.Spots(far, _ => true, -1), s => s.Kind == GatherKind.Rare);
+        Assert.Equal(("두두베리 · 새알", "콩"), (GatherAutoViews.Now(far), GatherAutoViews.Later(far)));
+        // 바위의 나라의 선인장 열매 · 안개의 나라의 아쿠아 댄서는 그림이 있다
+        foreach (string known in new[] { "Prickle Pear", "Aqua Dancer" })
+        {
+            var other = kingdom with { Layers = [.. kingdom.Layers.Select(l => l.Kind == GatherKind.Rare ? l with { Name = known } : l)] };
+            Assert.Equal(3, GatherAutoViews.Spots(other, _ => true, -1).Count(s => s.Item == known));
+        }
     }
 
     [Fact]
@@ -215,10 +222,10 @@ public sealed class GatherSessionTests
             GatherAutoViews.Build(kingdom, picked ?? spots, area, snap ?? Snap(), canRun, confirming, last, fresh);
 
         var ready = Card();
-        Assert.Equal(("ready", "숲의 나라 · 5곳을 돌아요", "감자 3곳 · 두두베리 2곳 — 지도에 켜 둔 자리만 돌아요 (아직 안 캐는 것: 새알 · 광석 · 보석)", "시작하기", true), (ready.State, ready.Title, ready.Sub, ready.Primary, ready.PrimaryEnabled));
-        Assert.Equal("숲의 나라 1 · 3곳을 돌아요", Card(picked: GatherAutoViews.Spots(kingdom, _ => true, 0), area: "숲의 나라 1").Title);
+        Assert.Equal(("ready", "숲의 나라 · 6곳을 돌아요", "감자 3곳 · 두두베리 2곳 · 새알 1곳 — 지도에 켜 둔 자리만 돌아요 (아직 안 캐는 것: 광석 · 보석)", "시작하기", true), (ready.State, ready.Title, ready.Sub, ready.Primary, ready.PrimaryEnabled));
+        Assert.Equal("숲의 나라 1 · 4곳을 돌아요", Card(picked: GatherAutoViews.Spots(kingdom, _ => true, 0), area: "숲의 나라 1").Title);
         var none = Card(picked: []);
-        Assert.Equal(("none", "캘 자리가 없어요", false, "지금은 감자 · 두두베리만 캐요 — 아래 재료에서 켜 주세요 (아직 안 캐는 것: 새알 · 광석 · 보석)"), (none.State, none.Title, none.PrimaryEnabled, none.Sub));
+        Assert.Equal(("none", "캘 자리가 없어요", false, "지금은 감자 · 두두베리 · 새알만 캐요 — 아래 재료에서 켜 주세요 (아직 안 캐는 것: 광석 · 보석)"), (none.State, none.Title, none.PrimaryEnabled, none.Sub));
         Assert.Equal("off", Card(canRun: false).State);
 
         var confirm = Card(confirming: true);

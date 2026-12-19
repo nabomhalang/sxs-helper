@@ -100,6 +100,88 @@ public sealed class GatherSightTests
         Assert.True(fix.Score > 0.7 && fix.Score - fix.RunnerUp > 0.5, $"점수 {fix.Score} 둘째 {fix.RunnerUp}");
     }
 
+    [Fact]
+    public void 글자가_바닥_색으로_번져도_칸을_잡는다()
+    {
+        // 12-20 실제 게임: 바위의 나라 큰 지도는 갈색이 여섯 가지라, 지도 위의 글자 · 흰 네모의 가장자리가 바닥 색과 섞인 점이 다른 바닥 색으로 읽힌다
+        // → 색이 바뀌는 점의 0.79 만 칸 경계에 놓였고 (숲의 나라는 1.00), 0.85 를 넘어야 한다던 옛 문턱에 걸려 지도를 못 읽고 멈췄다.
+        var k = Kingdom();
+        (byte, byte, byte) sand = (148, 126, 98), rock = (115, 88, 69);
+        var clean = Map(k, 20, 8, 3, 10, 30, ch => ch switch { '.' => sand, 't' or 'h' => rock, 'w' => (70, 98, 122), _ => (88, 66, 58) });
+        // 글자 열넷: 네 점마다 두 바닥 색이 번갈아 나오는 줄무늬 (칸 경계와 어긋난 자리)
+        var rgb = (byte[])clean.Rgb.Clone();
+        var random = new Random(4);
+        for (int n = 0; n < 14; n++)
+        {
+            int x0 = 40 + random.Next(600), y0 = 360 + random.Next(880);
+            for (int y = y0; y < y0 + 26; y++)
+                for (int x = x0; x < x0 + 130; x++)
+                {
+                    var c = (x - x0) / 4 % 2 == 0 ? sand : rock;
+                    int o = (y * 900 + x) * 3;
+                    (rgb[o], rgb[o + 1], rgb[o + 2]) = c;
+                }
+        }
+        var frame = new Picture(900, 1600, rgb);
+        var fix = BigMap.Locate(frame, k);
+        Assert.True(fix is not null, BigMap.Explain(frame, k));
+        Assert.Equal((20, 8, 3, 10, 30), (fix!.Tile, fix.PhaseX, fix.PhaseY, fix.OffsetX, fix.OffsetY));
+    }
+
+    [Fact]
+    public void 지도_밖에_뒤의_화면이_비쳐도_칸을_잡는다()
+    {
+        // 12-20 실제 게임: 안개의 나라는 지도 밖의 어두운 곳에 뒤의 화면(산호 · 바위)이 어른거린다. 지도 밖이 화면의 절반을 넘자
+        // 그 얼룩의 가장자리가 「색이 바뀌는 점」 의 대부분이 돼서 칸 경계에 놓인 몫이 0.55 로 떨어졌고, 지도를 못 읽고 멈췄다.
+        var k = Kingdom();
+        var clean = Map(k, 20, 8, 3, 60, 70);           // 화면의 오른쪽 3분의 1 · 아래 절반이 나라 밖
+        var rgb = (byte[])clean.Rgb.Clone();
+        (byte, byte, byte)[] dark = [(34, 37, 39), (45, 44, 43), (52, 50, 48), (40, 47, 55)];
+        for (int y = 0; y < 1600; y++)
+            for (int x = 0; x < 900; x++)
+            {
+                int o = (y * 900 + x) * 3;
+                if ((rgb[o], rgb[o + 1], rgb[o + 2]) != Void) continue;
+                (rgb[o], rgb[o + 1], rgb[o + 2]) = dark[(x / 7 * 31 + y / 7 * 17) % dark.Length];       // 일곱 점짜리 얼룩 (칸 경계와 어긋난다)
+            }
+        var frame = new Picture(900, 1600, rgb);
+        var fix = BigMap.Locate(frame, k);
+        Assert.True(fix is not null, BigMap.Explain(frame, k));
+        Assert.Equal((20, 8, 3, 60, 70), (fix!.Tile, fix.PhaseX, fix.PhaseY, fix.OffsetX, fix.OffsetY));
+    }
+
+    [Fact]
+    public void 큰_지도의_차원문_표시_둘레를_안다()
+    {
+        var k = Kingdom();
+        // 물은 실제 큰 지도의 색으로 (숲의 나라 = 밝은 하늘색) — 표시와 헷갈리면 물가의 자리를 못 누른다
+        var clean = Map(k, 20, 8, 3, 10, 30, ch => ch switch { '.' => Grass, 't' or 'h' => Wood, 'w' => (120, 170, 220), _ => Void });
+        var rgb = (byte[])clean.Rgb.Clone();
+        for (int dy = -15; dy <= 15; dy++)
+            for (int dx = -15; dx <= 15; dx++)
+                if (dx * dx + dy * dy <= 15 * 15)
+                {
+                    int o = ((800 + dy) * 900 + 400 + dx) * 3;
+                    (rgb[o], rgb[o + 1], rgb[o + 2]) = (38, 130, 180);
+                }
+        var frame = new Picture(900, 1600, rgb);
+        Assert.True(BigMap.NearPortal(frame, 400, 800));
+        Assert.True(BigMap.NearPortal(frame, 421, 821));        // 실제 게임에서 표시가 눌린 거리 (가운데에서 27점)
+        Assert.False(BigMap.NearPortal(frame, 400, 860));
+        Assert.False(BigMap.NearPortal(frame, 460, 800));
+        for (int y = 400; y <= 1200; y += 40)
+            for (int x = 80; x <= 620; x += 40) Assert.False(BigMap.NearPortal(clean, x, y), $"({x}, {y})");       // 물이 있어도 표시로 안 본다
+        // 누를 칸: 표시 옆이면 떨어진 가까운 칸 · 멀면 그 칸 그대로
+        var fix = BigMap.Locate(frame, k)!;
+        var near = fix.CellAt(410, 810);
+        var aim = GatherRunner.Aim(frame, fix, near.X, near.Y);
+        Assert.NotNull(aim);
+        Assert.True(aim.Value.OffX != 0 || aim.Value.OffY != 0);
+        Assert.False(BigMap.NearPortal(frame, aim.Value.At.X, aim.Value.At.Y));
+        var far = fix.CellAt(200, 600);
+        Assert.Equal((fix.PixelOf(far.X, far.Y), 0, 0), GatherRunner.Aim(frame, fix, far.X, far.Y));
+    }
+
     [Theory]
     [InlineData(0.79, 0.03, true)]       // 12-20 실제 화면 (거미 여왕 숲이 다 보일 때 · 이웃 점수)
     [InlineData(1.00, 0.22, true)]
