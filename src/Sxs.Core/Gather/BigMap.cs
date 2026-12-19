@@ -53,20 +53,14 @@ public static class BigMap
     /// <summary>바닥을 보는 높이 (위 · 아래의 어두운 띠와 단추를 뺀 곳).</summary>
     public const int BandTop = 340, BandBottom = 1280;
 
-    /// <summary>이 점수 밑이거나 둘째와 이만큼 안 벌어지면 「못 찾음」.</summary>
-    public const double MinScore = 0.6, MinLead = 0.15;
-
     /// <summary>
-    /// 점수가 <see cref="MinScore"/> 밑이어도 받아 주는 선: 둘째와 이만큼 벌어지고 점수가 <see cref="LowScore"/> 는 넘을 때.
-    /// 게임이 따로 칠하는 구역이 있다 (숲의 나라 「거미 여왕 숲」: 풀 = 갈색 · 나무 = 회색). 그 구역이 화면에 크게 들어오면
-    /// 「바닥이 같으면 색이 같다」 가 그만큼 깨져서 점수만 내려간다 — 자리는 여전히 하나로 정해진다
-    /// (12-20 실제 화면: 0.57 · 둘째 0.16. 그 밖의 실제 화면 열한 장은 0.69 ~ 1.00 · 벌어짐 0.41 ~ 0.85).
+    /// 이 점수 밑이거나 둘째와 이만큼 안 벌어지면 「못 찾음」.
+    /// 실제 큰 지도 65장(손 녹화 63 · 멈췄던 화면 2)은 점수 0.79 ~ 1.00 · 둘째 0.22 이하 · 벌어짐 0.74 이상이다.
     /// </summary>
-    public const double LowScore = 0.4, ClearLead = 0.3;
+    public const double MinScore = 0.5, MinLead = 0.3;
 
     /// <summary>점수와 둘째로 「찾았다」 고 할 수 있나.</summary>
-    public static bool Sure(double score, double runnerUp) =>
-        (score >= MinScore && score - runnerUp >= MinLead) || (score >= LowScore && score - runnerUp >= ClearLead);
+    public static bool Sure(double score, double runnerUp) => score >= MinScore && score - runnerUp >= MinLead;
 
     private const int MinTile = 8, MaxTile = 48, MaxColors = 8, MinCells = 300;
 
@@ -136,37 +130,56 @@ public static class BigMap
             if (minX > maxX || minY > maxY) return null;
         }
         var scores = new double[(maxX - minX + 1) * (maxY - minY + 1)];
-        var table = new int[palette.Count * kinds.Count];
-        var colorTotal = new int[palette.Count];
-        foreach (var (_, _, c) in cells) colorTotal[c]++;
-        double colorEntropy = Entropy(colorTotal, cells.Count);
-        if (colorEntropy <= 0) return null;
-        var kindTotal = new int[kinds.Count];
+
+        // 이웃한 두 칸(오른쪽 · 아래)의 화면 색이 다른가 — 그것이 「자료의 두 바닥이 무엇인가」 로 정해지는 만큼이 점수다.
+        // 칸 하나의 색을 바닥에 대 보던 옛 점수는 게임이 구역을 통째로 다른 색으로 칠하면 깨졌다
+        // (숲의 나라 「거미 여왕 숲」: 풀 = 갈색 · 나무 = 회색 → 12-20 실제 화면 둘이 0.57 로 떨어져 멈췄다).
+        // 이웃끼리의 다름은 구역 안에서도 그대로다 (갈색 | 회색) — 어긋나는 것은 구역의 테두리뿐이다.
+        // 화면에서 같은 색인 바닥들(나무 · 언덕)은 「늘 같다」 로 정해지므로 그것도 깎이지 않는다.
+        var colorAt = new Dictionary<(int, int), int>(cells.Count);
+        foreach (var (i, j, c) in cells) colorAt[(i, j)] = c;
+        var pairs = new List<(int I, int J, int I2, int J2, int Differ)>(cells.Count * 2);
+        foreach (var (i, j, c) in cells)
+        {
+            if (colorAt.TryGetValue((i + 1, j), out int right)) pairs.Add((i, j, i + 1, j, right == c ? 0 : 1));
+            if (colorAt.TryGetValue((i, j + 1), out int below)) pairs.Add((i, j, i, j + 1, below == c ? 0 : 1));
+        }
+        notes?.Add($"이웃 쌍 {pairs.Count}");
+        if (pairs.Count < MinCells) return null;
+        int differs = pairs.Sum(p => p.Differ);
+        double differEntropy = Entropy([differs, pairs.Count - differs], pairs.Count);
+        if (differEntropy < 0.1) return null;      // 거의 한 색뿐인 화면 (무늬가 없다)
+        var table = new int[kinds.Count * kinds.Count * 2];
+
+        // 자리마다 수천 쌍을 보므로 가볍게: 자료 둘레를 「지도 밖」 으로 넉넉히 두른 판을 만들어 경계 검사를 없애고,
+        // 쌍은 그 판에서의 두 칸 거리(왼쪽 위 칸 기준)와 「다른가」 만 들고 다닌다.
+        int pad = Math.Max(cols, rows) + 1, wide = kingdom.Width + pad * 2;
+        var padded = new byte[wide * (kingdom.Height + pad * 2)];
+        for (int y = 0; y < kingdom.Height; y++) Array.Copy(ground, y * kingdom.Width, padded, (y + pad) * wide + pad, kingdom.Width);
+        var first = new int[pairs.Count];
+        var second = new int[pairs.Count];
+        var differ2 = new int[pairs.Count];
+        for (int n = 0; n < pairs.Count; n++) (first[n], second[n], differ2[n]) = (pairs[n].J * wide + pairs[n].I, pairs[n].J2 * wide + pairs[n].I2, pairs[n].Differ);
+        int kindCount = kinds.Count;
 
         for (int oy = minY; oy <= maxY; oy++)
             for (int ox = minX; ox <= maxX; ox++)
             {
                 Array.Clear(table);
-                Array.Clear(kindTotal);
-                foreach (var (i, j, c) in cells)
+                int origin = (oy + pad) * wide + ox + pad;
+                for (int n = 0; n < first.Length; n++)
                 {
-                    int x = i + ox, y = j + oy;
-                    int kind = x >= 0 && x < kingdom.Width && y >= 0 && y < kingdom.Height ? ground[y * kingdom.Width + x] : 0;
-                    table[c * kinds.Count + kind]++;
-                    kindTotal[kind]++;
+                    int a = padded[origin + first[n]], b = padded[origin + second[n]];
+                    table[(a < b ? a * kindCount + b : b * kindCount + a) * 2 + differ2[n]]++;
                 }
-                // 자료의 바닥을 알 때 남는 화면 색의 뒤섞임 — 0 이면 바닥이 색을 다 정한다
+                // 두 바닥을 알 때 남는 「색이 다른가」 의 뒤섞임 — 0 이면 바닥이 다 정한다
                 double left = 0;
-                for (int kind = 0; kind < kinds.Count; kind++)
+                for (int pair = 0; pair < kinds.Count * kinds.Count; pair++)
                 {
-                    if (kindTotal[kind] == 0) continue;
-                    for (int c = 0; c < palette.Count; c++)
-                    {
-                        int n = table[c * kinds.Count + kind];
-                        if (n > 0) left -= n / (double)cells.Count * Math.Log(n / (double)kindTotal[kind]);
-                    }
+                    int same = table[pair * 2], differ = table[pair * 2 + 1], total = same + differ;
+                    if (same > 0 && differ > 0) left -= (same * Math.Log(same / (double)total) + differ * Math.Log(differ / (double)total)) / pairs.Count;
                 }
-                scores[(oy - minY) * (maxX - minX + 1) + ox - minX] = 1 - left / colorEntropy;
+                scores[(oy - minY) * (maxX - minX + 1) + ox - minX] = 1 - left / differEntropy;
             }
 
         int width = maxX - minX + 1, best = 0;

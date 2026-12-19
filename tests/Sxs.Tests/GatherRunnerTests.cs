@@ -37,6 +37,30 @@ public sealed class GatherRunnerTests
         private int _toast, _noticeLeft;
         private string _loot = "", _notice = "";
 
+        /// <summary>
+        /// 지어낸 감자 그림 (88 × 88 · 가운데 동그란 얼룩 — 네 점씩 같은 색 · 그 밖은 자홍색으로 비움) 과 그것을 읽은 재료 그림.
+        /// 「감자」 를 놓은 칸에는 흰 빛과 함께 이 그림이 그려진다 (벼 · 어린벼는 흰 빛만).
+        /// </summary>
+        public static readonly Picture PotatoArt = MakeArt();
+        public static readonly IReadOnlyDictionary<string, NodeSprite> Sprites = new Dictionary<string, NodeSprite> { ["potato"] = new NodeSprite("potato", PotatoArt) };
+
+        private static Picture MakeArt()
+        {
+            const int size = 88;
+            var random = new Random(7);
+            var block = new (byte R, byte G, byte B)[size / 4 * (size / 4)];
+            for (int i = 0; i < block.Length; i++) block[i] = ((byte)(120 + random.Next(100)), (byte)(60 + random.Next(80)), (byte)random.Next(70));        // 풀색(104, 166, 104)과 먼 갈색 쪽
+            var rgb = new byte[size * size * 3];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int o = (y * size + x) * 3;
+                    bool inside = (x - 44) * (x - 44) + (y - 44) * (y - 44) <= 30 * 30;
+                    (rgb[o], rgb[o + 1], rgb[o + 2]) = inside ? block[y / 4 * (size / 4) + x / 4] : ((byte)255, (byte)0, (byte)255);
+                }
+            return new Picture(size, size, rgb);
+        }
+
         public FakeGame(GatherKingdom kingdom, (int X, int Y) hero)
         {
             Kingdom = kingdom;
@@ -110,8 +134,8 @@ public sealed class GatherRunnerTests
                 foreach (var (node, what) in Nodes)
                 {
                     var at = view.PixelOf(node.X, node.Y);
-                    // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리는 파란 빛 · 나머지(감자 · 벼)는 흰 빛
-                    var (lr, lg, lb) = what.Item == "두두베리" ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
+                    // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리(「…베리」)는 파란 빛 · 나머지(감자 · 벼)는 흰 빛
+                    var (lr, lg, lb) = what.Item.EndsWith("베리", StringComparison.Ordinal) ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
                     for (int arc = 0; arc < 2; arc++)
                         for (double a = 0; a < 80; a += 0.5)
                             for (int r = 35; r <= 37; r++)
@@ -119,6 +143,14 @@ public sealed class GatherRunnerTests
                                 double rad = (a + arc * 180) * Math.PI / 180 + spin;
                                 Put(at.X + (int)Math.Round(r * Math.Cos(rad)), at.Y + (int)Math.Round(r * Math.Sin(rad)), lr, lg, lb);
                             }
+                    if (what.Item != "감자") continue;
+                    for (int y = 0; y < PotatoArt.Height; y++)
+                        for (int x = 0; x < PotatoArt.Width; x++)
+                        {
+                            int o = (y * PotatoArt.Width + x) * 3;
+                            if (PotatoArt.Rgb[o] == 255 && PotatoArt.Rgb[o + 1] == 0 && PotatoArt.Rgb[o + 2] == 255) continue;
+                            Put(at.X - PotatoArt.Width / 2 + x, at.Y - PotatoArt.Height / 2 + y, PotatoArt.Rgb[o], PotatoArt.Rgb[o + 1], PotatoArt.Rgb[o + 2]);
+                        }
                 }
             }
             else
@@ -231,6 +263,7 @@ public sealed class GatherRunnerTests
             WorldMark = game.Mark,
             Press = press,
             StopRequested = stop ?? (() => false),
+            Sprites = FakeGame.Sprites,
         });
         return (runner, log, clock);
     }
@@ -331,7 +364,7 @@ public sealed class GatherRunnerTests
         var clock = new VirtualClock(new DateTime(2026, 12, 19, 9, 0, 0));
         var runner = new GatherRunner(new GatherParts
         {
-            Emulator = game, Clock = clock, Random = new SystemRandom(1), Reader = game, Kingdom = game.Kingdom, WorldMark = game.Mark, Press = true,
+            Emulator = game, Clock = clock, Random = new SystemRandom(1), Reader = game, Kingdom = game.Kingdom, WorldMark = game.Mark, Press = true, Sprites = FakeGame.Sprites,
             Say = line =>
             {
                 log.Add(line);

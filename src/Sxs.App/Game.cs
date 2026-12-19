@@ -118,6 +118,7 @@ internal static class Macros
         var clock = new SystemClock();
         var ocr = WindowsOcr.Create();
         var (mark, markProblem) = WorldReader.LoadMark(files.Dir);
+        var (sprites, spriteProblem) = NodeSprite.Load(files.Dir);
         return new GatherRequest
         {
             Kingdom = kingdom,
@@ -125,6 +126,8 @@ internal static class Macros
             Room = room,
             WorldMark = mark,
             MarkProblem = markProblem,
+            Sprites = sprites,
+            SpriteProblem = spriteProblem,
             Emulator = EmulatorFactory.Create(emulator, new SystemHost()),
             TakeLock = () => EmulatorLock.TryTake(emulator),
             Reader = ocr.Ready ? new WindowsShopTextReader(ocr) : null,

@@ -65,6 +65,10 @@ public sealed record GatherRequest
 
     /// <summary>헷갈린 장면을 남기는 곳. 없으면 안 남긴다.</summary>
     public GatherShots? Shots { get; init; }
+
+    /// <summary>재료의 그림 (<see cref="NodeSprite.Load"/>). 못 읽었으면 빈 것 (까닭은 <see cref="SpriteProblem"/>).</summary>
+    public IReadOnlyDictionary<string, NodeSprite> Sprites { get; init; } = NodeSprite.None;
+    public string SpriteProblem { get; init; } = "";
 }
 
 /// <summary>어떻게 끝났나 · 돌았으면 그 결과 · 못 돌았으면 까닭.</summary>
@@ -98,6 +102,10 @@ public static class GatherSession
         if (r.Kingdom.Origin is null) return No(GatherStart.BadData, $"지도 자료에 {name}의 좌표 기준이 없어서 시작하지 않아요");
         if (r.WorldMark is not { } mark)
             return No(GatherStart.BadData, "맵 탐색 화면을 알아보는 그림을 읽지 못해서 시작하지 않아요" + (r.MarkProblem.Length > 0 ? " — " + r.MarkProblem : ""));
+        // 빛만으로 못 믿는 재료는 그림이 있어야 한다 — 없으면 흰 빛을 보고 누르게 되므로 시작하지 않는다
+        var blind = r.Spots.Where(s => !NodeFinder.Trusted(s.Kind) && NodeSprite.Of(r.Sprites, s.Item) is null).Select(s => GatherNames.Item(s.Item)).Distinct(StringComparer.Ordinal).ToList();
+        if (blind.Count > 0)
+            return No(GatherStart.BadData, $"{string.Join(" · ", blind)}을(를) 알아보는 그림이 없어서 시작하지 않아요" + (r.SpriteProblem.Length > 0 ? " — " + r.SpriteProblem : ""));
         if (r.Reader is not { } reader)
             return No(GatherStart.NoReader, "글자 읽기를 못 켜서 좌표와 캔 것을 못 읽어요 — 시작하지 않아요" + (r.ReaderProblem.Length > 0 ? " (" + r.ReaderProblem + ")" : ""));
 
@@ -142,6 +150,7 @@ public static class GatherSession
             WorldMark = mark,
             Press = r.Press,
             Keep = r.Shots is { } shots ? shots.Keep : null,
+            Sprites = r.Sprites,
         });
         var result = await runner.RunAsync(order, r.Room, ct).ConfigureAwait(false);
         say(GatherAutoViews.EndLine(result));
