@@ -160,6 +160,51 @@ public static class NodeFinder
 
     private static int At(Picture frame, double x, double y) => ((int)y * frame.Width + (int)x) * 3;
 
+    /// <summary>
+    /// 「공허의 틈」 을 재는 동그라미의 반지름. 틈에서 옆으로 뻗은 번개 가닥에 걸린 고리는 가운데가 틈의 몸 밖 40 ~ 50점에 잡히기도 해서, 고리(반지름 31 ~ 41점)보다 넉넉히 넓게 본다.
+    /// (60점으로 재면 그런 곳이 1 ~ 6% 로 떨어져 문턱을 빠져나갔다 — 12-21 화면 한 장의 세 곳.)
+    /// </summary>
+    public const int RiftRadius = 100;
+
+    /// <summary>동그라미 안의 점 중 「짙은 남보라」 가 이만큼 넘으면 틈에 걸린 빛이다.</summary>
+    public const double RiftShare = 0.08;
+
+    /// <summary>
+    /// (x, y) 의 빛이 「공허의 틈」 에 걸린 것인가 — 밝은 보라 번개가 두른 짙은 남보라 수정 (가로 110 · 세로 280점쯤). 12-21 부터 나라 곳곳에 서 있다.
+    /// 그 가장자리와 번개 가닥이 보랏빛 고리로 읽힌다: 12-21 실제 게임에서 오아시스 별 자리 옆의 틈을 재료로 보고 눌러 「공허의 틈」 창이 떴다
+    /// (그날 틈이 보인 화면 11장에서 보랏빛 12 ~ 28칸 · 이어진 6 ~ 14칸 — 진짜 오아시스 별보다 뚜렷하다). 그래서 틈에 걸린 빛은 재료로 안 본다.
+    /// 재는 법: 빛의 가운데에서 100점 안에 짙은 남보라(틈의 속)가 8% 넘게 차 있다 — 진짜 재료의 둘레에는 그 색이 없다.
+    /// 그 11장을 8점 간격으로 촘촘히 훑어 나온 틈의 보랏빛 75곳은 12 ~ 37% · 오아시스 별은 0% ·
+    /// 틈이 없던 12-20 화면 706장(숲 · 바위 · 안개)은 어디를 재도 3% 를 못 넘는다 (가장 큰 것이 안개의 나라의 보라색 산호).
+    /// **틈의 바로 옆 칸에 난 진짜 재료도 틈으로 볼 수 있다** (틈의 몸이 100점 안에 들어온다) — 틈을 누르는 것보다 재료 하나를 지나치는 쪽을 골랐다.
+    /// </summary>
+    public static bool NearRift(Picture frame, int x, int y) => RiftAround(frame, x, y) >= RiftShare;
+
+    /// <summary>(x, y) 에서 radius 점 안의 점 중 짙은 남보라의 몫 (두 점마다 하나 · 화면 밖은 빼고).</summary>
+    public static double RiftAround(Picture frame, int x, int y, int radius = RiftRadius)
+    {
+        int deep = 0, all = 0;
+        for (int dy = -radius; dy <= radius; dy += 2)
+            for (int dx = -radius; dx <= radius; dx += 2)
+            {
+                int px = x + dx, py = y + dy;
+                if (dx * dx + dy * dy > radius * radius || px < 0 || py < 0 || px >= frame.Width || py >= frame.Height) continue;
+                all++;
+                if (DeepViolet(frame, (py * frame.Width + px) * 3)) deep++;
+            }
+        return all == 0 ? 0 : (double)deep / all;
+    }
+
+    /// <summary>
+    /// 틈의 속 색: 파랑이 뚜렷하고 (90 넘게) 빨강 · 초록은 어두운데 빨강이 초록보다 크다 — 실제 화면에서 (54 ~ 81, 26 ~ 51, 102 ~ 158).
+    /// 깊은 물 · 소용돌이는 초록이 빨강보다 커서 (36, 63, 113) 여기에 안 든다.
+    /// </summary>
+    private static bool DeepViolet(Picture frame, int o)
+    {
+        int r = frame.Rgb[o], g = frame.Rgb[o + 1], b = frame.Rgb[o + 2];
+        return b >= 90 && r <= 115 && g <= 80 && b - g >= 55 && b - r >= 30 && r - g >= 10;
+    }
+
     /// <summary>그 점이 얼마나 보라인가: 빨강 · 파랑 중 낮은 쪽에서 초록을 뺀 값 (보라 = 빨강 · 파랑이 같이 높고 초록이 낮다).</summary>
     private static int Violet(Picture frame, int o) => Math.Min(frame.Rgb[o], frame.Rgb[o + 2]) - frame.Rgb[o + 1];
 }

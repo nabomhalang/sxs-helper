@@ -50,9 +50,13 @@ public sealed class NodeSprite
     /// 선인장 열매(바위의 나라): 12-20 둘러본 화면 123장에서 진짜 30곳은 다 1.00 · 그 밖은 0.59 를 못 넘었다 — **실제로 캐 보지는 못했다.**
     /// 아쿠아 댄서(안개의 나라): 12-20 둘러본 93자리의 화면에서 진짜 48곳이 0.81 넘고(땅 위 0.88 ~ 1.00 · 물속 0.81 ~ 0.88) 그 밖은 0.53 을 못 넘었다
     /// (색을 좁게 봐서 — <see cref="Tolerances"/>). 물속 깊이 잠긴 한 곳은 0.56 이라 놓친다 — **실제로 캐 보지는 못했다.**
+    /// 문어(안개의 나라 · 가장 귀한 등급): 둘레의 보랏빛이 흐려서 빛으로는 못 알아본다 (12-21 실제 게임에서 문어 두 마리를 「재료가 안 보여요」 로 지나쳤다).
+    /// 그날 남은 화면 세 장(두 마리)에서 물 위로 나온 머리 · 말린 다리 · 물결 바로 아래만 딴 그림: 한 장을 빼고 만든 그림이 그 한 장에 0.81 ~ 0.85 ·
+    /// 12-20 에 받은 다른 자리의 문어 화면(크기를 줄인 것)에 0.90 · 문어가 없던 안개의 나라 화면 279장에서는 0.44 를 못 넘었다 — **그림으로 캐 보지는 못했다.**
+    /// (바위의 나라 모래에는 0.80 까지 걸린다 — 문어 자리는 안개의 나라에만 있어서 거기서는 이 그림을 안 쓴다.)
     /// 정제 광석과 다른 나라의 재료는 아직 화면에서 본 적이 없어서 그림이 없다.
     /// </summary>
-    public static readonly IReadOnlySet<string> Verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Potato", "Prickle Pear", "Aqua Dancer" };
+    public static readonly IReadOnlySet<string> Verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Potato", "Prickle Pear", "Aqua Dancer", "Octopus" };
 
     /// <summary>이 재료를 그림으로 찾을 수 있나.</summary>
     public static bool Knows(string item) => Verified.Contains(item);
