@@ -67,10 +67,10 @@ public static class GatherNames
         ["Rounberry"] = "두두베리", ["Plump Rounberry"] = "통통한 두두베리",      // 게임에 뜨는 이름 (캤을 때 「두두베리x2」)
         ["Bird Egg"] = "새알", ["Blue Bird Egg"] = "파란 새알", ["Cobalt Bird Egg"] = "코발트 새알",
         ["Prickle Pear"] = "선인장 열매", ["Thorn Pear"] = "가시 선인장 열매",
-        ["Chestnut"] = "밤", ["Ferrous Chestnut"] = "무쇠 밤",
+        ["Chestnut"] = "갑각밤", ["Ferrous Chestnut"] = "무쇠 갑각밤",              // 게임에 뜨는 이름 (캤을 때 「갑각밤x2」) — 윗등급 이름은 짐작
         ["Oasis Star"] = "오아시스 별", ["Oasis Nova"] = "오아시스 노바",
         ["Aqua Dancer"] = "아쿠아 댄서", ["Dancing Leaf"] = "춤추는 잎",
-        ["Petal Fish"] = "꽃잎 물고기", ["Fresh Petal Fish"] = "싱싱한 꽃잎 물고기",
+        ["Petal Fish"] = "꽃잎어", ["Fresh Petal Fish"] = "싱싱한 꽃잎어",          // 게임에 뜨는 이름 (캤을 때 「꽃잎어x2」) — 윗등급 이름은 짐작
         ["Octopus"] = "문어", ["Tidal Octopus"] = "파도 문어",
         ["Beans"] = "콩", ["Crunchy Beans"] = "아삭한 콩",
         ["Bamboo Shoot"] = "죽순", ["Prime Bamboo Shoot"] = "최상급 죽순",

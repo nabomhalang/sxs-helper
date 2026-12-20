@@ -144,11 +144,18 @@ public static class BigMap
         // 화면에서 같은 색인 바닥들(나무 · 언덕)은 「늘 같다」 로 정해지므로 그것도 깎이지 않는다.
         var colorAt = new Dictionary<(int, int), int>(cells.Count);
         foreach (var (i, j, c) in cells) colorAt[(i, j)] = c;
+        // 어두운 칸이 낀 쌍은 세지 않는다. 어두운 칸은 「지도 밖」 만이 아니다 — 게임은 **아직 안 가 본 구역**(탐색도 0%)도 통째로 어둡게 덮는다.
+        // 그 구역은 자료에는 풀밭 · 언덕이 섞여 있는데 화면은 한 색이라, 넓게 들어오면 「바닥이 다른데 색은 같다」 가 쌓여 점수가 무너졌다
+        // (12-21 실제 화면: 바위의 나라 동쪽 끝 「덩굴 황야」 — 자리는 맞게 짚고도 0.44 로 합격선 0.5 를 못 넘어 멈췄다. 빼면 0.90 · 둘째 0.14).
+        // 전에 읽히던 실제 큰 지도 73장(숲 67 · 바위 2 · 안개 4)은 자리가 그대로고, 둘째 후보는 더 낮아진다 (숲 63장: 0.22 → 0.07).
+        // 지도 밖이라는 것은 여전히 쓰인다: 밝은 칸이 자료의 「지도 밖」 에 놓이는 자리는 점수가 깎인다.
+        int dark = Index(palette, Void);
         var pairs = new List<(int I, int J, int I2, int J2, int Differ)>(cells.Count * 2);
         foreach (var (i, j, c) in cells)
         {
-            if (colorAt.TryGetValue((i + 1, j), out int right)) pairs.Add((i, j, i + 1, j, right == c ? 0 : 1));
-            if (colorAt.TryGetValue((i, j + 1), out int below)) pairs.Add((i, j, i, j + 1, below == c ? 0 : 1));
+            if (c == dark) continue;
+            if (colorAt.TryGetValue((i + 1, j), out int right) && right != dark) pairs.Add((i, j, i + 1, j, right == c ? 0 : 1));
+            if (colorAt.TryGetValue((i, j + 1), out int below) && below != dark) pairs.Add((i, j, i, j + 1, below == c ? 0 : 1));
         }
         notes?.Add($"이웃 쌍 {pairs.Count}");
         if (pairs.Count < MinCells) return null;

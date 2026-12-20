@@ -124,7 +124,7 @@ public sealed class GatherGuardTests
         Assert.Equal(NodeLight.None, new NodeHit(100, 100, 31, 14, 0, 14, 14).Light);
         Assert.Equal(NodeLight.None, new NodeHit(100, 100, 31, 16, 1, 15, 14, Across: 1).Light);
         Assert.NotEqual(NodeLight.Purple, (purple with { Across = NodeFinder.MinAcross - 1 }).Light);
-        Assert.Equal(NodeLight.Blue, new NodeHit(100, 100, 34, 20, 3, 17, 10, Across: 4).Light);     // 꽃잎 물고기: 몸이 한 줄을 반쯤 가린 순간
+        Assert.Equal(NodeLight.Blue, new NodeHit(100, 100, 34, 20, 3, 17, 10, Across: 4).Light);     // 꽃잎어: 몸이 한 줄을 반쯤 가린 순간
         // 빛을 본 적 없는 등급은 무엇이 보여도 재료로 안 친다
         Assert.False(NodeFinder.Sees(GatherKind.Refined, white) || NodeFinder.Sees(GatherKind.Refined, blue) || NodeFinder.Sees(GatherKind.Refined, purple) || NodeFinder.Sees(GatherKind.Gem, purple));
         // 창은 파란 빛 · 보랏빛이 도는 등급과 그림을 실제 화면에 대 본 재료(감자 · 선인장 열매 · 아쿠아 댄서)만 돈다
@@ -194,10 +194,20 @@ public sealed class GatherGuardTests
         var (sideX, sideY) = (rift.X - 55 - 45, rift.Y + 53);
         Assert.True(NodeFinder.NearRift(frame, sideX, sideY), $"{NodeFinder.RiftAround(frame, sideX, sideY):0.00}");
         Assert.True(NodeFinder.RiftAround(frame, sideX, sideY, 60) < NodeFinder.RiftShare);
+        // 틈은 세로로 길다 — 뾰족한 끝 옆에 걸린 고리는 둘레 원에 끝만 조금 들어와서 문턱을 못 넘는다 (12-21 실제 화면: 7%) → 위 · 아래로 옮긴 원도 잰다
+        var (tipX, tipY) = (rift.X + 36, rift.Y + 53 - 140 - 40);        // 위쪽 끝에서 40점 위 · 36점 옆
+        Assert.True(NodeFinder.RiftAround(frame, tipX, tipY) < NodeFinder.RiftShare, $"{NodeFinder.RiftAround(frame, tipX, tipY):0.00}");
+        Assert.True(NodeFinder.NearRift(frame, tipX, tipY), $"{NodeFinder.RiftNear(frame, tipX, tipY):0.00}");
+        var (footX, footY) = (rift.X - 36, rift.Y + 53 + 140 + 40);       // 아래쪽 끝에서 40점 아래
+        Assert.True(NodeFinder.RiftAround(frame, footX, footY) < NodeFinder.RiftShare, $"{NodeFinder.RiftAround(frame, footX, footY):0.00}");
+        Assert.True(NodeFinder.NearRift(frame, footX, footY), $"{NodeFinder.RiftNear(frame, footX, footY):0.00}");
+        // 옆으로 두 칸 · 끝에서 한 칸 반 위는 틈이 아니다
+        Assert.False(NodeFinder.NearRift(frame, rift.X - 256, rift.Y), $"{NodeFinder.RiftNear(frame, rift.X - 256, rift.Y):0.00}");
+        Assert.False(NodeFinder.NearRift(frame, rift.X, rift.Y + 53 - 140 - 192), $"{NodeFinder.RiftNear(frame, rift.X, rift.Y + 53 - 140 - 192):0.00}");
         // 진짜 재료의 보랏빛 · 빈 풀밭 · 화면 끝은 틈이 아니다
         var real = NodeFinder.Probe(frame, egg.X, egg.Y);
         Assert.True(NodeFinder.Sees(GatherKind.Legendary, real), real.ToString());
-        Assert.Equal(0, NodeFinder.RiftAround(frame, real.X, real.Y));
+        Assert.Equal(0, NodeFinder.RiftNear(frame, real.X, real.Y));
         Assert.False(NodeFinder.NearRift(frame, 450, 1250));
         Assert.False(NodeFinder.NearRift(frame, 5, 5));
 
@@ -278,6 +288,22 @@ public sealed class GatherGuardTests
         Assert.Equal(("문어", 1), (result.Got[0].Item, result.Got[0].Count));
         Assert.Empty(game.Nodes);
         Assert.Contains(log, l => l.Contains("그림이", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 그림으로_찾는_재료가_안_보이면_가장_비슷했던_몫을_기록에_적는다()
+    {
+        // 12-21 실제 게임: 문어 19곳이 내리 「재료가 안 보여요」 였는데, 그 판의 장면이 뒤 판에 밀려 지워져서 정말 없었는지 있는데 못 알아봤는지 가를 수 없었다
+        // → 기록만 봐도 알 수 있게, 둘레에서 그림이 가장 잘 맞은 몫을 적는다 (없으면 낮다 · 기준 바로 밑이면 못 알아본 것이다)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom('s', (60, 100)), hero: (57, 104));
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Legendary, "Octopus", 60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        var line = log.Single(l => l.Contains("재료가 안 보여요", StringComparison.Ordinal));
+        var match = System.Text.RegularExpressions.Regex.Match(line, @"그림과 가장 비슷한 곳 (\d+)% · 기준 72%\) — 다음 자리로");
+        Assert.True(match.Success, line);
+        Assert.InRange(int.Parse(match.Groups[1].Value), 0, 60);        // 문어가 없는 화면이다
     }
 
     [Fact]
@@ -614,8 +640,10 @@ public sealed class GatherGuardTests
     [Fact]
     public async Task 자리_옆의_다른_재료를_캐면_그_등급의_수에는_넣지_않는다()
     {
-        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false };
-        // 같은 파란 빛이 도는 다른 것(지어낸 이름)을 캤을 때 — 캔 것의 이름이 그 자리의 재료와 다르면 한도에서 빼지 않는다
+        // 이 나라에 「블루베리」(지어낸 이름) 라는 다른 재료가 있다
+        var kingdom = GatherRunnerTests.Kingdom((60, 100), (70, 104)) with { Layers = [new GatherLayer(GatherKind.Rare, "블루베리", null, 240, 420, 20, [], [], [])] };
+        var game = new GatherRunnerTests.FakeGame(kingdom, hero: (60, 104)) { RefuseFirst = false };
+        // 같은 파란 빛이 도는 그 재료를 캤을 때 — 캔 것이 이 나라의 다른 재료면 한도에서 빼지 않는다
         game.Nodes[(61, 100)] = ("블루베리", 3);
         game.Nodes[(70, 104)] = ("두두베리", 2);
         var wrap = new Wrap(game);
@@ -625,6 +653,24 @@ public sealed class GatherGuardTests
         Assert.Equal(["블루베리x3", "두두베리x2"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
         Assert.Contains(log, l => l.Contains("이름이 달라서 이 등급의 수에는 안 넣어요", StringComparison.Ordinal));
         Assert.True(GatherRunner.SameItem("두두베리", "두두베리") && GatherRunner.SameItem("통통한두두베리", "통통한 두두베리") && !GatherRunner.SameItem("벼", "감자") && !GatherRunner.SameItem("", "감자"));
+    }
+
+    [Fact]
+    public async Task 캔_것의_이름이_우리_표와_달라도_다른_재료가_아니면_그_등급의_수에_넣는다()
+    {
+        // 12-21 실제 게임: 안개의 나라에서 「꽃잎어x2」 를 세 번 캤는데, 우리 표에는 그 재료가 「꽃잎 물고기」 로 적혀 있어서
+        // 「이름이 달라서 이 등급의 수에는 안 넣어요」 라며 남은 수를 하나도 안 줄였다 (하루 한도를 넘겨 돌게 된다).
+        // 이 나라의 어느 재료 이름도 아니면 우리 표가 틀린 것으로 보고 그 자리의 재료로 센다.
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false };
+        game.Nodes[(61, 100)] = ("블루베리", 3);        // 표에 없는 이름 (지어낸 것)
+        game.Nodes[(70, 104)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Berry(60, 100), Berry(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Epic] = 1 });
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1 }, string.Join("\n", log));
+        Assert.Equal(["블루베리x3"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
+        Assert.Contains(log, l => l.Contains("이 등급 남은 수 0 · 우리 표의 이름은 「두두베리」", StringComparison.Ordinal));
+        Assert.Equal(("두두베리", 2), game.Nodes[(70, 104)]);        // 한도가 찼으니 둘째 자리는 안 캔다
     }
 
     [Fact]

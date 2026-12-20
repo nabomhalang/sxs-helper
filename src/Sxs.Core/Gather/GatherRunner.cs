@@ -88,6 +88,9 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>재료에 닿은 뒤 띠 · 알림을 기다리는 시간 (캐는 막대 1초 + 띠 2초쯤).</summary>
     public const int ArrivedWaitMs = 7_000;
 
+    /// <summary>캔 것을 못 읽었을 때 남기는, 닿기 전의 마지막 장면 수.</summary>
+    public const int BeforeShots = 4;
+
     /// <summary>캔 것을 못 읽은 자리가 이만큼 이어지면 그 등급을 그만한다 (한도 알림을 못 읽는 것일 수 있어서).</summary>
     public const int MaxUnread = 3;
 
@@ -160,6 +163,13 @@ public sealed class GatherRunner(GatherParts parts)
                         left[spot.Kind]--;
                         _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]})");
                     }
+                    else if (!_p.Kingdom.Layers.Any(l => SameItem(visit.Item, GatherNames.Item(l.Name))))
+                    {
+                        // 이 나라의 어느 재료 이름도 아니다 = 우리 표의 이름이 게임과 다른 것이다 → 이 자리의 재료로 센다.
+                        // 12-21 실제 게임: 「꽃잎어」 를 표에 「꽃잎 물고기」 로 적어 둬서 세 번 캐고도 그 등급의 수를 하나도 안 줄였다.
+                        left[spot.Kind]--;
+                        _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]} · 우리 표의 이름은 「{name}」)");
+                    }
                     else
                     {
                         // 자리 옆의 다른 재료를 캤다 (빛이 도는 것은 다 재료로 본다) → 이 등급의 하루 수에는 넣지 않는다
@@ -172,7 +182,7 @@ public sealed class GatherRunner(GatherParts parts)
                     left[spot.Kind]--;
                     missed[spot.Kind] = 0;
                     blind[spot.Kind] = blind.GetValueOrDefault(spot.Kind) + 1;
-                    _p.Say("  재료에 닿았는데 캔 것을 못 읽었어요 — 캔 것으로 치고 다음 자리로");
+                    _p.Say($"  재료에 닿았는데 캔 것을 못 읽었어요{(visit.Why.Length > 0 ? $" ({visit.Why})" : "")} — 캔 것으로 치고 다음 자리로");
                     if (blind[spot.Kind] >= MaxUnread)
                     {
                         left[spot.Kind] = 0;
@@ -336,6 +346,8 @@ public sealed class GatherRunner(GatherParts parts)
         var seenAt = new Dictionary<(int X, int Y), (int Times, Seen Best)>();
         // 한 번이라도 「공허의 틈」 에 걸린 빛으로 읽힌 칸 — 틈의 번개는 움직여서, 다음에 찍으면 재료처럼 읽힐 수 있다 → 이 자리에서는 그 칸을 뺀다
         var rifts = new HashSet<(int X, int Y)>();
+        // 그림으로 찾는 재료를 못 찾았을 때 「없었다」 와 「있는데 못 알아봤다」 를 가를 실마리 — 가장 비슷했던 곳의 몫을 기록에 적는다
+        double closest = 0;
         for (int n = 0; n < 3; n++)
         {
             if (n == 2 && (seenAt.Count == 0 || seenAt.Values.Any(s => s.Times >= 2))) break;
@@ -351,7 +363,9 @@ public sealed class GatherRunner(GatherParts parts)
                 var at = view.PixelOf(gx, gy);
                 if (!WorldTappable(at.X, at.Y)) continue;
                 if (sprite is null && OreCell(spot, gx, gy)) continue;
-                if (See(sprite, spot.Kind, look.Frame!, at.X, at.Y) is not { } seen) continue;
+                var sight = See(sprite, spot.Kind, look.Frame!, at.X, at.Y, again: false, out double share);
+                closest = Math.Max(closest, share);
+                if (sight is not { } seen) continue;
                 if (seen.Rift)
                 {
                     rifts.Add((gx, gy));
@@ -364,7 +378,9 @@ public sealed class GatherRunner(GatherParts parts)
         // 누를 점(재료의 가운데 ± 손떨림)이 눌러도 되는 곳 안에 다 들어오는 것만 — 칸 가운데는 안쪽이어도 재료는 조금 벗어난다
         var found = seenAt.Where(s => s.Value.Times >= 2 && !rifts.Contains(s.Key) && NodeTappable(s.Value.Best.X, s.Value.Best.Y))
             .OrderBy(s => Math.Max(Math.Abs(s.Key.X - spot.X), Math.Abs(s.Key.Y - spot.Y))).ThenByDescending(s => s.Value.Best.Rank).ToList();
-        if (found.Count == 0) return new(Visit.Empty, rifts.Count > 0 ? "보인 것은 「공허의 틈」 에 걸린 빛이라 누르지 않았어요" : "");
+        if (found.Count == 0)
+            return new(Visit.Empty, rifts.Count > 0 ? "보인 것은 「공허의 틈」 에 걸린 빛이라 누르지 않았어요"
+                : sprite is not null ? FormattableString.Invariant($"재료가 안 보여요 (그림과 가장 비슷한 곳 {closest * 100:0}% · 기준 {NodeSprite.MinShare * 100:0}%)") : "");
         var node = found[0];
         _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · {node.Value.Best.How})");
         _p.Keep?.Invoke("node", look.Frame!);
@@ -381,6 +397,12 @@ public sealed class GatherRunner(GatherParts parts)
         string lastLabel = "", lastNotice = "";
         int taps = 0, still = 0, gone = 0;
         bool moved = false, refused = false;
+        // 띠를 놓쳤을 때 까닭을 가를 실마리: 누른 뒤 몇 번 살폈나 · 살핀 사이가 가장 길 때 · 닿기 전의 마지막 장면들
+        // (띠는 2초쯤만 뜬다 — 12-21 실제 게임에서 닿았다고 본 장면에 이미 캔 뒤의 숫자가 떠 있었는데 그 앞의 장면이 없어 까닭을 못 갈랐다)
+        int looks = 0;
+        double longestGap = 0;
+        var lastLook = _p.Clock.Now;
+        var before = new Queue<Picture>();
         while (true)
         {
             if (_p.StopRequested()) return new(Visit.Stopped);
@@ -404,6 +426,14 @@ public sealed class GatherRunner(GatherParts parts)
             look = await LookAsync(ct);
             if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
             if (look.Kind != Screen.World) return new(Visit.Lost, "캐는 중에 다른 화면이 나와서 멈춰요");
+            looks++;
+            longestGap = Math.Max(longestGap, (_p.Clock.Now - lastLook).TotalMilliseconds);
+            lastLook = _p.Clock.Now;
+            if (arrivedAt is null)
+            {
+                before.Enqueue(look.Frame!);
+                if (before.Count > BeforeShots) before.Dequeue();
+            }
             var sight = WorldReader.Read(look.Frame!, _p.Reader);
             if (sight.Loot is { } loot) return new(Visit.Got, "", loot.Item, loot.Count);
             if (sight.Full) return new(Visit.Full, sight.Notice);
@@ -442,7 +472,11 @@ public sealed class GatherRunner(GatherParts parts)
                 }
             }
             lastNotice = sight.Notice;
-            if (arrivedAt is { } arrived && (_p.Clock.Now - arrived).TotalMilliseconds >= ArrivedWaitMs) return new(Visit.Unread);
+            if (arrivedAt is { } arrived && (_p.Clock.Now - arrived).TotalMilliseconds >= ArrivedWaitMs)
+            {
+                foreach (var shot in before) _p.Keep?.Invoke("before", shot);
+                return new(Visit.Unread, FormattableString.Invariant($"누른 뒤 {looks}번 살폈고 살핀 사이는 길 때 {longestGap / 1000:0.0}초"));
+            }
             if ((_p.Clock.Now - start).TotalMilliseconds >= GatherWaitMs)
                 return new(Visit.NotGathered, moved ? "시간 안에 재료를 못 캤어요" : "시간 안에 움직이지 않았어요");
         }
@@ -455,11 +489,16 @@ public sealed class GatherRunner(GatherParts parts)
     /// (x, y) 둘레에 그 재료가 보이나. 그림이 있으면 그림으로 (again = 이미 찾은 것을 다시 볼 때: 제자리 둘레만 · 덮개 · 캐릭터에 가려도 되게 낮은 기준),
     /// 없으면 그 등급의 빛으로.
     /// </summary>
-    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again = false)
+    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again = false) => See(sprite, kind, frame, x, y, again, out _);
+
+    /// <summary>share = 그림으로 볼 때 그 둘레에서 그림이 가장 잘 맞은 몫 (기준에 못 미쳐도 · 빛으로 볼 때는 0).</summary>
+    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again, out double share)
     {
+        share = 0;
         if (sprite is not null)
         {
             var hit = sprite.Probe(frame, x, y, again ? 6 : NodeSprite.Reach);
+            share = hit.Share;
             if (hit.Share < (again ? NodeSprite.StillShare : NodeSprite.MinShare)) return null;
             return new Seen(hit.X, hit.Y, hit.Share, FormattableString.Invariant($"그림이 {hit.Share * 100:0}% 맞아요"));
         }
@@ -497,7 +536,7 @@ public sealed class GatherRunner(GatherParts parts)
 
     /// <summary>
     /// 자리 둘레의 재료가 놓일 수 있는 칸 (풀밭 · 얕은 물) — 가까운 것부터.
-    /// 12-21 까지는 풀밭만 봤다: 그날 실제 게임에서 문어가 자리 옆 얕은 물에 떠 있는데도 「재료가 안 보여요」 로 지나쳤다 (지도 자료: 문어 자리 19곳 중 9곳 · 꽃잎 물고기 자리 28곳 중 21곳은 둘레 세 칸에 풀밭이 한 칸도 없다).
+    /// 12-21 까지는 풀밭만 봤다: 그날 실제 게임에서 문어가 자리 옆 얕은 물에 떠 있는데도 「재료가 안 보여요」 로 지나쳤다 (지도 자료: 문어 자리 19곳 중 9곳 · 꽃잎어 자리 28곳 중 21곳은 둘레 세 칸에 풀밭이 한 칸도 없다).
     /// </summary>
     private IEnumerable<(int X, int Y)> Near(GatherTarget spot)
     {
@@ -507,7 +546,7 @@ public sealed class GatherRunner(GatherParts parts)
             {
                 int gx = spot.X + dx, gy = spot.Y + dy;
                 if (_p.Kingdom.Cell((gx, gy)) is not var (cx, cy) || cx < 0 || cy < 0 || cx >= _p.Kingdom.Width || cy >= _p.Kingdom.Height) continue;
-                // 풀밭과 얕은 물 — 안개의 나라의 문어 · 꽃잎 물고기는 자리가 전부 얕은 물이다 (지도 자료: 문어 19곳 · 꽃잎 물고기 28곳)
+                // 풀밭과 얕은 물 — 안개의 나라의 문어 · 꽃잎어는 자리가 전부 얕은 물이다 (지도 자료: 문어 19곳 · 꽃잎어 28곳)
                 if (_p.Kingdom.Ground[cy * _p.Kingdom.Width + cx] is '.' or 's') all.Add((gx, gy));
             }
         return all.OrderBy(c => Math.Max(Math.Abs(c.X - spot.X), Math.Abs(c.Y - spot.Y)));

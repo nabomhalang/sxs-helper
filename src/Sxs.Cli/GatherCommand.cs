@@ -172,7 +172,7 @@ internal static class GatherCommand
                 for (int y = 400; y <= 1200; y += 40)
                     for (int x = 60; x <= 840; x += 40)
                     {
-                        double share = NodeFinder.RiftAround(shot, x, y);
+                        double share = NodeFinder.RiftNear(shot, x, y);
                         most = Math.Max(most, share);
                         if (share >= NodeFinder.RiftShare) at.Add($"({x},{y})");
                     }
@@ -202,7 +202,7 @@ internal static class GatherCommand
                     }
                 if (hits.Count == 0) continue;
                 withHit++;
-                Console.WriteLine($"{rel} {string.Join(" ", hits.Select(h => $"({h.X},{h.Y}){(NodeFinder.NearRift(shot, h.X, h.Y) ? " [공허의 틈]" : "")} 틈={NodeFinder.RiftAround(shot, h.X, h.Y):0.00} 빛={h.Hits} 흰={h.White} 파랑={h.Blue} 보라={h.Purple} 이어진={h.Longest} 맞은편={h.Across} R={h.Radius} {NodeFinder.Marks(shot, h)}"))}");
+                Console.WriteLine($"{rel} {string.Join(" ", hits.Select(h => $"({h.X},{h.Y}){(NodeFinder.NearRift(shot, h.X, h.Y) ? " [공허의 틈]" : "")} 틈={NodeFinder.RiftNear(shot, h.X, h.Y):0.00} 빛={h.Hits} 흰={h.White} 파랑={h.Blue} 보라={h.Purple} 이어진={h.Longest} 맞은편={h.Across} R={h.Radius} {NodeFinder.Marks(shot, h)}"))}");
             }
             Console.WriteLine($"화면 {frames}장 중 {Name(want)}이 걸린 화면 {withHit}장");
             return 0;

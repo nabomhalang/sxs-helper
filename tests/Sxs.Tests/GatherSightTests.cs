@@ -129,6 +129,20 @@ public sealed class GatherSightTests
     }
 
     [Fact]
+    public void 안_가_본_구역이_어둡게_덮여도_자리를_찾는다()
+    {
+        // 12-21 실제 게임: 바위의 나라 동쪽 끝 「덩굴 황야」(탐색도 0%)는 큰 지도에서 통째로 어둡게 덮여 있다. 자료에는 풀밭 · 언덕이 섞여 있는데 화면은 한 색이라,
+        // 그 구역이 화면의 3분의 1 을 채우자 자리는 맞게 짚고도 점수가 0.44 (합격선 0.5) 로 떨어져 「다른 화면」 으로 보고 멈췄다.
+        // 어두운 칸이 낀 쌍을 빼면 그 화면이 0.90 · 둘째 0.14 다.
+        var k = Kingdom(inland: true);
+        var frame = Map(k, 20, 10, 11, 20, 25, zone: (cx, cy, ch) => cx is >= 38 and <= 64 && cy is >= 40 and <= 75 ? Void : null);
+        var fix = BigMap.Locate(frame, k);
+        Assert.True(fix is not null, BigMap.Explain(frame, k));
+        Assert.Equal((20, 10, 11, 20, 25), (fix!.Tile, fix.PhaseX, fix.PhaseY, fix.OffsetX, fix.OffsetY));
+        Assert.True(fix.Score > 0.7 && fix.Score - fix.RunnerUp > 0.5, $"점수 {fix.Score} 둘째 {fix.RunnerUp}");
+    }
+
+    [Fact]
     public void 지도_밖에_뒤의_화면이_비쳐도_칸을_잡는다()
     {
         // 12-20 실제 게임: 안개의 나라는 지도 밖의 어두운 곳에 뒤의 화면(산호 · 바위)이 어른거린다. 지도 밖이 화면의 절반을 넘자
