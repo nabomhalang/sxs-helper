@@ -334,7 +334,8 @@ public sealed class GatherRunner(GatherParts parts)
         var sprite = NodeSprite.Of(_p.Sprites, spot.Item);
         if (sprite is null && !NodeFinder.Trusted(spot.Kind)) return new(Visit.Empty, "이 재료는 알아보는 그림이 아직 없어서 누르지 않아요");
         var seenAt = new Dictionary<(int X, int Y), (int Times, Seen Best)>();
-        int rifts = 0;
+        // 한 번이라도 「공허의 틈」 에 걸린 빛으로 읽힌 칸 — 틈의 번개는 움직여서, 다음에 찍으면 재료처럼 읽힐 수 있다 → 이 자리에서는 그 칸을 뺀다
+        var rifts = new HashSet<(int X, int Y)>();
         for (int n = 0; n < 3; n++)
         {
             if (n == 2 && (seenAt.Count == 0 || seenAt.Values.Any(s => s.Times >= 2))) break;
@@ -353,7 +354,7 @@ public sealed class GatherRunner(GatherParts parts)
                 if (See(sprite, spot.Kind, look.Frame!, at.X, at.Y) is not { } seen) continue;
                 if (seen.Rift)
                 {
-                    rifts++;
+                    rifts.Add((gx, gy));
                     continue;
                 }
                 var old = seenAt.GetValueOrDefault((gx, gy));
@@ -361,9 +362,9 @@ public sealed class GatherRunner(GatherParts parts)
             }
         }
         // 누를 점(재료의 가운데 ± 손떨림)이 눌러도 되는 곳 안에 다 들어오는 것만 — 칸 가운데는 안쪽이어도 재료는 조금 벗어난다
-        var found = seenAt.Where(s => s.Value.Times >= 2 && NodeTappable(s.Value.Best.X, s.Value.Best.Y))
+        var found = seenAt.Where(s => s.Value.Times >= 2 && !rifts.Contains(s.Key) && NodeTappable(s.Value.Best.X, s.Value.Best.Y))
             .OrderBy(s => Math.Max(Math.Abs(s.Key.X - spot.X), Math.Abs(s.Key.Y - spot.Y))).ThenByDescending(s => s.Value.Best.Rank).ToList();
-        if (found.Count == 0) return new(Visit.Empty, rifts > 0 ? "보인 것은 「공허의 틈」 에 걸린 빛이라 누르지 않았어요" : "");
+        if (found.Count == 0) return new(Visit.Empty, rifts.Count > 0 ? "보인 것은 「공허의 틈」 에 걸린 빛이라 누르지 않았어요" : "");
         var node = found[0];
         _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · {node.Value.Best.How})");
         _p.Keep?.Invoke("node", look.Frame!);

@@ -154,6 +154,7 @@ internal static class GatherCommand
     /// sxs-cli gather-rings --shot 화면.png --at "310,880;425,810" — 저장 화면의 그 점들 둘레에서 재료의 빛을 찾아 본다 (재료 알아보기를 맞춰 볼 때).
     /// sxs-cli gather-rings --shots 폴더 [--light purple] — 저장 화면을 통째로 훑어 그 색의 빛이 걸린 곳을 적는다 (다른 것에 얼마나 걸리는지 볼 때 · 기본 purple).
     /// sxs-cli gather-rings --shots 폴더 --rift yes — 저장 화면을 훑어 「공허의 틈」 으로 보이는 곳을 적는다.
+    /// --step 8 을 주면 빛을 그 간격으로 촘촘히 대 본다 (기본 28점 · 같은 빛도 가운데가 몇 점씩 달리 잡힌다).
     /// </summary>
     public static int Rings(Args a)
     {
@@ -191,11 +192,13 @@ internal static class GatherCommand
                 if (OcrCommands.TryLoad(file) is not { Width: ShopLayouts.ScreenWidth, Height: ShopLayouts.ScreenHeight } shot) continue;
                 frames++;
                 var hits = new List<NodeHit>();
-                for (int y = 300; y <= 1300; y += NodeFinder.Reach * 2)
-                    for (int x = 80; x <= 820; x += NodeFinder.Reach * 2)
+                // --step 8 처럼 촘촘히 대면 같은 빛도 가운데가 몇 점씩 달리 잡힌다 (틈 가리기가 그 차이에 흔들리는지 볼 때)
+                int step = a.Int("step", NodeFinder.Reach * 2), same = step < NodeFinder.Reach * 2 ? 1 : 20;
+                for (int y = 300; y <= 1300; y += step)
+                    for (int x = 80; x <= 820; x += step)
                     {
                         var hit = NodeFinder.Probe(shot, x, y);
-                        if (hit.Light == want && !hits.Any(h => Math.Abs(h.X - hit.X) <= 20 && Math.Abs(h.Y - hit.Y) <= 20)) hits.Add(hit);
+                        if (hit.Light == want && !hits.Any(h => Math.Abs(h.X - hit.X) <= same && Math.Abs(h.Y - hit.Y) <= same)) hits.Add(hit);
                     }
                 if (hits.Count == 0) continue;
                 withHit++;

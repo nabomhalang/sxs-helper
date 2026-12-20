@@ -181,26 +181,24 @@ public sealed class GatherGuardTests
     {
         var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (60, 100));
         game.Rifts.Add((61, 100));
-        game.Nodes[(60, 100)] = ("새알", 1);            // 틈의 바로 옆 칸
         game.Nodes[(58, 100)] = ("새알", 1);
         var frame = (await game.CaptureAsync()).Picture!;
         var view = new WorldView(60.5, 100.5);
-        var rift = view.PixelOf(61, 100);
+        var (rift, egg) = (view.PixelOf(61, 100), view.PixelOf(58, 100));
         // 틈의 가장자리는 보랏빛 고리로 읽힌다 — 빛의 색만 보면 가장 귀한 재료다 (12-21 에 그래서 눌렀다)
         var ring = NodeFinder.Probe(frame, rift.X, rift.Y);
         Assert.True(NodeFinder.Sees(GatherKind.Legendary, ring), ring.ToString());
         Assert.True(NodeFinder.NearRift(frame, ring.X, ring.Y), $"{NodeFinder.RiftAround(frame, ring.X, ring.Y):0.00}");
-        // 고리의 가운데가 틈의 몸 밖에 잡혀도 (실제 화면에서 몫이 0.10 까지 내려갔다) 틈이다
-        Assert.True(NodeFinder.NearRift(frame, rift.X - 40, rift.Y + 150), $"{NodeFinder.RiftAround(frame, rift.X - 40, rift.Y + 150):0.00}");
-        // 진짜 재료의 보랏빛은 틈의 옆 칸에 있어도 틈이 아니다 · 빈 풀밭 · 화면 끝도
-        foreach (var cell in new[] { (60, 100), (58, 100) })
-        {
-            var at = view.PixelOf(cell.Item1, cell.Item2);
-            var real = NodeFinder.Probe(frame, at.X, at.Y);
-            Assert.True(NodeFinder.Sees(GatherKind.Legendary, real), real.ToString());
-            Assert.Equal(0, NodeFinder.RiftAround(frame, real.X, real.Y));
-        }
-        Assert.False(NodeFinder.NearRift(frame, 450, 1150));
+        // 틈에서 옆으로 뻗은 번개 가닥에 걸린 고리는 가운데가 틈의 몸 밖 40 ~ 50점에 잡힌다 — 그것도 틈이다
+        // (60점 안만 보던 첫 판은 이런 곳이 1 ~ 6% 로 떨어져 빠져나갔다 — 12-21 화면 한 장의 세 곳)
+        var (sideX, sideY) = (rift.X - 55 - 45, rift.Y + 53);
+        Assert.True(NodeFinder.NearRift(frame, sideX, sideY), $"{NodeFinder.RiftAround(frame, sideX, sideY):0.00}");
+        Assert.True(NodeFinder.RiftAround(frame, sideX, sideY, 60) < NodeFinder.RiftShare);
+        // 진짜 재료의 보랏빛 · 빈 풀밭 · 화면 끝은 틈이 아니다
+        var real = NodeFinder.Probe(frame, egg.X, egg.Y);
+        Assert.True(NodeFinder.Sees(GatherKind.Legendary, real), real.ToString());
+        Assert.Equal(0, NodeFinder.RiftAround(frame, real.X, real.Y));
+        Assert.False(NodeFinder.NearRift(frame, 450, 1250));
         Assert.False(NodeFinder.NearRift(frame, 5, 5));
 
         // 깊은 물 · 소용돌이(초록이 빨강보다 큰 파랑)는 틈의 색이 아니다
@@ -210,22 +208,60 @@ public sealed class GatherGuardTests
     }
 
     [Fact]
-    public async Task 공허의_틈_옆의_보랏빛은_누르지_않는다()
+    public async Task 공허의_틈에_걸린_보랏빛은_누르지_않는다()
     {
         // 오아시스 별 자리 옆에 선 틈의 가장자리를 재료로 보고 눌러서 「공허의 틈」 창이 떴고, 한 판이 「다른 화면」 으로 멈췄다 (두 판 내리)
         var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104));
         game.Rifts.Add((61, 101));                      // 첫 자리 옆 — 틈만 있고 재료는 없다
-        game.Rifts.Add((71, 104));                      // 둘째 자리에는 틈도 있고
-        game.Nodes[(70, 105)] = ("새알", 1);            // 그 옆에 진짜 재료도 있다
+        game.Rifts.Add((72, 104));                      // 둘째 자리에도 틈이 같은 화면에 있고
+        game.Nodes[(70, 105)] = ("새알", 1);            // 두 칸 떨어져 진짜 재료가 있다
         var wrap = new Wrap(game);
         var (runner, log) = Runner(game, wrap);
-        GatherTarget Egg(int x, int y) => new(GatherKind.Legendary, "Bird Egg", x, y);
         var result = await runner.RunAsync([Egg(60, 100), Egg(70, 104)], TopRoom);
         Assert.True(result is { End: GatherEnd.Done, Visited: 2, Empty: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
         Assert.Equal("world", game.Screen);                             // 틈의 창이 안 떴다
         Assert.Equal(2, wrap.NodeTaps);                                 // 둘 다 새알
         Assert.Empty(game.Nodes);
         Assert.Contains(log, l => l.Contains("「공허의 틈」 에 걸린 빛이라 누르지 않았어요", StringComparison.Ordinal));
+    }
+
+    private static GatherTarget Egg(int x, int y) => new(GatherKind.Legendary, "Bird Egg", x, y);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task 한_번이라도_공허의_틈으로_읽힌_칸은_누르지_않는다(int blink)
+    {
+        // 틈의 번개는 움직인다: 실제 화면에서 고리의 가운데가 4점만 달리 잡혀도 틈의 몫이 문턱 아래위로 오갔다.
+        // 한 자리를 세 번 보는 동안 한 번은 틈으로 · 두 번은 재료로 읽히면 눌렀을 것이다 → 한 번이라도 틈이면 그 칸은 뺀다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RiftBlink = blink };
+        game.Rifts.Add((60, 101));
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Egg(60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1, Got.Count: 0 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(0, wrap.NodeTaps);
+        Assert.Equal("world", game.Screen);
+    }
+
+    [Fact]
+    public async Task 누른_뒤에_그_자리가_공허의_틈으로_읽히면_다시_누르지_않는다()
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104));
+        game.Nodes[(60, 101)] = ("새알", 1);
+        var wrap = new Wrap(game);
+        // 지어낸 일: 재료를 처음 누른 순간(그 누르기는 게임에 안 닿고) 그 칸에 틈이 선다 — 걸어가길 기다리다 다시 누를 때는 틈으로 읽혀야 한다
+        wrap.Swallow = (x, y, x2, y2) =>
+        {
+            if (game.Screen != "world" || IsMinimapPress(x, y) || game.Rifts.Count > 0) return false;
+            game.Rifts.Add((60, 101));
+            return true;
+        };
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Egg(60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1, Got.Count: 0 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(1, wrap.NodeTaps);                                 // 처음 한 번뿐 — 틈은 안 눌렀다
+        Assert.Equal("world", game.Screen);
     }
 
     [Fact]

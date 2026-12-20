@@ -37,6 +37,8 @@ public sealed class GatherRunnerTests
         /// 지어낸 생김새: 세로로 긴 마름모 (가로 110 · 세로 280점) — 속은 짙은 남보라 · 가장자리는 밝은 보라 줄. 칸 가운데는 마름모의 위쪽 (가장자리 사이가 68점인 곳).
         /// </summary>
         public readonly List<(int X, int Y)> Rifts = [];
+        /// <summary>틈의 번개는 움직인다 — 0 · 1 이면 틈의 속(짙은 남보라)을 한 장 걸러 한 장만 그린다 (그 나머지 장에서는 가장자리의 밝은 줄만 · -1 = 늘 그린다).</summary>
+        public int RiftBlink = -1;
         public bool Full, RefuseFirst = true, Off, HideLoot;
         /// <summary>한도가 찼을 때 뜨는 글.</summary>
         public string FullText = "이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.";
@@ -180,7 +182,7 @@ public sealed class GatherRunnerTests
                             if (InRift(at, x, y, out bool edge))
                             {
                                 if (edge) Put(x, y, 225, 146, 240);
-                                else Put(x, y, 60, 40, 130);
+                                else if (RiftBlink < 0 || Shots % 2 == RiftBlink) Put(x, y, 60, 40, 130);
                             }
                 }
                 double spin = Shots * 0.7;

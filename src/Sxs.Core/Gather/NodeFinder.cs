@@ -160,32 +160,35 @@ public static class NodeFinder
 
     private static int At(Picture frame, double x, double y) => ((int)y * frame.Width + (int)x) * 3;
 
-    /// <summary>「공허의 틈」 을 재는 동그라미의 반지름 — 빛의 고리(반지름 31 ~ 41점) 바로 바깥까지. 옆 칸에 선 틈의 몸(가로 110점)에는 안 닿는다.</summary>
-    public const int RiftRadius = 60;
+    /// <summary>
+    /// 「공허의 틈」 을 재는 동그라미의 반지름. 틈에서 옆으로 뻗은 번개 가닥에 걸린 고리는 가운데가 틈의 몸 밖 40 ~ 50점에 잡히기도 해서, 고리(반지름 31 ~ 41점)보다 넉넉히 넓게 본다.
+    /// (60점으로 재면 그런 곳이 1 ~ 6% 로 떨어져 문턱을 빠져나갔다 — 12-21 화면 한 장의 세 곳.)
+    /// </summary>
+    public const int RiftRadius = 100;
 
     /// <summary>동그라미 안의 점 중 「짙은 남보라」 가 이만큼 넘으면 틈에 걸린 빛이다.</summary>
     public const double RiftShare = 0.08;
 
     /// <summary>
     /// (x, y) 의 빛이 「공허의 틈」 에 걸린 것인가 — 밝은 보라 번개가 두른 짙은 남보라 수정 (가로 110 · 세로 280점쯤). 12-21 부터 나라 곳곳에 서 있다.
-    /// 그 가장자리의 밝은 보라 줄이 보랏빛 고리로 읽힌다: 12-21 실제 게임에서 오아시스 별 자리 옆의 틈을 재료로 보고 눌러 「공허의 틈」 창이 떴다
-    /// (그날 틈이 보인 화면 11장에서 틈이 보랏빛 12 ~ 28칸 · 이어진 6 ~ 14칸 — 진짜 오아시스 별보다 뚜렷하다). 그래서 틈에 걸린 빛은 재료로 안 본다.
-    /// 재는 법: 빛의 가운데에서 60점 안에 짙은 남보라(틈의 속)가 8% 넘게 차 있다 — 진짜 재료의 고리 안팎에는 그 색이 없다.
-    /// 12-21 화면에서 틈에 걸린 보랏빛 21곳은 10 ~ 60% (10% 는 고리의 가운데가 틈의 몸 밖에 잡힌 곳) · 오아시스 별은 0% ·
-    /// 틈이 없던 12-20 화면 702장(숲 · 바위 · 안개)은 어디를 재도 5% 를 못 넘는다 (가장 큰 것이 안개의 나라의 보라색 산호).
-    /// 옆 칸에 선 틈은 60점 안에 안 들어와서, 틈 옆 칸의 진짜 재료는 그대로 캔다.
+    /// 그 가장자리와 번개 가닥이 보랏빛 고리로 읽힌다: 12-21 실제 게임에서 오아시스 별 자리 옆의 틈을 재료로 보고 눌러 「공허의 틈」 창이 떴다
+    /// (그날 틈이 보인 화면 11장에서 보랏빛 12 ~ 28칸 · 이어진 6 ~ 14칸 — 진짜 오아시스 별보다 뚜렷하다). 그래서 틈에 걸린 빛은 재료로 안 본다.
+    /// 재는 법: 빛의 가운데에서 100점 안에 짙은 남보라(틈의 속)가 8% 넘게 차 있다 — 진짜 재료의 둘레에는 그 색이 없다.
+    /// 그 11장을 8점 간격으로 촘촘히 훑어 나온 틈의 보랏빛 75곳은 12 ~ 37% · 오아시스 별은 0% ·
+    /// 틈이 없던 12-20 화면 706장(숲 · 바위 · 안개)은 어디를 재도 3% 를 못 넘는다 (가장 큰 것이 안개의 나라의 보라색 산호).
+    /// **틈의 바로 옆 칸에 난 진짜 재료도 틈으로 볼 수 있다** (틈의 몸이 100점 안에 들어온다) — 틈을 누르는 것보다 재료 하나를 지나치는 쪽을 골랐다.
     /// </summary>
     public static bool NearRift(Picture frame, int x, int y) => RiftAround(frame, x, y) >= RiftShare;
 
-    /// <summary>(x, y) 에서 60점 안의 점 중 짙은 남보라의 몫 (두 점마다 하나 · 화면 밖은 빼고).</summary>
-    public static double RiftAround(Picture frame, int x, int y)
+    /// <summary>(x, y) 에서 radius 점 안의 점 중 짙은 남보라의 몫 (두 점마다 하나 · 화면 밖은 빼고).</summary>
+    public static double RiftAround(Picture frame, int x, int y, int radius = RiftRadius)
     {
         int deep = 0, all = 0;
-        for (int dy = -RiftRadius; dy <= RiftRadius; dy += 2)
-            for (int dx = -RiftRadius; dx <= RiftRadius; dx += 2)
+        for (int dy = -radius; dy <= radius; dy += 2)
+            for (int dx = -radius; dx <= radius; dx += 2)
             {
                 int px = x + dx, py = y + dy;
-                if (dx * dx + dy * dy > RiftRadius * RiftRadius || px < 0 || py < 0 || px >= frame.Width || py >= frame.Height) continue;
+                if (dx * dx + dy * dy > radius * radius || px < 0 || py < 0 || px >= frame.Width || py >= frame.Height) continue;
                 all++;
                 if (DeepViolet(frame, (py * frame.Width + px) * 3)) deep++;
             }
