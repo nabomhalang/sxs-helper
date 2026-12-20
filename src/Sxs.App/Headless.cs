@@ -1266,7 +1266,7 @@ internal static partial class Headless
             // 켰다가 다시 끄면 부팅 때 값(꺼짐)으로 돌아온 것 → 다시 시작할 일 없음
             Step(window, "ime-off", () => window.Press("chat:ime"), "ime=False", "restart=False", "imeSub=[블루스택에서 한글이 「안녀녕하」처럼 겹칠 때 켜요]");
             Step(window, "ime-on-again", () => window.Press("chat:ime"), "ime=True", "restart=True", "imeSub=[켰어요 · 다시 시작하면 적용돼요]");
-            Step(window, "menu-settings", () => window.Press("settings"), "head=[업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기]");
+            Step(window, "menu-settings", () => window.Press("settings"), "head=[계정 · 업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기]");
             window.Close();
 
             // 다시 시작한 뒤: 부팅 시각이 바뀌면 안내가 사라진다 (설정은 그대로)
