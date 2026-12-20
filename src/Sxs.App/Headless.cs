@@ -59,6 +59,7 @@ internal static partial class Headless
                 case "--look": code = Look(args); return true;
                 case "--drive": code = Drive(args); return true;
                 case "--click-black": code = ClickBlack(); return true;
+                case "--click-accounts": code = ClickAccounts(); return true;
                 case "--homework-look": code = HomeworkLook(args); return true;
                 case "--chat-check": code = ChatCheck(); return true;
                 case "--chat-ime-test": code = ChatImeTest(); return true;
@@ -914,7 +915,6 @@ internal static partial class Headless
             bool ledger = names == "꿀떡,(그림만),식혜,유자차,단팥죽";
             if (!ledger) failed++;
             Say($"{(ledger ? "" : "FAIL ")}ledger {names}");
-            failed += AccountChecks(files, Path.Combine(temp, "acct"));
             Say(failed == 0 ? "result ok" : $"result failed {failed}");
             return failed == 0 ? 0 : 1;
         }
@@ -930,13 +930,38 @@ internal static partial class Headless
     }
 
     /// <summary>
+    /// 화면에 안 뜨는 창의 계정 단추를 차례로 눌러 본다 (맥 판 --selftest 의 계정 차례와 같은 줄 · 같은 기대 · 설정은 임시 폴더).
+    /// --click-black 과 따로 도는 까닭: 화면에 안 뜬 창끼리는 같은 이름의 고르기 단추 묶음(GroupName)을 나눠 쓴다
+    /// (WPF 는 묶음을 「같은 화면 뿌리」 로 가르는데, 안 뜬 창은 뿌리가 없어서 다 한 묶음이 된다).
+    /// 다른 창이 살아 있다가 다시 그리면 이 창의 고른 것이 풀리므로, 살아 있는 창을 하나씩만 두는 새 프로세스에서 돈다. 진짜 창(화면에 뜬 창)에는 없는 일이다.
+    /// </summary>
+    private static int ClickAccounts()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-click-acct-" + Guid.NewGuid().ToString("N"));
+        MainWindow.AskEmulator = false;
+        // 창을 만들었다 닫고 또 만든다 — 첫 창을 닫아도 앱이 끝나지 않게
+        Program.CreateApp().ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());      // 기다린 뒤의 일이 창 스레드로 오게 (창을 안 돌리므로)
+        try
+        {
+            int failed = AccountChecks(GameFiles.Load(), temp);
+            Say(failed == 0 ? "result ok" : $"result failed {failed}");
+            return failed == 0 ? 0 : 1;
+        }
+        finally
+        {
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
     /// 계정: 더하기 · 이름 · 서버가 열린 날 · 단계 · 바꾸기(왼쪽 메뉴 · 설정의 줄) · 지우기 · 도는 중 잠금.
     /// 계정을 바꾸면 던전 · 일일 숙제 · 계산기가 그 계정 것으로 바뀌고, 오늘 한 숙제는 계정마다 다른 파일에 적히는지 본다. 이름 · 날짜는 지어낸 것.
     /// </summary>
     private static int AccountChecks(GameFiles files, string temp)
     {
         int failed = 0;
-        MainWindow.Clock = () => DemoNow;       // 앞의 시험이 날짜를 넘겨 뒀다
+        MainWindow.Clock = () => DemoNow;
         var store = new SettingsStore(Path.Combine(temp, "settings.json"));
         using var idle = new ManualResetEventSlim();
         var window = new MainWindow(store, new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false }, new UpdateFlow(new NoUpdater()),

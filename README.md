@@ -454,7 +454,8 @@ SxsHelper.exe --render shot.png --page homework --ticks bed_cart,arena_ticket:au
 SxsHelper.exe --homework-look --items arena_ticket:1             # 일일 숙제 대신 사기를 누르지 않고 (창과 같은 조립 · 잠금 · 점검 · 글자 읽기 뒤 지금 화면과 갈 길만 · 장부는 안 만듦)
 SxsHelper.exe --look --seconds 5             # 던전 매크로를 누르지 않고 보기만 (창과 같은 길 · 에뮬레이터 화면은 찍어요)
 SxsHelper.exe --drive --seconds 5            # 화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 보기 (역시 보기만 · --collect 면 모으기를 켠 채로 — 그래도 아무것도 안 남겨요)
-SxsHelper.exe --click-black                  # 화면에 안 뜨는 창의 블랙리스트 · 일일 숙제 · 화면 지도 · 계정 단추와 옛 판에서 가져오기를 차례로 눌러 보기 (지어낸 장부 · 진짜 설정 · 장부는 안 건드림)
+SxsHelper.exe --click-black                  # 화면에 안 뜨는 창의 블랙리스트 · 일일 숙제 · 화면 지도 단추와 옛 판에서 가져오기를 차례로 눌러 보기 (지어낸 장부 · 진짜 설정 · 장부는 안 건드림)
+SxsHelper.exe --click-accounts               # 화면에 안 뜨는 창의 계정 단추를 차례로 눌러 보기 (더하기 · 이름 · 바꾸기 · 지우기 · 도는 중 잠금 — 지어낸 계정 · 설정은 임시 폴더)
 SxsHelper.exe --render shot.png --page chat --chat on   # 채팅 화면 (가짜 채팅 · off · pending · on · nospot · error)
 SxsHelper.exe --click-chat                   # 화면에 안 뜨는 창의 채팅 스위치 · 지정 · 지우기를 가짜 채팅으로 눌러 보기
 SxsHelper.exe --chat-check                   # 이 PC 의 입력기 값 · 다시 시작 기다림 · 켜진 에뮬레이터 창 · 저장한 발송 버튼 자리 판단 (누르지 않음 · 훅 안 걺 · 아무것도 안 씀)

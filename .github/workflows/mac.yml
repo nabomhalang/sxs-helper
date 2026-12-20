@@ -211,6 +211,8 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'click.txt'
           $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-black', '--out', $out -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content $out; throw "단추 점검 실패 ($($p.ExitCode))" }
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-accounts', '--out', $out -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $out; throw "계정 단추 점검 실패 ($($p.ExitCode))" }
           $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--version', '--out', $out -Wait -PassThru
           Get-Content $out
           if (-not (Select-String -Path $out -SimpleMatch $env:TAG.TrimStart('v') -Quiet)) { throw '버전이 태그와 달라요' }
