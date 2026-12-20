@@ -1194,7 +1194,7 @@
                           </Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="서버가 열린 날" Style="{StaticResource RowTitle}"/>
-                            <TextBlock Text="계산기의 서버 일정과 같은 칸이에요" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                            <TextBlock Text="계산기와 같은 칸이에요" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
                           </StackPanel>
                           <TextBox x:Name="AcctOpen" Grid.Column="1" Style="{StaticResource Input}" Width="168" Height="32" MaxLength="24"
                                    VerticalAlignment="Center" AutomationProperties.Name="서버가 열린 날"/>
