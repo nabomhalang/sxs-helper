@@ -172,6 +172,91 @@ public sealed class GatherGuardTests
         Assert.Contains(log, l => l.Contains("보랏빛", StringComparison.Ordinal));
     }
 
+    // ───── 12-21 실제 게임: 「공허의 틈」 을 재료로 보고 눌렀다 · 물 위의 문어를 못 봤다 ─────
+
+    private static readonly IReadOnlyDictionary<GatherKind, int> TopRoom = new Dictionary<GatherKind, int> { [GatherKind.Legendary] = 5 };
+
+    [Fact]
+    public async Task 공허의_틈은_보랏빛_고리로_읽혀도_틈으로_알아본다()
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (60, 100));
+        game.Rifts.Add((61, 100));
+        game.Nodes[(60, 100)] = ("새알", 1);            // 틈의 바로 옆 칸
+        game.Nodes[(58, 100)] = ("새알", 1);
+        var frame = (await game.CaptureAsync()).Picture!;
+        var view = new WorldView(60.5, 100.5);
+        var rift = view.PixelOf(61, 100);
+        // 틈의 가장자리는 보랏빛 고리로 읽힌다 — 빛의 색만 보면 가장 귀한 재료다 (12-21 에 그래서 눌렀다)
+        var ring = NodeFinder.Probe(frame, rift.X, rift.Y);
+        Assert.True(NodeFinder.Sees(GatherKind.Legendary, ring), ring.ToString());
+        Assert.True(NodeFinder.NearRift(frame, ring.X, ring.Y), $"{NodeFinder.RiftAround(frame, ring.X, ring.Y):0.00}");
+        // 고리의 가운데가 틈의 몸 밖에 잡혀도 (실제 화면에서 몫이 0.10 까지 내려갔다) 틈이다
+        Assert.True(NodeFinder.NearRift(frame, rift.X - 40, rift.Y + 150), $"{NodeFinder.RiftAround(frame, rift.X - 40, rift.Y + 150):0.00}");
+        // 진짜 재료의 보랏빛은 틈의 옆 칸에 있어도 틈이 아니다 · 빈 풀밭 · 화면 끝도
+        foreach (var cell in new[] { (60, 100), (58, 100) })
+        {
+            var at = view.PixelOf(cell.Item1, cell.Item2);
+            var real = NodeFinder.Probe(frame, at.X, at.Y);
+            Assert.True(NodeFinder.Sees(GatherKind.Legendary, real), real.ToString());
+            Assert.Equal(0, NodeFinder.RiftAround(frame, real.X, real.Y));
+        }
+        Assert.False(NodeFinder.NearRift(frame, 450, 1150));
+        Assert.False(NodeFinder.NearRift(frame, 5, 5));
+
+        // 깊은 물 · 소용돌이(초록이 빨강보다 큰 파랑)는 틈의 색이 아니다
+        var rgb = new byte[900 * 1600 * 3];
+        for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (36, 63, 113);
+        Assert.Equal(0, NodeFinder.RiftAround(new Picture(900, 1600, rgb), 450, 800));
+    }
+
+    [Fact]
+    public async Task 공허의_틈_옆의_보랏빛은_누르지_않는다()
+    {
+        // 오아시스 별 자리 옆에 선 틈의 가장자리를 재료로 보고 눌러서 「공허의 틈」 창이 떴고, 한 판이 「다른 화면」 으로 멈췄다 (두 판 내리)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104));
+        game.Rifts.Add((61, 101));                      // 첫 자리 옆 — 틈만 있고 재료는 없다
+        game.Rifts.Add((71, 104));                      // 둘째 자리에는 틈도 있고
+        game.Nodes[(70, 105)] = ("새알", 1);            // 그 옆에 진짜 재료도 있다
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        GatherTarget Egg(int x, int y) => new(GatherKind.Legendary, "Bird Egg", x, y);
+        var result = await runner.RunAsync([Egg(60, 100), Egg(70, 104)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Empty: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal("world", game.Screen);                             // 틈의 창이 안 떴다
+        Assert.Equal(2, wrap.NodeTaps);                                 // 둘 다 새알
+        Assert.Empty(game.Nodes);
+        Assert.Contains(log, l => l.Contains("「공허의 틈」 에 걸린 빛이라 누르지 않았어요", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 얕은_물_위의_문어를_그림으로_찾아_캔다()
+    {
+        // 안개의 나라의 문어 자리는 전부 얕은 물이다. 풀밭 칸만 살펴서, 자리 옆에 떠 있는 문어를 「재료가 안 보여요」 로 지나쳤다 (19곳 내리 빈 자리).
+        // 문어 둘레의 보랏빛은 흐려서 빛으로는 못 본다 → 그림으로 찾는다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom('s', (60, 100)), hero: (57, 104));
+        game.Nodes[(61, 100)] = ("문어", 1);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Legendary, "Octopus", 60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 0, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(("문어", 1), (result.Got[0].Item, result.Got[0].Count));
+        Assert.Empty(game.Nodes);
+        Assert.Contains(log, l => l.Contains("그림이", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 나무와_언덕_칸은_여전히_안_살핀다()
+    {
+        // 얕은 물까지만 넓혔다 — 걸을 수 없는 칸(나무 · 언덕 · 깊은 물)에 놓인 것은 재료가 아니다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom('t', (60, 100)), hero: (57, 104));
+        game.Nodes[(61, 100)] = ("문어", 1);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Legendary, "Octopus", 60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1, Got.Count: 0 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(0, wrap.NodeTaps);
+    }
+
     // ───── 12-20 시험판 4: 캐릭터를 가리키는 얼굴 말풍선이 탐색 단추를 덮는다 ─────
 
     [Theory]

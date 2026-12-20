@@ -32,6 +32,11 @@ public sealed class GatherRunnerTests
         public readonly List<string> Presses = [];
         /// <summary>큰 지도의 차원문 표시 (게임 좌표). 표시 가운데에서 30점 안을 누르면 네모는 안 옮겨지고 다른 창이 뜬다 (12-20 실제 게임).</summary>
         public readonly List<(int X, int Y)> Portals = [];
+        /// <summary>
+        /// 「공허의 틈」 이 선 칸 (게임 좌표) — 12-21 부터 나라 곳곳에 서 있다. 누르면 「공허의 틈」 창이 뜬다 (채집이 모르는 화면).
+        /// 지어낸 생김새: 세로로 긴 마름모 (가로 110 · 세로 280점) — 속은 짙은 남보라 · 가장자리는 밝은 보라 줄. 칸 가운데는 마름모의 위쪽 (가장자리 사이가 68점인 곳).
+        /// </summary>
+        public readonly List<(int X, int Y)> Rifts = [];
         public bool Full, RefuseFirst = true, Off, HideLoot;
         /// <summary>한도가 찼을 때 뜨는 글.</summary>
         public string FullText = "이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.";
@@ -48,7 +53,19 @@ public sealed class GatherRunnerTests
         /// 「감자」 를 놓은 칸에는 흰 빛과 함께 이 그림이 그려진다 (벼 · 어린벼는 흰 빛만).
         /// </summary>
         public static readonly Picture PotatoArt = MakeArt();
-        public static readonly IReadOnlyDictionary<string, NodeSprite> Sprites = new Dictionary<string, NodeSprite> { ["potato"] = new NodeSprite("potato", PotatoArt) };
+        /// <summary>문어도 같은 지어낸 그림으로 그린다 — 실제처럼 둘레의 빛 없이 그림만.</summary>
+        public static readonly IReadOnlyDictionary<string, NodeSprite> Sprites = new Dictionary<string, NodeSprite>
+        {
+            ["potato"] = new NodeSprite("potato", PotatoArt), ["octopus"] = new NodeSprite("octopus", PotatoArt),
+        };
+
+        /// <summary>화면의 점이 그 틈(칸 가운데 = at)에 드나 · 가장자리의 밝은 줄인가.</summary>
+        private static bool InRift((int X, int Y) at, int x, int y, out bool edge)
+        {
+            double v = Math.Abs(x - at.X) / 55.0 + Math.Abs(y - (at.Y + 53)) / 140.0;
+            edge = v > 0.93;
+            return v <= 1;
+        }
 
         private static Picture MakeArt()
         {
@@ -114,6 +131,7 @@ public sealed class GatherRunnerTests
                         int cx = (int)Math.Floor((x - PhaseX) / (double)MapTile) + MapOffset.X, cy = (int)Math.Floor((y - PhaseY) / (double)MapTile) + MapOffset.Y;
                         char ch = cx >= 0 && cx < Kingdom.Width && cy >= 0 && cy < Kingdom.Height ? Kingdom.Ground[cy * Kingdom.Width + cx] : ' ';
                         if (ch == '.') Put(x, y, 132, 147, 105);
+                        else if (ch == 's') Put(x, y, 96, 150, 170);
                         else if (ch == ' ') Put(x, y, 46, 48, 48);
                         else Put(x, y, 69, 109, 59);
                     }
@@ -154,6 +172,17 @@ public sealed class GatherRunnerTests
                         for (int x = -33; x <= 33; x++)
                             if (x * x + y * y <= 33 * 33) Put(cx + x, cy + y, 250, 250, 240);
                 var view = new WorldView(Camera.X, Camera.Y);
+                foreach (var rift in Rifts)
+                {
+                    var at = view.PixelOf(rift.X, rift.Y);
+                    for (int y = at.Y - 90; y <= at.Y + 195; y++)
+                        for (int x = at.X - 56; x <= at.X + 56; x++)
+                            if (InRift(at, x, y, out bool edge))
+                            {
+                                if (edge) Put(x, y, 225, 146, 240);
+                                else Put(x, y, 60, 40, 130);
+                            }
+                }
                 double spin = Shots * 0.7;
                 foreach (var (node, what) in Nodes)
                 {
@@ -162,14 +191,14 @@ public sealed class GatherRunnerTests
                     // 보랏빛의 색은 12-20 에 받은 오아시스 별 화면의 고리에서 잰 것 (225, 146, 240)
                     var (lr, lg, lb) = what.Item == "새알" ? ((byte)225, (byte)146, (byte)240)
                         : what.Item.EndsWith("베리", StringComparison.Ordinal) ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
-                    for (int arc = 0; arc < 2; arc++)
+                    for (int arc = 0; arc < 2 && what.Item != "문어"; arc++)
                         for (double a = 0; a < 80; a += 0.5)
                             for (int r = 35; r <= 37; r++)
                             {
                                 double rad = (a + arc * 180) * Math.PI / 180 + spin;
                                 Put(at.X + (int)Math.Round(r * Math.Cos(rad)), at.Y + (int)Math.Round(r * Math.Sin(rad)), lr, lg, lb);
                             }
-                    if (what.Item != "감자") continue;
+                    if (what.Item is not ("감자" or "문어")) continue;
                     for (int y = 0; y < PotatoArt.Height; y++)
                         for (int x = 0; x < PotatoArt.Width; x++)
                         {
@@ -222,6 +251,11 @@ public sealed class GatherRunnerTests
                     return Task.FromResult(true);
                 }
                 var view = new WorldView(Camera.X, Camera.Y);
+                if (Rifts.Any(rift => InRift(view.PixelOf(rift.X, rift.Y), x, y, out _)))
+                {
+                    Screen = "rift";
+                    return Task.FromResult(true);
+                }
                 foreach (var node in Nodes.Keys)
                 {
                     var at = view.PixelOf(node.X, node.Y);
@@ -258,7 +292,10 @@ public sealed class GatherRunnerTests
     }
 
     /// <summary>지어낸 나라 (240 × 200 · 풀밭 사이에 나무 · 언덕 · 빈 곳). 자리 둘레는 풀밭으로 비워 둔다.</summary>
-    internal static GatherKingdom Kingdom(params (int X, int Y)[] clear)
+    internal static GatherKingdom Kingdom(params (int X, int Y)[] clear) => Kingdom('.', clear);
+
+    /// <summary>자리 둘레를 그 땅으로 채운 나라 ('s' = 얕은 물 — 안개의 나라의 문어 · 꽃잎 물고기 자리).</summary>
+    internal static GatherKingdom Kingdom(char around, params (int X, int Y)[] clear)
     {
         const int w = 240, h = 200;
         var random = new Random(5);
@@ -270,7 +307,7 @@ public sealed class GatherRunnerTests
                 for (int dx = -3; dx <= 3; dx++)
                 {
                     var cell = kingdom.Cell((at.X + dx, at.Y + dy))!.Value;
-                    ground[cell.Y * w + cell.X] = '.';
+                    ground[cell.Y * w + cell.X] = around;
                 }
         return kingdom;
     }

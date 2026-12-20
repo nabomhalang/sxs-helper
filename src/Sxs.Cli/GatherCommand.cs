@@ -153,10 +153,35 @@ internal static class GatherCommand
     /// <summary>
     /// sxs-cli gather-rings --shot 화면.png --at "310,880;425,810" — 저장 화면의 그 점들 둘레에서 재료의 빛을 찾아 본다 (재료 알아보기를 맞춰 볼 때).
     /// sxs-cli gather-rings --shots 폴더 [--light purple] — 저장 화면을 통째로 훑어 그 색의 빛이 걸린 곳을 적는다 (다른 것에 얼마나 걸리는지 볼 때 · 기본 purple).
+    /// sxs-cli gather-rings --shots 폴더 --rift yes — 저장 화면을 훑어 「공허의 틈」 으로 보이는 곳을 적는다.
     /// </summary>
     public static int Rings(Args a)
     {
         static string Name(NodeLight light) => light switch { NodeLight.Purple => "보랏빛", NodeLight.Blue => "파란빛", NodeLight.White => "흰빛", _ => "아님" };
+        if (a.Get("shots") is { } all && a.Get("rift") == "yes")
+        {
+            // 화면을 훑어 「공허의 틈」 으로 보이는 곳이 있는 화면을 적는다 (틈이 아닌 것에 걸리는지 볼 때)
+            int seen = 0, with = 0;
+            foreach (var (file, rel) in OcrCommands.Frames(Path.GetFullPath(all), a.Get("only")))
+            {
+                if (OcrCommands.TryLoad(file) is not { Width: ShopLayouts.ScreenWidth, Height: ShopLayouts.ScreenHeight } shot) continue;
+                seen++;
+                var at = new List<string>();
+                double most = 0;
+                for (int y = 400; y <= 1200; y += 40)
+                    for (int x = 60; x <= 840; x += 40)
+                    {
+                        double share = NodeFinder.RiftAround(shot, x, y);
+                        most = Math.Max(most, share);
+                        if (share >= NodeFinder.RiftShare) at.Add($"({x},{y})");
+                    }
+                if (most >= 0.02) Console.WriteLine($"{rel} 가장 큰 몫={most:0.00} {string.Join(" ", at.Take(6))}");
+                if (at.Count == 0) continue;
+                with++;
+            }
+            Console.WriteLine($"화면 {seen}장 중 공허의 틈이 걸린 화면 {with}장");
+            return 0;
+        }
         if (a.Get("shots") is { } shots)
         {
             var want = (a.Get("light") ?? "purple") switch { "blue" => NodeLight.Blue, "white" => NodeLight.White, _ => NodeLight.Purple };
@@ -174,7 +199,7 @@ internal static class GatherCommand
                     }
                 if (hits.Count == 0) continue;
                 withHit++;
-                Console.WriteLine($"{rel} {string.Join(" ", hits.Select(h => $"({h.X},{h.Y}) 빛={h.Hits} 흰={h.White} 파랑={h.Blue} 보라={h.Purple} 이어진={h.Longest} 맞은편={h.Across} R={h.Radius} {NodeFinder.Marks(shot, h)}"))}");
+                Console.WriteLine($"{rel} {string.Join(" ", hits.Select(h => $"({h.X},{h.Y}){(NodeFinder.NearRift(shot, h.X, h.Y) ? " [공허의 틈]" : "")} 틈={NodeFinder.RiftAround(shot, h.X, h.Y):0.00} 빛={h.Hits} 흰={h.White} 파랑={h.Blue} 보라={h.Purple} 이어진={h.Longest} 맞은편={h.Across} R={h.Radius} {NodeFinder.Marks(shot, h)}"))}");
             }
             Console.WriteLine($"화면 {frames}장 중 {Name(want)}이 걸린 화면 {withHit}장");
             return 0;

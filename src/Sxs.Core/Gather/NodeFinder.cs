@@ -160,6 +160,48 @@ public static class NodeFinder
 
     private static int At(Picture frame, double x, double y) => ((int)y * frame.Width + (int)x) * 3;
 
+    /// <summary>「공허의 틈」 을 재는 동그라미의 반지름 — 빛의 고리(반지름 31 ~ 41점) 바로 바깥까지. 옆 칸에 선 틈의 몸(가로 110점)에는 안 닿는다.</summary>
+    public const int RiftRadius = 60;
+
+    /// <summary>동그라미 안의 점 중 「짙은 남보라」 가 이만큼 넘으면 틈에 걸린 빛이다.</summary>
+    public const double RiftShare = 0.08;
+
+    /// <summary>
+    /// (x, y) 의 빛이 「공허의 틈」 에 걸린 것인가 — 밝은 보라 번개가 두른 짙은 남보라 수정 (가로 110 · 세로 280점쯤). 12-21 부터 나라 곳곳에 서 있다.
+    /// 그 가장자리의 밝은 보라 줄이 보랏빛 고리로 읽힌다: 12-21 실제 게임에서 오아시스 별 자리 옆의 틈을 재료로 보고 눌러 「공허의 틈」 창이 떴다
+    /// (그날 틈이 보인 화면 11장에서 틈이 보랏빛 12 ~ 28칸 · 이어진 6 ~ 14칸 — 진짜 오아시스 별보다 뚜렷하다). 그래서 틈에 걸린 빛은 재료로 안 본다.
+    /// 재는 법: 빛의 가운데에서 60점 안에 짙은 남보라(틈의 속)가 8% 넘게 차 있다 — 진짜 재료의 고리 안팎에는 그 색이 없다.
+    /// 12-21 화면에서 틈에 걸린 보랏빛 21곳은 10 ~ 60% (10% 는 고리의 가운데가 틈의 몸 밖에 잡힌 곳) · 오아시스 별은 0% ·
+    /// 틈이 없던 12-20 화면 702장(숲 · 바위 · 안개)은 어디를 재도 5% 를 못 넘는다 (가장 큰 것이 안개의 나라의 보라색 산호).
+    /// 옆 칸에 선 틈은 60점 안에 안 들어와서, 틈 옆 칸의 진짜 재료는 그대로 캔다.
+    /// </summary>
+    public static bool NearRift(Picture frame, int x, int y) => RiftAround(frame, x, y) >= RiftShare;
+
+    /// <summary>(x, y) 에서 60점 안의 점 중 짙은 남보라의 몫 (두 점마다 하나 · 화면 밖은 빼고).</summary>
+    public static double RiftAround(Picture frame, int x, int y)
+    {
+        int deep = 0, all = 0;
+        for (int dy = -RiftRadius; dy <= RiftRadius; dy += 2)
+            for (int dx = -RiftRadius; dx <= RiftRadius; dx += 2)
+            {
+                int px = x + dx, py = y + dy;
+                if (dx * dx + dy * dy > RiftRadius * RiftRadius || px < 0 || py < 0 || px >= frame.Width || py >= frame.Height) continue;
+                all++;
+                if (DeepViolet(frame, (py * frame.Width + px) * 3)) deep++;
+            }
+        return all == 0 ? 0 : (double)deep / all;
+    }
+
+    /// <summary>
+    /// 틈의 속 색: 파랑이 뚜렷하고 (90 넘게) 빨강 · 초록은 어두운데 빨강이 초록보다 크다 — 실제 화면에서 (54 ~ 81, 26 ~ 51, 102 ~ 158).
+    /// 깊은 물 · 소용돌이는 초록이 빨강보다 커서 (36, 63, 113) 여기에 안 든다.
+    /// </summary>
+    private static bool DeepViolet(Picture frame, int o)
+    {
+        int r = frame.Rgb[o], g = frame.Rgb[o + 1], b = frame.Rgb[o + 2];
+        return b >= 90 && r <= 115 && g <= 80 && b - g >= 55 && b - r >= 30 && r - g >= 10;
+    }
+
     /// <summary>그 점이 얼마나 보라인가: 빨강 · 파랑 중 낮은 쪽에서 초록을 뺀 값 (보라 = 빨강 · 파랑이 같이 높고 초록이 낮다).</summary>
     private static int Violet(Picture frame, int o) => Math.Min(frame.Rgb[o], frame.Rgb[o + 2]) - frame.Rgb[o + 1];
 }
