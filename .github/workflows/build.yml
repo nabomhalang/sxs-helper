@@ -105,7 +105,7 @@ jobs:
           }
           finally { Rename-Item publish/data-off data }
 
-      - name: 창을 그림으로 뽑기 (던전 · 블랙리스트 · 일일 숙제 · 지도 · 설정)
+      - name: 창을 그림으로 뽑기 (던전 · 블랙리스트 · 일일 숙제 · 지도 · 설정 · 계정)
         shell: pwsh
         env:
           SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-render
@@ -130,6 +130,11 @@ jobs:
             'settings-mumu' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'mumu')
             'settings-bluestacks' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'bluestacks')
             'settings-nox' = @('--page', 'settings', '--state', 'uptodate', '--emulator', 'nox')
+            'accounts' = @('--page', 'settings', '--accounts', 'two')
+            'accounts-ask' = @('--page', 'settings', '--accounts', 'two', '--acct', 'acct:remove')
+            'accounts-bad' = @('--page', 'settings', '--accounts', 'two', '--acct', 'bad')
+            'accounts-running' = @('--page', 'settings', '--macro', 'running', '--accounts', 'two')
+            'accounts-homework' = @('--page', 'homework', '--accounts', 'two,now=1')
             'chat'     = @('--page', 'chat')
             'chat-bar' = @('--page', 'chat', '--chat', 'bar')
             'chat-pending' = @('--page', 'chat', '--chat', 'pending')
@@ -149,6 +154,8 @@ jobs:
             $shots["map-$w"]      = @('--page', 'map', '--macro', 'running', '--map-screen', 'notice', '--size', $size)
             $shots["chat-$w"]     = @('--page', 'chat', '--chat', 'bar', '--size', $size)
             $shots["settings-$w"] = @('--page', 'settings', '--state', 'uptodate', '--size', $size)
+            $shots["accounts-$w"] = @('--page', 'settings', '--accounts', 'three,now=1', '--size', $size)
+            $shots["accounts-full-$w"] = @('--page', 'dungeon', '--accounts', 'eight,now=6', '--size', $size)
             $shots["offer-$w"]    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer', '--size', $size)
           }
           foreach ($calc in 'exp', 'server', 'star') {

@@ -32,7 +32,8 @@ public sealed class SettingsStore(string path)
             if (settings.Emulator is null) settings = settings with { Emulator = new Emulators.EmulatorSettings() };
             if (settings.Chat is null) settings = settings with { Chat = new Chat.ChatSettings() };
             if (settings.Chat.Spots is null) settings = settings with { Chat = settings.Chat with { Spots = new Dictionary<string, Chat.SendSpot>(StringComparer.Ordinal) } };
-            return settings;
+            // 계정 목록: 옛 파일(목록 없음)은 지금 설정이 「기본 계정」 · 쉬는 계정에 담긴 설정이 null 이어도 꺼낼 때 기본값
+            return Accounts.AccountBook.Normalize(settings);
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {

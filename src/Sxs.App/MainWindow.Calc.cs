@@ -38,7 +38,25 @@ public partial class MainWindow
             CalcExp.Visibility = Seen(false);
             return;
         }
+        CalcMonthPrev.Click += (_, _) => TurnMonth(-1);
+        CalcMonthNext.Click += (_, _) => TurnMonth(1);
+        CalcMonthNow.Click += (_, _) => PickDay(Today());
+        foreach (char day in CalcText.Weekdays)
+            CalcWeek.Children.Add(new TextBlock { Text = day.ToString(), Foreground = Br("Muted"), FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) });
+        ((Border)CalcStarBar.Parent!).SizeChanged += (_, _) => FitStarBar();
+        FillCalcForms(table);
+        CalcTabExp.Checked += (_, _) => Calc(c => c with { Tab = "exp" });
+        CalcTabServer.Checked += (_, _) => Calc(c => c with { Tab = "server" });
+        CalcTabStar.Checked += (_, _) => Calc(c => c with { Tab = "star" });
+    }
+
+    /// <summary>적는 칸을 지금 계정에 적어 둔 것으로 다시 만든다 (처음 · 계정을 바꾼 뒤). 칸을 새로 만들므로 적어 둔 것과 어긋날 일이 없다.</summary>
+    private void FillCalcForms(CalcTable table)
+    {
         var s = _settings.Calc;
+        _calcFields.Clear();
+        _calcRowsShown = null;
+        foreach (var form in new[] { CalcExpForm, CalcServerForm, CalcStarForm }) form.Children.Clear();
 
         // 경험치
         CalcExpForm.Children.Add(CalcSeasons("시즌", table.ExpSeasons, s.ExpSeason, "calcexp", id => Calc(c => c with { ExpSeason = id })));
@@ -53,11 +71,6 @@ public partial class MainWindow
 
         // 서버 일정
         CalcServerForm.Children.Add(CalcOpenDay(s.Open));
-        CalcMonthPrev.Click += (_, _) => TurnMonth(-1);
-        CalcMonthNext.Click += (_, _) => TurnMonth(1);
-        CalcMonthNow.Click += (_, _) => PickDay(Today());
-        foreach (char day in CalcText.Weekdays)
-            CalcWeek.Children.Add(new TextBlock { Text = day.ToString(), Foreground = Br("Muted"), FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) });
         _calcDay = _calcMonth = _calcToday = Today();
 
         // 최초의 별
@@ -65,12 +78,8 @@ public partial class MainWindow
         foreach (var part in StarPlan.Parts) CalcStarForm.Children.Add(CalcWide(part, CalcViews.Typed(s, part)));
         _calcStarBefore = CalcRow("before", "지난 시즌까지 모은 별", "0", s.Before, (c, t) => c with { Before = t });
         CalcStarForm.Children.Add(_calcStarBefore);
-        ((Border)CalcStarBar.Parent!).SizeChanged += (_, _) => FitStarBar();
 
         (s.Tab switch { "server" => CalcTabServer, "star" => CalcTabStar, _ => CalcTabExp }).IsChecked = true;
-        CalcTabExp.Checked += (_, _) => Calc(c => c with { Tab = "exp" });
-        CalcTabServer.Checked += (_, _) => Calc(c => c with { Tab = "server" });
-        CalcTabStar.Checked += (_, _) => Calc(c => c with { Tab = "star" });
     }
 
     private static DateOnly Today() => DateOnly.FromDateTime(Clock());
