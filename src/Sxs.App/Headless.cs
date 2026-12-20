@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Sxs.App.Updates;
 using Sxs.Core;
+using Sxs.Core.Accounts;
 using Sxs.Core.Calc;
 using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
@@ -58,6 +59,7 @@ internal static partial class Headless
                 case "--look": code = Look(args); return true;
                 case "--drive": code = Drive(args); return true;
                 case "--click-black": code = ClickBlack(); return true;
+                case "--click-accounts": code = ClickAccounts(); return true;
                 case "--homework-look": code = HomeworkLook(args); return true;
                 case "--chat-check": code = ChatCheck(); return true;
                 case "--chat-ime-test": code = ChatImeTest(); return true;
@@ -114,6 +116,7 @@ internal static partial class Headless
     ///   --macro (던전 화면): idle · running · break · stopping · stopped · off · busy · nodata
     ///   --hw (일일 숙제 「대신 하기」 카드 · 결투장을 고름): ready · confirm · running · stopping · done · stopped · warn · none (none = 다 꺼짐) — 사기는 가짜
     ///   --ticks (일일 숙제 오늘 한 것): 숙제 id 를 쉼표로 · 「:auto」 를 붙이면 대신 산 것 · 「:3」 이면 3번째까지 한 것 (시각은 16:20 부터 지어냄)
+    ///   --accounts two|three|eight[,now=1] (지어낸 계정 둘 · 셋 · 여덟) · --acct acct:remove,… (계정 화면에서 누른 모습)
     /// </summary>
     private static int Render(string[] args)
     {
@@ -162,6 +165,8 @@ internal static partial class Headless
         // --hw: 「대신 하기」 에서 결투장을 고른 모습 (none 이면 하나도 안 고름)
         if (hw.Length > 0 && hw != "none" && files.Homework is { } hwTable)
             settings = settings with { Homework = HomeworkPlan.SetAutoBuy(hwTable, settings.Homework, "arena_ticket", true) };
+        if (Value(args, "--accounts") is { Length: > 0 } accounts)
+            settings = DemoAccounts(settings, files, accounts.Replace("two", DemoTwo, StringComparison.Ordinal).Replace("three", DemoThree, StringComparison.Ordinal).Replace("eight", DemoEight, StringComparison.Ordinal));
         using var hold = new ManualResetEventSlim();
         // --map-screen notice: 화면 지도에서 그 화면이 「지금 화면」 인 모습 (도는 중이면 매크로가 그 화면을 본 것처럼)
         string mapScreen = Value(args, "--map-screen") ?? "";
@@ -224,6 +229,9 @@ internal static partial class Headless
             }
             if (page is "dungeon" or "map" or "settings") window.Press(page);
         }
+        // --acct bad: 못 쓰는 이름 · 못 읽는 날짜를 적은 모습 (명령줄에 한글을 안 넘기려고 여기서 풀어 준다)
+        string acct = Value(args, "--acct") ?? "";
+        foreach (string press in (acct == "bad" ? "acct:open=모름,acct:name=부캐" : acct).Split(',', StringSplitOptions.RemoveEmptyEntries)) window.Press(press);
         window.ShowEmulatorState(macro == "off" ? false : true, "");
 
         if (state != "start" && state != "updated")
@@ -276,6 +284,39 @@ internal static partial class Headless
         try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
         Say($"rendered {page} macro={macro} state={state}{(hw.Length > 0 ? " hw=" + hw : "")} {bitmap.PixelWidth}x{bitmap.PixelHeight} font={FontOf(window)}");
         return 0;
+    }
+
+    /// <summary>지어낸 계정들: 「이름=서버가 열린 날=단계」 를 쉼표로 · 「now=n」 이면 n번째 계정을 쓰는 중.</summary>
+    private const string DemoTwo = "본캐=2026-10-05=light,부캐=2026-11-20=free";
+    private const string DemoThree = DemoTwo + ",길드원이 맡긴 계정 이름이 김=10/30=heavy";
+    private const string DemoEight = DemoThree + ",넷째=10-12=free,다섯째==mid,여섯째=10-28=free,일곱째=10-20=light,여덟째==free";
+
+    private static AppSettings DemoAccounts(AppSettings settings, GameFiles files, string spec)
+    {
+        int now = 0, at = 0;
+        foreach (string part in spec.Split(','))
+        {
+            if (part.StartsWith("now=", StringComparison.Ordinal))
+            {
+                now = int.Parse(part[4..], CultureInfo.InvariantCulture);
+                continue;
+            }
+            string[] f = part.Split('=');
+            string id = AccountBook.FirstId;
+            if (at++ == 0) settings = AccountBook.Rename(settings, id, f[0]).Settings;
+            else
+            {
+                var added = AccountBook.Add(settings, f[0]);
+                (settings, id) = (added.Settings, added.Id);
+            }
+            settings = AccountBook.Switch(settings, id);
+            settings = settings with
+            {
+                Calc = settings.Calc with { Open = f[1] },
+                Homework = files.Homework is { } table ? HomeworkPlan.ChooseTier(table, settings.Homework, f[2]) : settings.Homework,
+            };
+        }
+        return AccountBook.Switch(settings, AccountBook.All(settings)[now].Id);
     }
 
     /// <summary>그림 · 단추 시험의 지어낸 「지금」 (일일 숙제 체크 시각 · 게임 날짜).</summary>
@@ -889,6 +930,165 @@ internal static partial class Headless
     }
 
     /// <summary>
+    /// 화면에 안 뜨는 창의 계정 단추를 차례로 눌러 본다 (맥 판 --selftest 의 계정 차례와 같은 줄 · 같은 기대 · 설정은 임시 폴더).
+    /// --click-black 과 따로 도는 까닭: 화면에 안 뜬 창끼리는 같은 이름의 고르기 단추 묶음(GroupName)을 나눠 쓴다
+    /// (WPF 는 묶음을 「같은 화면 뿌리」 로 가르는데, 안 뜬 창은 뿌리가 없어서 다 한 묶음이 된다).
+    /// 다른 창이 살아 있다가 다시 그리면 이 창의 고른 것이 풀리므로, 살아 있는 창을 하나씩만 두는 새 프로세스에서 돈다. 진짜 창(화면에 뜬 창)에는 없는 일이다.
+    /// </summary>
+    private static int ClickAccounts()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-click-acct-" + Guid.NewGuid().ToString("N"));
+        MainWindow.AskEmulator = false;
+        // 창을 만들었다 닫고 또 만든다 — 첫 창을 닫아도 앱이 끝나지 않게
+        Program.CreateApp().ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());      // 기다린 뒤의 일이 창 스레드로 오게 (창을 안 돌리므로)
+        try
+        {
+            int failed = AccountChecks(GameFiles.Load(), temp);
+            Say(failed == 0 ? "result ok" : $"result failed {failed}");
+            return failed == 0 ? 0 : 1;
+        }
+        finally
+        {
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
+    /// 계정: 더하기 · 이름 · 서버가 열린 날 · 단계 · 바꾸기(왼쪽 메뉴 · 설정의 줄) · 지우기 · 도는 중 잠금.
+    /// 계정을 바꾸면 던전 · 일일 숙제 · 계산기가 그 계정 것으로 바뀌고, 오늘 한 숙제는 계정마다 다른 파일에 적히는지 본다. 이름 · 날짜는 지어낸 것.
+    /// </summary>
+    private static int AccountChecks(GameFiles files, string temp)
+    {
+        int failed = 0;
+        MainWindow.Clock = () => DemoNow;
+        var store = new SettingsStore(Path.Combine(temp, "settings.json"));
+        using var idle = new ManualResetEventSlim();
+        var window = new MainWindow(store, new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false }, new UpdateFlow(new NoUpdater()),
+            DemoHost("idle", files, idle), files, DemoPeople(Path.Combine(temp, "people")), animate: false);
+        void Look(string what, string press, Func<string> describe, params string[] want)
+        {
+            // 사람은 한 번에 하나씩 누른다 (맥 판과 같은 차례 · 같은 기대)
+            foreach (string one in press.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                window.Press(one);
+                Pump(TimeSpan.FromMilliseconds(40), () => false);
+            }
+            Pump(TimeSpan.FromMilliseconds(100), () => false);
+            string now = describe();
+            var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+            if (missing.Count > 0) failed++;
+            Say($"{(missing.Count > 0 ? "FAIL " : "")}acct {what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+        }
+        void Check(string what, bool ok, string now)
+        {
+            if (!ok) failed++;
+            Say($"{(ok ? "" : "FAIL ")}acct {what}: {now}");
+        }
+        string Today(string id) => AccountFiles.Today(temp, id);
+        string Ticks(string id) => File.Exists(Today(id)) ? string.Join(",", HomeworkTodo.Load(Today(id), DemoNow, 8).Ticks.Select(t => t.Id)) : "(없음)";
+        try
+        {
+            // 계정을 안 만든 사람: 「기본 계정」 하나 · 왼쪽 메뉴에는 안 보이고 제목에도 이름을 안 붙인다
+            Look("first", "", window.DescribeAccounts, "menu=False[", "rows=[기본 계정|서버가 열린 날 없음 · 무과금|쓰는 중]", "count=1개", "remove=-", "add=True", "head=[일일 던전", "saved=기본 계정//free/");
+            Look("name", "settings,acct:name=본캐", window.DescribeAccounts, "rows=[본캐|", "name=[본캐] hint=[]", "saved=본캐/");
+            Look("open", "acct:open=2026-10-05", window.DescribeAccounts, "본캐|10/5 열림 · 69일째 · 무과금|쓰는 중", "openHint=[2026년 10월 5일]", "saved=본캐/2026-10-05/");
+            Look("open bad", "acct:open=모름", window.DescribeAccounts, "본캐|서버가 열린 날 없음 · 무과금|", "openHint=[날짜로 읽지 못했어요", "saved=본캐/모름/");
+            Look("open again", "acct:open=2026-10-05", window.DescribeAccounts, "openHint=[2026년 10월 5일]");
+            Look("tier", "acct:tier:light", window.DescribeAccounts, "· 소과금|쓰는 중", "tier=light", "saved=본캐/2026-10-05/light/");
+            // 본캐에 적어 두는 것: 난이도 · 레벨 · 오늘 한 숙제
+            Look("main fills", "dungeon,set:difficulty:normal,calc,calc:type:level=120,homework,hw:tick:bed_cart,settings", window.DescribeAccounts, "saved=본캐/2026-10-05/light/normal");
+            Check("main today", Ticks(AccountBook.FirstId) == "bed_cart", Ticks(AccountBook.FirstId));
+
+            // 더하기: 새 계정으로 바뀌고 · 설정 화면의 이름 칸으로 · 숙제와 계산기는 처음 값
+            Look("add", "dungeon,acct:add", window.DescribeAccounts, "menu=True[본캐,계정 2*]", "rows=[본캐|10/5 열림 · 69일째 · 소과금|[이 계정으로] / 계정 2|서버가 열린 날 없음 · 무과금|쓰는 중]", "count=2개",
+                "name=[계정 2]", "open=[] openHint=[]", "tier=free", "remove=지우기", "saved=계정 2//free/normal");
+            Look("add page", "", window.DescribeBlack, "page=settings");
+            Look("add homework", "homework", window.DescribeHomework, "tier=free", "ticks=[]", "head=[계정 2 · ");
+            Look("add calc", "calc,calc:tab:exp", window.DescribeCalc, "saved=//1");
+            Look("alt name", "settings,acct:name=부캐,acct:open=11-20,dungeon,set:difficulty:hard,homework,hw:tick:mail_vault,settings", window.DescribeAccounts,
+                "menu=True[본캐,부캐*]", "부캐|11/20 열림 · 23일째 · 무과금|쓰는 중", "saved=부캐/11-20/free/hard");
+            Check("alt today", Ticks("a2") == "mail_vault" && Ticks(AccountBook.FirstId) == "bed_cart", $"a2={Ticks("a2")} main={Ticks(AccountBook.FirstId)} file={Path.GetRelativePath(temp, Today("a2"))}");
+
+            // 못 쓰는 이름: 까닭만 보이고 적어 둔 이름은 그대로 · 칸을 떠나면 되돌아온다
+            Look("name taken", "acct:name=본캐", window.DescribeAccounts, "name=[본캐] hint=[같은 이름의 계정이 있어요]", "saved=부캐/");
+            Look("name empty", "acct:name=  ", window.DescribeAccounts, "hint=[이름을 적어 주세요]", "saved=부캐/");
+            Look("name back", "acct:blur", window.DescribeAccounts, "name=[부캐] hint=[]", "saved=부캐/");
+
+            // 바꾸기: 왼쪽 메뉴 · 설정의 줄 — 던전 · 숙제 · 계산기가 통째로 그 계정 것으로
+            Look("menu main", "acct:menu:0", window.DescribeAccounts, "menu=True[본캐*,부캐]", "본캐|10/5 열림 · 69일째 · 소과금|쓰는 중 / 부캐|11/20 열림 · 23일째 · 무과금|[이 계정으로]",
+                "name=[본캐]", "open=[2026-10-05]", "tier=light", "saved=본캐/2026-10-05/light/normal");
+            Look("main homework", "homework", window.DescribeHomework, "tier=light", "ticks=[bed_cart]", "head=[본캐 · ");
+            Look("main calc", "calc", window.DescribeCalc, "saved=120/2026-10-05/1");
+            Look("main dungeon", "dungeon", () => window.DescribeAccounts() + " " + window.DescribeDungeonPick(), "head=[본캐 · 일일 던전", "difficulty=normal");
+            Look("same again", "acct:menu:0", window.DescribeAccounts, "menu=True[본캐*,부캐]", "saved=본캐/");
+            Look("row alt", "settings,acct:row:1", window.DescribeAccounts, "menu=True[본캐,부캐*]", "name=[부캐]", "open=[11-20]", "tier=free", "saved=부캐/11-20/free/hard");
+            Look("alt homework", "homework", window.DescribeHomework, "tier=free", "ticks=[mail_vault]", "head=[부캐 · ");
+            Look("alt dungeon", "dungeon", window.DescribeDungeonPick, "difficulty=hard");
+
+            // 계산기에서 적은 열린 날이 설정 화면에도 · 설정에서 적은 것이 계산기에도 (한 값)
+            Look("calc to settings", "calc,calc:tab:server,calc:type:open=2026-10-20,settings", window.DescribeAccounts, "open=[2026-10-20]", "부캐|10/20 열림 · 54일째 · 무과금|쓰는 중");
+            Look("settings to calc", "acct:open=2026-10-25,calc", () => window.DescribeCalc() + " box=" + window.CalcOpenText, "/2026-10-25/", "box=2026-10-25");
+            // 일일 숙제에서 단계를 바꾸면 설정의 단계도
+            Look("homework to settings", "homework,hw:tier:mid,settings", window.DescribeAccounts, "tier=mid", "· 중과금|쓰는 중");
+
+            // 지우기: 한 번 누르면 묻고 · 기다리면 물러나고 · 두 번 누르면 지운다 (그 계정의 기록 파일도 · 다른 계정 것은 그대로)
+            Look("remove ask", "acct:remove", window.DescribeAccounts, "remove=정말 지우기", "count=2개");
+            Look("remove wait", "acct:forget", window.DescribeAccounts, "remove=지우기", "count=2개");
+            Look("remove", "acct:remove,acct:remove", window.DescribeAccounts, "menu=False[", "rows=[본캐|10/5 열림 · 69일째 · 소과금|쓰는 중]", "count=1개", "remove=-", "name=[본캐]", "saved=본캐/2026-10-05/light/normal");
+            Check("remove files", !Directory.Exists(AccountFiles.Dir(temp, "a2")) && Ticks(AccountBook.FirstId) == "bed_cart", $"a2={Directory.Exists(AccountFiles.Dir(temp, "a2"))} main={Ticks(AccountBook.FirstId)}");
+            var saved = new SettingsStore(store.FilePath).Load();
+            Check("remove saved", saved.Accounts!.Count == 1 && saved.AccountId == AccountBook.FirstId && saved.Calc.Level == "120", $"accounts={saved.Accounts!.Count} now={saved.AccountId} level={saved.Calc.Level}");
+
+            // 지운 계정의 id 를 물려받아도 옛 기록을 잇지 않는다 · 여덟 개까지
+            HomeworkTodo.Save(Today("a2"), new HomeworkToday(Ledger.GameDay(DemoNow, 8), [new HomeworkTick("stairs", DemoNow, 1, false)]));
+            Look("add again", "acct:add,homework", window.DescribeHomework, "ticks=[]", "head=[계정 2 · ");
+            Look("add many", "settings,acct:add,acct:add,acct:add,acct:add,acct:add,acct:add", window.DescribeAccounts, "count=8개", "add=False", "saved=계정 8/");
+            Look("add full", "acct:add", window.DescribeAccounts, "count=8개", "addSub=[계정은 8개까지 둘 수 있어요]");
+        }
+        finally
+        {
+            idle.Set();
+            window.Close();
+        }
+
+        // 매크로가 도는 동안: 바꾸기 · 더하기 · 이름 · 지우기가 다 잠긴다 · 멈추면 풀린다
+        using var hold = new ManualResetEventSlim();
+        var running = DemoHost("running", files, hold);
+        var busy = new MainWindow(new SettingsStore(Path.Combine(temp, "busy", "settings.json")), DemoAccounts(new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false }, files, DemoTwo),
+            new UpdateFlow(new NoUpdater()), running, files, DemoPeople(Path.Combine(temp, "busy", "people")), animate: false);
+        try
+        {
+            void Busy(string what, string press, params string[] want)
+            {
+                foreach (string one in press.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    busy.Press(one);
+                    Pump(TimeSpan.FromMilliseconds(40), () => false);
+                }
+                Pump(TimeSpan.FromMilliseconds(100), () => false);
+                string now = busy.DescribeAccounts();
+                var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+                if (missing.Count > 0) failed++;
+                Say($"{(missing.Count > 0 ? "FAIL " : "")}acct {what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+            }
+            Busy("locked", "settings,acct:menu:1,acct:row:1,acct:add,acct:name=딴이름,acct:open=1-1,acct:tier:heavy,acct:remove,acct:remove", "menu=True[본캐*,부캐]", "부캐|11/20 열림 · 23일째 · 무과금|[잠김]", "count=2개",
+                "name=[본캐]", "open=[2026-10-05]", "tier=light", "add=False", "addSub=[매크로가 도는 동안에는 계정을 바꿀 수 없어요]", "locked=True", "saved=본캐/2026-10-05/light/");
+            hold.Set();
+            Pump(TimeSpan.FromSeconds(5), () => !running.Running);
+            Busy("unlocked", "", "add=True", "addSub=[키우는 계정마다 하나씩 등록해요]", "locked=False", "[이 계정으로]");
+            Busy("then switch", "acct:menu:1", "menu=True[본캐,부캐*]", "saved=부캐/2026-11-20/free/");
+        }
+        finally
+        {
+            hold.Set();
+            running.Idle.Wait(TimeSpan.FromSeconds(5));
+            busy.Close();
+        }
+        return failed;
+    }
+
+    /// <summary>
     /// 일일 숙제 대신 사기를 **누르지 않고** 돌려 본다: 창과 같은 조립(Macros.Homework) · 진짜 손잡이 · 진짜 세션.
     /// 잠금 → 점검(900 x 1600) → 글자 읽기 → 자료 확인 뒤 지금 화면과 첫 숙제까지 갈 길만 적는다. 장부 · 설정 파일은 안 건드린다.
     /// </summary>
@@ -1066,7 +1266,7 @@ internal static partial class Headless
             // 켰다가 다시 끄면 부팅 때 값(꺼짐)으로 돌아온 것 → 다시 시작할 일 없음
             Step(window, "ime-off", () => window.Press("chat:ime"), "ime=False", "restart=False", "imeSub=[블루스택에서 한글이 「안녀녕하」처럼 겹칠 때 켜요]");
             Step(window, "ime-on-again", () => window.Press("chat:ime"), "ime=True", "restart=True", "imeSub=[켰어요 · 다시 시작하면 적용돼요]");
-            Step(window, "menu-settings", () => window.Press("settings"), "head=[업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기]");
+            Step(window, "menu-settings", () => window.Press("settings"), "head=[계정 · 업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기]");
             window.Close();
 
             // 다시 시작한 뒤: 부팅 시각이 바뀌면 안내가 사라진다 (설정은 그대로)

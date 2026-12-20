@@ -42,5 +42,8 @@ public static class AppPaths
     public static string GatherDir => Path.Combine(DataRoot, "gather");
 
     /// <summary>일일 숙제를 대신 산 장부 (누르기 직전 · 다시 열어 본 횟수 — 같은 날 두 번 사지 않게 · 이 PC 에만).</summary>
-    public static string HomeworkLedger => Path.Combine(DataRoot, "homework.jsonl");
+    public static string HomeworkLedger => Path.Combine(DataRoot, Accounts.AccountFiles.LedgerName);
+
+    /// <summary>그 계정의 대신 산 장부 (계정마다 따로 — 한 계정에서 샀다고 다른 계정에서 못 사면 안 되므로 · 첫 계정은 위와 같은 파일).</summary>
+    public static string HomeworkLedgerOf(string? accountId) => Accounts.AccountFiles.Ledger(DataRoot, accountId ?? Accounts.AccountBook.FirstId);
 }

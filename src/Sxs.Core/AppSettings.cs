@@ -19,10 +19,19 @@ public sealed record AppSettings
     /// <summary>마지막으로 새 버전을 확인한 때.</summary>
     public DateTimeOffset? LastUpdateCheck { get; init; }
 
-    /// <summary>던전 화면에서 고른 것들.</summary>
+    /// <summary>
+    /// 등록해 둔 게임 계정들 (설정 › 계정). 비어 있으면(옛 파일) 지금 설정이 「기본 계정」 하나다.
+    /// 아래의 dungeon · homework · calc 는 늘 **지금 쓰는 계정**의 것이고, 쉬는 계정의 것은 이 목록의 줄에 담겨 있다 (<see cref="Accounts.AccountBook"/>).
+    /// </summary>
+    public IReadOnlyList<Accounts.Account>? Accounts { get; init; }
+
+    /// <summary>지금 쓰는 계정의 id.</summary>
+    public string? AccountId { get; init; }
+
+    /// <summary>던전 화면에서 고른 것들 (지금 계정).</summary>
     public DungeonSettings Dungeon { get; init; } = new();
 
-    /// <summary>일일 숙제 화면에서 고른 것 (단계 · 횟수 · 등급 · 길드).</summary>
+    /// <summary>일일 숙제 화면에서 고른 것 (단계 · 횟수 · 등급 · 길드 · 지금 계정).</summary>
     public HomeworkSettings Homework { get; init; } = new();
 
     /// <summary>채팅 화면에서 고른 것 (엔터로 보내기 · 발송 버튼 자리 · 입력기를 바꾼 때).</summary>
@@ -37,7 +46,7 @@ public sealed record AppSettings
     /// <summary>채집 지도에서 끈 재료 갈래 (쉼표로 · 비어 있으면 다 켬).</summary>
     public string GatherOff { get; init; } = "";
 
-    /// <summary>계산기에 적어 둔 것.</summary>
+    /// <summary>계산기에 적어 둔 것 (지금 계정).</summary>
     public Calc.CalcSettings Calc { get; init; } = new();
 
     /// <summary>창 크기 · 자리 · 작은 창.</summary>

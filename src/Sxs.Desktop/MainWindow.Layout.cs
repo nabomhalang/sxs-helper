@@ -103,6 +103,11 @@ public partial class MainWindow
         RailBox.Padding = new Thickness(rail ? 0 : 12, 0);
         ((Grid)RailBox.Child!).HorizontalAlignment = rail ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
         RailDot.Margin = new Thickness(0, 0, rail ? 0 : 8, 0);
+        if (_acctRail != rail)
+        {
+            _acctRail = rail;
+            RenderAccounts();
+        }
     }
 
     /// <summary>두 칸(첫째 · 둘째)을 나란히 두거나 한 줄로 세운다.</summary>

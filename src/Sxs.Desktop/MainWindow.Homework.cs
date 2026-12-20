@@ -63,8 +63,8 @@ public partial class MainWindow
             HwNote.Text = "";
             return;
         }
-        // 체크는 설정 파일 옆 (설정과 따로 · 하루치)
-        _todayPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_store.FilePath) is { Length: > 0 } dir ? dir : AppPaths.DataRoot, HomeworkTodo.FileName);
+        // 체크는 설정 파일 옆 (설정과 따로 · 하루치 · 계정마다 따로)
+        _todayPath = Sxs.Core.Accounts.AccountFiles.Today(DataDir, Sxs.Core.Accounts.AccountBook.Current(_settings).Id);
         _today = HomeworkTodo.Load(_todayPath, Clock(), table.ResetHour);
         HwReset.Text = $"{table.ResetHour:00}시에 새로";
         HwNote.Text = $"다 한 숙제는 왼쪽 동그라미를 눌러 체크해요 · 매일 {table.ResetHour:00}시에 체크가 풀려요 · 값은 12-10 조사 기준이에요\n" +

@@ -99,7 +99,8 @@ internal static class Macros
             TakeLock = () => EmulatorLock.TryTake(emulator),
             Reader = ocr.Problem.Length == 0 ? new EngineShopTextReader(ocr) : null,
             ReaderProblem = ocr.Problem,
-            Ledger = () => new FileLedger(AppPaths.HomeworkLedger),
+            // 산 것 장부는 계정마다 따로 (한 계정에서 샀다고 다른 계정에서 못 사면 안 된다)
+            Ledger = () => new FileLedger(AppPaths.HomeworkLedgerOf(Sxs.Core.Accounts.AccountBook.Current(settings).Id)),
             Clock = clock,
             Random = new SystemRandom(),
             Say = message => hooks.Log.Line(clock.Now, message),

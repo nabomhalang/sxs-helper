@@ -13,6 +13,7 @@ using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Sxs.Core;
+using Sxs.Core.Accounts;
 using Sxs.Core.Calc;
 using Sxs.Core.Mac;
 using Sxs.Core.Emulators;
@@ -157,6 +158,14 @@ public partial class MainWindow : Window
         }
         try
         {
+            InitAccounts();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
+        try
+        {
             InitChat();
         }
         catch (Exception e)
@@ -241,6 +250,11 @@ public partial class MainWindow : Window
         if (what.StartsWith("chat:", StringComparison.Ordinal))
         {
             PressChat(what[5..]);
+            return;
+        }
+        if (what.StartsWith("acct:", StringComparison.Ordinal))
+        {
+            PressAccount(what[5..]);
             return;
         }
         switch (what)
@@ -405,6 +419,7 @@ public partial class MainWindow : Window
         UpdateHeader();
         RenderMapSite();
         RenderCalc();
+        if (settings) RenderAccounts(fill: true);       // 들어올 때마다 지금 값으로 (다른 화면에서 같은 값을 고쳤을 수 있다)
         if (chat) RenderChat();
         if (map)
         {
@@ -420,12 +435,12 @@ public partial class MainWindow : Window
         if (NavSettings.IsChecked == true)
         {
             PageTitle.Text = "설정";
-            sub = "업데이트 · 에뮬레이터 · 저장 위치";
+            sub = "계정 · 업데이트 · 에뮬레이터 · 저장 위치";
         }
         else if (NavHomework.IsChecked == true)
         {
             PageTitle.Text = "일일 숙제";
-            sub = HomeworkHeader();
+            sub = AccountViews.Tagged(_settings, HomeworkHeader());
         }
         else if (NavChat.IsChecked == true)
         {
@@ -435,7 +450,7 @@ public partial class MainWindow : Window
         else if (NavCalc.IsChecked == true)
         {
             PageTitle.Text = "계산기";
-            sub = CalcViews.Head(CalcTab());
+            sub = AccountViews.Tagged(_settings, CalcViews.Head(CalcTab()));
         }
         else if (NavMap.IsChecked == true)
         {
@@ -452,6 +467,7 @@ public partial class MainWindow : Window
             PageTitle.Text = "던전";
             sub = "일일 던전";
             if (PickedLabel() is { Length: > 0 } label) sub += " · " + label;
+            sub = AccountViews.Tagged(_settings, sub);
         }
         SubTitle.Text = sub;
         Tip(SubTitle, sub);
@@ -1312,6 +1328,7 @@ public partial class MainWindow : Window
         RenderMap(s);
         RenderAuto(s);
         RenderGatherAuto(s);
+        RenderAccounts();       // 도는 동안에는 계정을 못 바꾼다 (잠금 · 풀림이 보이게)
 
         if (s.Running && !_tick.IsEnabled) _tick.Start();
         if (!s.Running && _tick.IsEnabled) _tick.Stop();
