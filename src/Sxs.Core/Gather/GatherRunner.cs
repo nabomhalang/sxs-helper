@@ -600,6 +600,7 @@ public sealed class GatherRunner(GatherParts parts)
     public const int MaxCovered = 30;
 
     private LitCells? _lit;
+    private bool _emoteKept;
     private int _covered;
 
     /// <summary>큰 지도로 못 읽은 화면이 어디서 걸렸는지 (기록에 남기는 꼬리말 — 다음에 고칠 때 본다).</summary>
@@ -612,7 +613,17 @@ public sealed class GatherRunner(GatherParts parts)
         var shot = await _emulator.CaptureAsync(ct);
         if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame) return new Look(Screen.NoShot, null, null);
         _lastFrame = frame;
-        if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3)) return new Look(Screen.World, frame, null);
+        if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3))
+        {
+            // 탐색 단추는 안 보이고 얼굴 단추로만 알아본 첫 장면은 남긴다 — 실제 게임에서 그런 화면이 정말 맵 탐색 화면이었는지 나중에 본다
+            if (!_emoteKept && WorldReader.WorldBy(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3) == WorldReader.EmoteOnly)
+            {
+                _emoteKept = true;
+                _p.Say("  탐색 단추가 가려져서 얼굴 단추로 맵 탐색 화면을 알아봤어요");
+                _p.Keep?.Invoke("emote", frame);
+            }
+            return new Look(Screen.World, frame, null);
+        }
         _covered = 0;
         if (BigMap.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null);
         _lit ??= new LitCells(_p.Kingdom.Width, _p.Kingdom.Height);

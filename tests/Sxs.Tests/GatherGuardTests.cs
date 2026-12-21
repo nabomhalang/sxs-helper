@@ -364,10 +364,14 @@ public sealed class GatherGuardTests
         game.Nodes[(60, 101)] = ("감자", 4);
         game.Nodes[(70, 104)] = ("감자", 4);
         var wrap = new Wrap(game);
-        var (runner, log) = Runner(game, wrap);
+        var kept = new List<string>();
+        var (runner, log) = Runner(game, wrap, kept: kept);
         var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
         Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
         Assert.Empty(game.Nodes);
+        // 얼굴 단추로만 알아본 첫 장면 한 장을 남기고 기록에 한 번 적는다 (실제 게임에서 그 판단이 맞았는지 나중에 본다)
+        Assert.Single(kept, tag => tag == "emote");
+        Assert.Single(log, l => l.Contains("얼굴 단추로 맵 탐색 화면을 알아봤어요", StringComparison.Ordinal));
 
         // 얼굴 단추까지 안 보이면 (다른 창이 아래쪽을 다 가렸다) 아무것도 안 누르고 멈춘다
         game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { Lone = true, Bubble = "lone", HideEmote = true };
