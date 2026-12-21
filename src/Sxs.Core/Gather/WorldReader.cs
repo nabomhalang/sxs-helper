@@ -47,22 +47,60 @@ public static partial class WorldReader
     public const int Mark2X = 782, Mark2Y = 1482;
 
     /// <summary>
-    /// 월드 화면인가: 탐색 단추 둘 중 **하나라도** 그림이 제자리에 있다 (큰 지도 · 다른 화면에는 둘 다 없다).
+    /// 「탐색」 단추가 **하나만** 있을 때 그 단추의 사과 그림(첫째 조각과 같은 그림)이 놓이는 자리.
+    /// 탐색 횟수(사과)가 모자라면 「탐색 N회」 단추가 없어지고 「탐색」 단추가 그 자리(오른쪽)로 옮겨 앉는다
+    /// (12-21 실제 게임: 사과 1개 → 단추 하나 · 첫째 조각을 이 자리에 대면 차이 3.4 · 기준 6. 단추 둘의 자리만 보던 `0.11.0-beta.9` 는
+    /// 「맵 탐색 화면을 띄운 뒤 다시 해 주세요」 라며 시작도 못 했다).
+    /// </summary>
+    public const int LoneX = 783, LoneY = 1490;
+
+    /// <summary>
+    /// 셋째 조각(탐색 단추 위쪽의 얼굴 단추 · data/gather/world3.png)이 놓인 자리. 탐색 단추에서 세로로 190점 넘게 떨어져 있어서
+    /// 얼굴 말풍선(몸통 70점 · 빛까지 100점쯤 · 화면 아래 · 오른쪽 가장자리를 따라 뜬다)이 탐색 단추와 이것을 한꺼번에 덮지 못한다
+    /// (실제 월드 화면에서 말풍선이 가린 곳: 아래 가장자리 y 1476 ~ 1597 · 오른쪽 가장자리 x 780 ~ 878 — 이 조각의 오른쪽 끝 733 에서 47점 밖).
+    /// 실제 월드 화면 926장에서 차이 0.00 (바탕이 불투명하다) · 큰 지도 · 뜬 창 · 다른 화면 260여 장에서 55 넘음.
+    /// </summary>
+    public const int Mark3X = 686, Mark3Y = 1252;
+
+    /// <summary>
+    /// 월드 화면인가: 탐색 단추 둘 · 하나 남은 탐색 단추 · 얼굴 단추 중 **하나라도** 그림이 제자리에 있다 (큰 지도 · 다른 화면에는 하나도 없다).
     /// 캐릭터가 화면 밖에 있으면 캐릭터 쪽을 가리키는 얼굴 말풍선이 화면 가장자리를 따라 뜨는데, 그것이 단추 하나를 덮는다
     /// (12-20 실제 게임: 감자를 캔 뒤 다음 자리로 화면을 옮기자 왼쪽 단추가 덮여 「월드 화면이 아닌 화면」 으로 보고 멈췄다 — 차이 31.6 · 기준 6).
     /// 두 조각 사이가 82점이고 말풍선은 70점쯤이라 둘을 한꺼번에 덮지는 못한다 (실제 월드 화면 243장: 하나가 덮인 것 4장 · 둘 다 덮인 것 없음).
+    /// <para>
+    /// 탐색 단추가 하나만 있는 화면(<see cref="LoneX"/>)도 월드 화면이다. 그때는 말풍선이 그 하나를 덮으면 탐색 단추로는 알 길이 없어서,
+    /// 셋째 조각(얼굴 단추)이 제자리에 있으면 월드 화면으로 본다 — 뜬 창은 그 자리를 덮거나 어둡게 해서 이 조각도 같이 어긋난다
+    /// (「공허의 틈」 창은 흰 몸통이 덮어서 76 · 어둡게만 된 메뉴 화면 64 · 검은 막이 5% 만 끼어도 6 을 넘는다).
+    /// </para>
     /// </summary>
     /// <param name="mark2">둘째 조각. 없으면 첫째만 본다.</param>
-    public static bool IsWorld(Picture frame, Picture mark, Picture? mark2 = null) =>
-        Matcher.Diff(frame, mark, MarkX, MarkY) <= Screens.ScreenTable.Threshold
-        || (mark2 is not null && Matcher.Diff(frame, mark2, Mark2X, Mark2Y) <= Screens.ScreenTable.Threshold);
+    /// <param name="mark3">셋째 조각 (얼굴 단추). 없으면 탐색 단추만 본다.</param>
+    public static bool IsWorld(Picture frame, Picture mark, Picture? mark2 = null, Picture? mark3 = null) =>
+        At(frame, mark, MarkX, MarkY) || At(frame, mark2, Mark2X, Mark2Y) || At(frame, mark, LoneX, LoneY) || At(frame, mark3, Mark3X, Mark3Y);
+
+    /// <summary>월드 화면으로 본 까닭 (기록 · 명령줄용): 「탐색」 · 「탐색 N회」 · 「탐색(하나)」 · 「얼굴 단추」 중 맞은 것. 하나도 안 맞으면 빈 글.</summary>
+    public static string WorldBy(Picture frame, Picture mark, Picture? mark2 = null, Picture? mark3 = null) => string.Join(" · ", new[]
+    {
+        At(frame, mark, MarkX, MarkY) ? "탐색" : "", At(frame, mark2, Mark2X, Mark2Y) ? "탐색 N회" : "",
+        At(frame, mark, LoneX, LoneY) ? "탐색(하나)" : "", At(frame, mark3, Mark3X, Mark3Y) ? EmoteOnly : "",
+    }.Where(by => by.Length > 0));
+
+    /// <summary><see cref="WorldBy"/> 가 얼굴 단추만 맞았을 때 내는 글.</summary>
+    public const string EmoteOnly = "얼굴 단추";
+
+    private static bool At(Picture frame, Picture? mark, int x, int y) => mark is not null && Matcher.Diff(frame, mark, x, y) <= Screens.ScreenTable.Threshold;
 
     /// <summary>자료 폴더에서 둘째 조각을 읽는다. 없거나 못 읽으면 null (첫째 조각만으로 돈다).</summary>
-    public static Picture? LoadMark2(string dataDir)
+    public static Picture? LoadMark2(string dataDir) => LoadExtra(dataDir, "world2.png");
+
+    /// <summary>자료 폴더에서 셋째 조각(얼굴 단추)을 읽는다. 없거나 못 읽으면 null (탐색 단추만으로 돈다).</summary>
+    public static Picture? LoadMark3(string dataDir) => LoadExtra(dataDir, "world3.png");
+
+    private static Picture? LoadExtra(string dataDir, string name)
     {
         try
         {
-            string file = Path.Combine(dataDir, "gather", "world2.png");
+            string file = Path.Combine(dataDir, "gather", name);
             return File.Exists(file) ? Picture.Load(file) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
