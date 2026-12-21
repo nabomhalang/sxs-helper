@@ -163,10 +163,11 @@ public sealed class GatherRunner(GatherParts parts)
                         left[spot.Kind]--;
                         _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]})");
                     }
-                    else if (!_p.Kingdom.Layers.Any(l => SameItem(visit.Item, GatherNames.Item(l.Name))))
+                    else if (!GatherNames.Confirmed(spot.Item) && !_p.Kingdom.Layers.Any(l => SameItem(visit.Item, GatherNames.Item(l.Name))))
                     {
-                        // 이 나라의 어느 재료 이름도 아니다 = 우리 표의 이름이 게임과 다른 것이다 → 이 자리의 재료로 센다.
+                        // 이 자리의 이름이 짐작이고(게임에서 본 적 없음), 캔 것이 이 나라의 어느 재료 이름도 아니다 = 우리 표의 이름이 게임과 다른 것이다 → 이 자리의 재료로 센다.
                         // 12-21 실제 게임: 「꽃잎어」 를 표에 「꽃잎 물고기」 로 적어 둬서 세 번 캐고도 그 등급의 수를 하나도 안 줄였다.
+                        // 게임에서 확인한 이름(감자 · 두두베리 · 갑각밤 · 꽃잎어)의 자리에서 모르는 이름이 캐지면 다른 것을 캔 것이다 (안개의 나라의 조개도 파란 빛이 돈다) → 아래로.
                         left[spot.Kind]--;
                         _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]} · 우리 표의 이름은 「{name}」)");
                     }
@@ -380,7 +381,9 @@ public sealed class GatherRunner(GatherParts parts)
             .OrderBy(s => Math.Max(Math.Abs(s.Key.X - spot.X), Math.Abs(s.Key.Y - spot.Y))).ThenByDescending(s => s.Value.Best.Rank).ToList();
         if (found.Count == 0)
             return new(Visit.Empty, rifts.Count > 0 ? "보인 것은 「공허의 틈」 에 걸린 빛이라 누르지 않았어요"
-                : sprite is not null ? FormattableString.Invariant($"재료가 안 보여요 (그림과 가장 비슷한 곳 {closest * 100:0}% · 기준 {NodeSprite.MinShare * 100:0}%)") : "");
+                : sprite is null ? ""
+                : closest >= NodeSprite.MinShare ? FormattableString.Invariant($"재료가 한 번만 보였거나 누를 수 없는 곳에 있어서 지나가요 (그림 {closest * 100:0}%)")
+                : FormattableString.Invariant($"재료가 안 보여요 (그림과 가장 비슷한 곳 {closest * 100:0}% · 기준 {NodeSprite.MinShare * 100:0}%)"));
         var node = found[0];
         _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · {node.Value.Best.How})");
         _p.Keep?.Invoke("node", look.Frame!);
@@ -585,8 +588,21 @@ public sealed class GatherRunner(GatherParts parts)
     private BigMapFix? _lastFix;
     private Picture? _lastFrame;
 
+    /// <summary>
+    /// 큰 지도에서 밝던 칸이 이만큼 넘게 어두워져 있으면 지도 위에 다른 창이 뜬 것으로 본다 (서른 칸 = 110 × 110점쯤 — 게임의 창은 그보다 훨씬 크다).
+    /// 지도 점수는 어두운 칸을 안 본다 (안 가 본 구역이 어둡게 덮여서 — 12-21). 그래서 어두운 창이 지도를 덮어도 점수로는 지도다: 그대로 두면 창 위를 지도인 줄 알고 누른다.
+    /// 지도 밖 · 안 가 본 구역은 자료의 같은 칸에서 늘 어둡고(가 보면 밝아질 뿐), 창은 밝던 칸을 덮는다 → 이번 판에 밝게 본 칸을 기억해 두고 견준다.
+    /// 손으로 캔 3분의 실제 큰 지도 63장을 차례로 대 보면 그런 칸이 한 번도 안 나온다.
+    /// </summary>
+    public const int MaxCovered = 30;
+
+    private LitCells? _lit;
+    private int _covered;
+
     /// <summary>큰 지도로 못 읽은 화면이 어디서 걸렸는지 (기록에 남기는 꼬리말 — 다음에 고칠 때 본다).</summary>
-    private string WhyNotMap(Look look) => look.Frame is { } frame && look.Kind == Screen.Other ? $" (지도 읽기: {BigMap.Explain(frame, _p.Kingdom)})" : "";
+    private string WhyNotMap(Look look) => look.Frame is not { } frame || look.Kind != Screen.Other ? ""
+        : _covered >= MaxCovered ? $" (큰 지도 위에 다른 창이 뜬 것 같아요 — 밝던 칸 {_covered}개가 어둡게 가려졌어요)"
+        : $" (지도 읽기: {BigMap.Explain(frame, _p.Kingdom)})";
 
     private async Task<Look> LookAsync(CancellationToken ct)
     {
@@ -594,7 +610,10 @@ public sealed class GatherRunner(GatherParts parts)
         if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame) return new Look(Screen.NoShot, null, null);
         _lastFrame = frame;
         if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2)) return new Look(Screen.World, frame, null);
+        _covered = 0;
         if (BigMap.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null);
+        _lit ??= new LitCells(_p.Kingdom.Width, _p.Kingdom.Height);
+        if ((_covered = _lit.Covered(BigMap.Shade(frame, fix), MaxCovered)) >= MaxCovered) return new Look(Screen.Other, frame, null);
         _lastFix = fix;
         return new Look(Screen.Map, frame, fix);
     }

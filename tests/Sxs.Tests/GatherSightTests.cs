@@ -143,6 +143,58 @@ public sealed class GatherSightTests
     }
 
     [Fact]
+    public void 작은_섬만_보이는_지도는_어두운_칸까지_세서_찾는다()
+    {
+        // 화면에 땅이 16 × 10칸뿐이고 나머지는 지도 밖이다 — 밝은 칸끼리의 이웃 쌍(294)으로는 모자라다 (300 은 있어야 한다).
+        // 어두운 칸을 무조건 빼면 전에 읽히던 이런 화면(안개의 나라 가장자리의 작은 섬)을 못 읽게 된다 → 이때는 전처럼 어두운 칸까지 세서 땅의 가장자리 꼴로 찾는다.
+        const int w = 90, h = 110;
+        var random = new Random(7);
+        var ground = new char[w * h];
+        for (int i = 0; i < ground.Length; i++) ground[i] = random.Next(100) switch { < 45 => '.', < 75 => 't', < 90 => 'h', _ => 'w' };
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (x < 40 || x >= 56 || y < 50 || y >= 60) ground[y * w + x] = ' ';
+        var k = new GatherKingdom(11, "Verdantglade", w, h, ground, new short[w * h], [], []) { Origin = (2, 20) };
+        var frame = Map(k, 20, 8, 3, 25, 15);
+        var fix = BigMap.Locate(frame, k);
+        Assert.True(fix is not null, BigMap.Explain(frame, k));
+        Assert.Equal((20, 8, 3, 25, 15), (fix!.Tile, fix.PhaseX, fix.PhaseY, fix.OffsetX, fix.OffsetY));
+    }
+
+    [Fact]
+    public void 밝게_본_칸이_어두워지면_지도_위에_뜬_창으로_센다()
+    {
+        // 지도 점수는 어두운 칸을 안 보므로 어두운 창이 지도를 덮어도 점수는 그대로다 → 「밝던 칸이 어두워졌나」 를 따로 센다
+        var k = Kingdom(inland: true);
+        var clean = Map(k, 20, 10, 11, 20, 25);
+        var rgb = (byte[])clean.Rgb.Clone();
+        for (int y = 600; y < 900; y++)
+            for (int x = 300; x < 600; x++)
+            {
+                int o = (y * 900 + x) * 3;
+                (rgb[o], rgb[o + 1], rgb[o + 2]) = (37, 37, 38);        // 게임의 창 바탕색 (300 × 300점 = 225칸)
+            }
+        var panel = new Picture(900, 1600, rgb);
+        var fix = BigMap.Locate(panel, k);
+        Assert.True(fix is { OffsetX: 20, OffsetY: 25, Score: > 0.9 }, BigMap.Explain(panel, k));       // 점수로는 멀쩡한 지도다
+
+        var lit = new LitCells(k.Width, k.Height);
+        Assert.Equal(0, lit.Covered(BigMap.Shade(panel, fix!), 30));              // 처음 본 화면: 밝게 본 적이 없으니 모른다 (안 가 본 구역일 수 있다)
+        lit = new LitCells(k.Width, k.Height);
+        Assert.Equal(0, lit.Covered(BigMap.Shade(clean, fix!), 30));              // 깨끗한 지도를 먼저 봤다
+        Assert.InRange(lit.Covered(BigMap.Shade(panel, fix!), 30), 150, 225);     // 그 뒤에 창이 떴다 — 가장자리 한 줄은 빼고 센다
+        Assert.Equal(0, lit.Covered(BigMap.Shade(clean, fix!), 30));              // 창이 닫히면 다시 지도 (기억은 그대로)
+
+        // 안 가 본 구역처럼 처음부터 어두웠던 칸은 몇 번을 봐도 세지 않고, 지도를 끌어 다른 자리에서 봐도 같은 칸으로 견준다
+        var fog = Map(k, 20, 10, 11, 20, 25, zone: (cx, cy, ch) => cx is >= 38 and <= 64 && cy is >= 40 and <= 75 ? Void : null);
+        var moved = Map(k, 20, 4, 17, 26, 31, zone: (cx, cy, ch) => cx is >= 38 and <= 64 && cy is >= 40 and <= 75 ? Void : null);
+        lit = new LitCells(k.Width, k.Height);
+        Assert.Equal(0, lit.Covered(BigMap.Shade(fog, BigMap.Locate(fog, k)!), 30));
+        Assert.Equal(0, lit.Covered(BigMap.Shade(moved, BigMap.Locate(moved, k)!), 30));
+        Assert.Equal(0, lit.Covered(BigMap.Shade(fog, BigMap.Locate(fog, k)!), 30));
+    }
+
+    [Fact]
     public void 지도_밖에_뒤의_화면이_비쳐도_칸을_잡는다()
     {
         // 12-20 실제 게임: 안개의 나라는 지도 밖의 어두운 곳에 뒤의 화면(산호 · 바위)이 어른거린다. 지도 밖이 화면의 절반을 넘자

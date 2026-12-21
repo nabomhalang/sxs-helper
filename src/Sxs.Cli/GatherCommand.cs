@@ -30,7 +30,8 @@ internal static class GatherCommand
         }
         (Sxs.Core.Vision.Picture, Sxs.Core.Vision.Picture?)? marks = a.Get("data") is { } data
             ? (Sxs.Core.Vision.Picture.Load(Path.Combine(data, "gather", "world.png")), WorldReader.LoadMark2(data)) : null;
-        int maps = 0, worlds = 0;
+        int maps = 0, worlds = 0, mostCovered = 0;
+        var lit = new LitCells(kingdom.Width, kingdom.Height);
         foreach (var (file, rel) in OcrCommands.Frames(Path.GetFullPath(a.Need("shots")), a.Get("only")))
         {
             if (OcrCommands.TryLoad(file) is not { Width: ShopLayouts.ScreenWidth, Height: ShopLayouts.ScreenHeight } frame) continue;
@@ -38,13 +39,16 @@ internal static class GatherCommand
             if (BigMap.Locate(frame, kingdom) is { } fix)
             {
                 maps++;
+                // 채집이 하는 것처럼: 이 묶음에서 밝게 본 칸이 지금 어두운가 (지도 위에 뜬 창) — 장면을 이름 순으로 이어 본다
+                int covered = lit.Covered(BigMap.Shade(frame, fix), GatherRunner.MaxCovered);
+                mostCovered = Math.Max(mostCovered, covered);
                 string view = "네모 없음";
                 if (BigMap.ViewBox(frame) is { } box)
                 {
                     var cell = fix.CellAt((box.X0 + box.X1) / 2, (box.Y0 + box.Y1) / 2);
                     view = $"네모 {box} → {Shown(kingdom.Game(cell.X, cell.Y))}";
                 }
-                Console.WriteLine($"{rel} 지도 칸={fix.Tile} 경계=({fix.PhaseX},{fix.PhaseY}) 왼쪽위={Shown(kingdom.Game(fix.OffsetX, fix.OffsetY))} 점수={fix.Score:0.00}/{fix.RunnerUp:0.00} 칸수={fix.Cells} {view} {watch.ElapsedMilliseconds}ms");
+                Console.WriteLine($"{rel} 지도 칸={fix.Tile} 경계=({fix.PhaseX},{fix.PhaseY}) 왼쪽위={Shown(kingdom.Game(fix.OffsetX, fix.OffsetY))} 점수={fix.Score:0.00}/{fix.RunnerUp:0.00} 칸수={fix.Cells} 가려진칸={covered}{(covered >= GatherRunner.MaxCovered ? " [창]" : "")} {view} {watch.ElapsedMilliseconds}ms");
                 continue;
             }
             // --data 폴더를 주면 맵 탐색 화면인지도 본다 (탐색 단추의 그림 둘 — 첫째만 볼 때 · 둘 다 볼 때)
@@ -59,7 +63,7 @@ internal static class GatherCommand
             string loot = sight.Loot is { } l ? $"{l.Item}x{l.Count}" : "-";
             Console.WriteLine($"{rel} 월드 자리={Shown(sight.Position)} 캔것={loot}{(sight.Refused ? " 거절" : "")}");
         }
-        Console.WriteLine($"큰 지도 {maps} · 그 밖 {worlds}");
+        Console.WriteLine($"큰 지도 {maps} · 그 밖 {worlds} · 밝던 칸이 가려진 수는 많을 때 {mostCovered} (창으로 보는 문턱 {GatherRunner.MaxCovered})");
         return 0;
     }
 

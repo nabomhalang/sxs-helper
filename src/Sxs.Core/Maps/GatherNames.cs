@@ -47,6 +47,12 @@ public static class GatherNames
 
     public static string Item(string english) => Items.GetValueOrDefault(english, english);
 
+    /// <summary>
+    /// 그 재료의 우리 이름이 **게임에서 캤을 때 뜨는 이름 그대로**인가 (캔 것의 띠로 확인한 것만 — 나머지는 영어 이름을 옮긴 짐작이다).
+    /// 확인한 이름의 자리에서 다른 이름이 캐지면 다른 것을 캔 것이고, 짐작한 이름의 자리에서는 우리 표가 틀린 것일 수 있다.
+    /// </summary>
+    public static bool Confirmed(string english) => english is "Potato" or "Rounberry" or "Chestnut" or "Petal Fish";
+
     public static int? Roman(string text)
     {
         int sum = 0, last = 0;

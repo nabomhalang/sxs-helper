@@ -40,6 +40,12 @@ public sealed class GatherRunnerTests
         /// <summary>틈의 번개는 움직인다 — 0 · 1 이면 틈의 속(짙은 남보라)을 한 장 걸러 한 장만 그린다 (그 나머지 장에서는 가장자리의 밝은 줄만 · -1 = 늘 그린다).</summary>
         public int RiftBlink = -1;
         public bool Full, RefuseFirst = true, Off, HideLoot;
+        /// <summary>
+        /// 큰 지도의 자리를 처음 누르면 네모는 안 옮겨지고 지도 위에 어두운 창이 뜬다 (지어낸 것: 500 × 600점 · 게임의 창 바탕 (37, 37, 38) · 안에 노란 단추).
+        /// 창이 떠 있는 동안 창 안을 누른 수를 PanelPresses 에 센다 — 채집은 한 번도 누르면 안 된다.
+        /// </summary>
+        public bool PanelOnMapTap, PanelOpen;
+        public int PanelPresses;
         /// <summary>한도가 찼을 때 뜨는 글.</summary>
         public string FullText = "이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.";
         /// <summary>미니맵 아래에 적히는 곳 이름 (좌표 앞).</summary>
@@ -158,6 +164,13 @@ public sealed class GatherRunnerTests
                         Put(x0 + t, y, 232, 232, 232);
                         Put(x1 - t, y, 232, 232, 232);
                     }
+                if (PanelOpen)
+                {
+                    for (int y = 500; y < 1100; y++)
+                        for (int x = 200; x < 700; x++) Put(x, y, 37, 37, 38);
+                    for (int y = 1000; y < 1060; y++)
+                        for (int x = 350; x < 550; x++) Put(x, y, 240, 190, 60);
+                }
             }
             else if (Screen == "world")
             {
@@ -273,7 +286,12 @@ public sealed class GatherRunnerTests
             }
             else if (Screen == "map")
             {
-                if (drag) MapOffset = (MapOffset.X - (int)Math.Round((x2 - x) / (double)MapTile), MapOffset.Y - (int)Math.Round((y2 - y) / (double)MapTile));
+                if (PanelOpen)
+                {
+                    if (x >= 200 && x < 700 && y >= 500 && y < 1100) PanelPresses++;
+                }
+                else if (drag) MapOffset = (MapOffset.X - (int)Math.Round((x2 - x) / (double)MapTile), MapOffset.Y - (int)Math.Round((y2 - y) / (double)MapTile));
+                else if (PanelOnMapTap && !(Math.Abs(x - 93) < 40 && Math.Abs(y - 1524) < 40)) PanelOpen = true;
                 else if (Math.Abs(x - 93) < 40 && Math.Abs(y - 1524) < 40)
                 {
                     Screen = "world";

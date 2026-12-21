@@ -301,7 +301,7 @@ public sealed class GatherGuardTests
         var result = await runner.RunAsync([new GatherTarget(GatherKind.Legendary, "Octopus", 60, 100)], TopRoom);
         Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
         var line = log.Single(l => l.Contains("재료가 안 보여요", StringComparison.Ordinal));
-        var match = System.Text.RegularExpressions.Regex.Match(line, @"그림과 가장 비슷한 곳 (\d+)% · 기준 72%\) — 다음 자리로");
+        var match = System.Text.RegularExpressions.Regex.Match(line, FormattableString.Invariant($@"그림과 가장 비슷한 곳 (\d+)% · 기준 {NodeSprite.MinShare * 100:0}%\) — 다음 자리로"));
         Assert.True(match.Success, line);
         Assert.InRange(int.Parse(match.Groups[1].Value), 0, 60);        // 문어가 없는 화면이다
     }
@@ -640,10 +640,9 @@ public sealed class GatherGuardTests
     [Fact]
     public async Task 자리_옆의_다른_재료를_캐면_그_등급의_수에는_넣지_않는다()
     {
-        // 이 나라에 「블루베리」(지어낸 이름) 라는 다른 재료가 있다
-        var kingdom = GatherRunnerTests.Kingdom((60, 100), (70, 104)) with { Layers = [new GatherLayer(GatherKind.Rare, "블루베리", null, 240, 420, 20, [], [], [])] };
-        var game = new GatherRunnerTests.FakeGame(kingdom, hero: (60, 104)) { RefuseFirst = false };
-        // 같은 파란 빛이 도는 그 재료를 캤을 때 — 캔 것이 이 나라의 다른 재료면 한도에서 빼지 않는다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false };
+        // 같은 파란 빛이 도는 다른 것(지어낸 이름)을 캤을 때 — 두두베리는 게임에서 확인한 이름이라, 다른 이름이 캐지면 다른 것을 캔 것이다 → 한도에서 빼지 않는다
+        // (표에도 지도 자료에도 없는 것이어도 그렇다 — 안개의 나라의 조개)
         game.Nodes[(61, 100)] = ("블루베리", 3);
         game.Nodes[(70, 104)] = ("두두베리", 2);
         var wrap = new Wrap(game);
@@ -655,22 +654,62 @@ public sealed class GatherGuardTests
         Assert.True(GatherRunner.SameItem("두두베리", "두두베리") && GatherRunner.SameItem("통통한두두베리", "통통한 두두베리") && !GatherRunner.SameItem("벼", "감자") && !GatherRunner.SameItem("", "감자"));
     }
 
+    private static GatherTarget Solberry(int x, int y) => new(GatherKind.Epic, "Solberry", x, y);
+
+    /// <summary>자리 둘을 비우고, 다른 재료 층 둘(감자 · 지어낸 「달베리」)을 둔 나라.</summary>
+    private static GatherKingdom WithOthers() => GatherRunnerTests.Kingdom((60, 100), (70, 104)) with
+    {
+        Layers = [new GatherLayer(GatherKind.Rare, "Potato", null, 240, 420, 20, [], [], []), new GatherLayer(GatherKind.Epic, "달베리", null, 240, 420, 20, [], [], [])],
+    };
+
     [Fact]
-    public async Task 캔_것의_이름이_우리_표와_달라도_다른_재료가_아니면_그_등급의_수에_넣는다()
+    public async Task 이름을_짐작한_재료는_캔_이름이_달라도_다른_재료가_아니면_그_등급의_수에_넣는다()
     {
         // 12-21 실제 게임: 안개의 나라에서 「꽃잎어x2」 를 세 번 캤는데, 우리 표에는 그 재료가 「꽃잎 물고기」 로 적혀 있어서
         // 「이름이 달라서 이 등급의 수에는 안 넣어요」 라며 남은 수를 하나도 안 줄였다 (하루 한도를 넘겨 돌게 된다).
-        // 이 나라의 어느 재료 이름도 아니면 우리 표가 틀린 것으로 보고 그 자리의 재료로 센다.
-        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false };
-        game.Nodes[(61, 100)] = ("블루베리", 3);        // 표에 없는 이름 (지어낸 것)
-        game.Nodes[(70, 104)] = ("두두베리", 2);
+        // 우리 이름이 짐작인 재료(솔베리 — 게임에서 본 적 없다)의 자리에서, 이 나라의 어느 재료 이름도 아닌 것이 캐지면 표가 틀린 것으로 보고 그 자리의 재료로 센다.
+        Assert.False(GatherNames.Confirmed("Solberry"));
+        var game = new GatherRunnerTests.FakeGame(WithOthers(), hero: (60, 104)) { RefuseFirst = false };
+        game.Nodes[(61, 100)] = ("햇살베리", 3);        // 표에 없는 이름 (지어낸 것)
+        game.Nodes[(70, 104)] = ("햇살베리", 2);
         var wrap = new Wrap(game);
         var (runner, log) = Runner(game, wrap);
-        var result = await runner.RunAsync([Berry(60, 100), Berry(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Epic] = 1 });
+        var result = await runner.RunAsync([Solberry(60, 100), Solberry(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Epic] = 1 });
         Assert.True(result is { End: GatherEnd.Done, Visited: 1 }, string.Join("\n", log));
-        Assert.Equal(["블루베리x3"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
-        Assert.Contains(log, l => l.Contains("이 등급 남은 수 0 · 우리 표의 이름은 「두두베리」", StringComparison.Ordinal));
-        Assert.Equal(("두두베리", 2), game.Nodes[(70, 104)]);        // 한도가 찼으니 둘째 자리는 안 캔다
+        Assert.Equal(["햇살베리x3"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
+        Assert.Contains(log, l => l.Contains("이 등급 남은 수 0 · 우리 표의 이름은 「솔베리」", StringComparison.Ordinal));
+        Assert.Equal(("햇살베리", 2), game.Nodes[(70, 104)]);        // 한도가 찼으니 둘째 자리는 안 캔다
+    }
+
+    [Fact]
+    public async Task 이름을_짐작한_재료의_자리에서도_이_나라의_다른_재료를_캐면_수에_넣지_않는다()
+    {
+        var game = new GatherRunnerTests.FakeGame(WithOthers(), hero: (60, 104)) { RefuseFirst = false };
+        game.Nodes[(61, 100)] = ("달베리", 3);          // 이 나라의 다른 재료 (층에 있다)
+        game.Nodes[(70, 104)] = ("솔베리", 2);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Solberry(60, 100), Solberry(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Epic] = 1 });
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2 }, string.Join("\n", log));
+        Assert.Equal(["달베리x3", "솔베리x2"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
+        Assert.Contains(log, l => l.Contains("이름이 달라서 이 등급의 수에는 안 넣어요", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 큰_지도_위에_어두운_창이_뜨면_지도로_보지_않고_멈춘다()
+    {
+        // 지도 점수는 어두운 칸을 안 본다 (안 가 본 구역이 어둡게 덮여서) → 어두운 창이 지도를 덮어도 점수로는 지도다.
+        // 그대로 두면 네모가 안 옮겨졌다고 보고 창 위를 지도인 줄 알고 또 누른다. 방금 밝던 칸이 어두워진 것으로 알아채고 아무것도 누르지 않는다.
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (68, 104)), hero: (60, 104)) { RefuseFirst = false, PanelOnMapTap = true };
+        game.Nodes[(68, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(68, 104)], Room);
+        Assert.True(game.PanelOpen, string.Join("\n", log));
+        Assert.True(result.End == GatherEnd.Lost, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Matches(@"지도를 눌렀더니 다른 화면이 나와서 멈춰요 \(큰 지도 위에 다른 창이 뜬 것 같아요 — 밝던 칸 \d+개가 어둡게 가려졌어요\)", result.Why);
+        Assert.Equal(0, game.PanelPresses);
+        Assert.Equal(("감자", 4), game.Nodes[(68, 104)]);
     }
 
     [Fact]
