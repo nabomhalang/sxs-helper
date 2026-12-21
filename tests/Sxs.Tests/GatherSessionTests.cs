@@ -134,7 +134,7 @@ public sealed class GatherSessionTests
             Assert.Equal(2, log.Count);
             Assert.Equal(log[0], run.Why);
             Assert.StartsWith("그 화면 1장을 남겼어요 — ", log[1], StringComparison.Ordinal);
-            Assert.Equal("1219-090000-001-start.png", Path.GetFileName(Assert.Single(Directory.GetFiles(dir))));
+            Assert.Equal("20261219-090000-001-start.png", Path.GetFileName(Assert.Single(Directory.GetFiles(dir))));
         }
         finally
         {
