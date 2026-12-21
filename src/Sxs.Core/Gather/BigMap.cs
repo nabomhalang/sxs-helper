@@ -227,6 +227,49 @@ public static class BigMap
     }
 
     /// <summary>
+    /// 큰 지도를 누른 뒤 지도가 그대로인가 — 누르기 전 장면(before · 그때 읽은 자리 fix)과 칸 가운데의 색이 거의 다 같다.
+    /// 지도를 누르면 흰 네모만 그 자리로 옮겨지고 지도는 안 움직인다. 그런데 나라 끝에서는 화면 대부분이 지도 밖이라,
+    /// 네모가 몇 칸을 덮기만 해도 지도를 다시 못 읽는다 (12-22 실제 게임: 바위의 나라 북동쪽 끝 — 누르기 전에는 읽혔고 누른 뒤에는 「거의 한 색뿐인 화면」).
+    /// 그때는 누르기 전에 읽은 자리를 그대로 쓴다. 지도 위에 다른 창이 뜨거나 지도가 움직였으면 칸의 색이 바뀌어서 여기에 안 걸린다.
+    /// 지도 밖(어두운 칸)은 견주지 않는다 — 누르기 전에 밝았던 칸만 센다.
+    /// 흰 네모(옮기기 전 · 뒤)의 안과 둘레 <see cref="BoxMargin"/> 점도 견주지 않는다: 실제 네모는 줄 바깥 5점쯤이 어둡게 번지고,
+    /// 안은 가장자리에서 30점 안쪽까지 점점 어두워진다 (12-22 실제 화면 — 가장자리 바로 안은 바닥보다 25 어둡다). 네모가 옮겨지면 그 칸들은 지도가 그대로여도 색이 바뀐다.
+    /// </summary>
+    public static bool Unmoved(Picture before, Picture after, BigMapFix fix)
+    {
+        if (before.Width != after.Width || before.Height != after.Height) return false;
+        Box? was = ViewBox(before), now = ViewBox(after);
+        int seen = 0, same = 0, half = fix.Tile / 2;
+        for (int y = (fix.PhaseY + half) % fix.Tile; y < before.Height; y += fix.Tile)
+        {
+            if (y < BandTop || y > BandBottom) continue;
+            for (int x = (fix.PhaseX + half) % fix.Tile; x < before.Width; x += fix.Tile)
+            {
+                // 네모를 못 찾은 화면이면 그 둘레를 못 빼서 색이 바뀐 칸으로 센다 — 그대로라고 잘못 보기보다 멈추는 쪽이다
+                if (Under(was, x, y) || Under(now, x, y)) continue;
+                int color = Color(before, x, y);
+                if (color == Void) continue;
+                seen++;
+                if (Same(color, Color(after, x, y))) same++;
+            }
+        }
+        return seen >= MinUnmoved && same >= seen * UnmovedShare;
+    }
+
+    /// <summary>흰 네모의 안이나 둘레 <see cref="BoxMargin"/> 점 안인가.</summary>
+    private static bool Under(Box? box, int x, int y) =>
+        box is { } b && x >= b.X0 - BoxMargin && x <= b.X1 + BoxMargin && y >= b.Y0 - BoxMargin && y <= b.Y1 + BoxMargin;
+
+    /// <summary><see cref="Unmoved"/> 가 흰 네모 둘레에서 빼는 폭 (실제 화면에서 줄 바깥으로 번지는 것은 5점쯤).</summary>
+    public const int BoxMargin = 12;
+
+    /// <summary>
+    /// <see cref="Unmoved"/> 의 문턱: 견준 밝은 칸이 이만큼은 있고, 그중 이만큼이 같은 색이다 (지명 글자 · 깜빡이는 표시에 몇 칸은 바뀐다).
+    /// </summary>
+    public const int MinUnmoved = 40;
+    public const double UnmovedShare = 0.9;
+
+    /// <summary>
     /// 큰 지도 위의 흰 네모 (월드 화면에 보일 범위). 없으면 null.
     /// 흰 가로줄 둘이 같은 폭으로 위아래에 놓이고, 세로가 가로의 1.5 ~ 2.1 배 (화면 비율)인 것.
     /// </summary>

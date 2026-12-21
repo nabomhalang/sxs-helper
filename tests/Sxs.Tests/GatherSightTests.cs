@@ -289,6 +289,102 @@ public sealed class GatherSightTests
         Assert.Null(BigMap.ViewBox(Map(k, 20, 8, 3, 10, 30)));
     }
 
+    [Fact]
+    public void 누른_뒤_지도가_그대로인지_칸의_색으로_안다()
+    {
+        // 큰 지도를 누르면 흰 네모만 옮겨지고 지도는 그대로다 — 그때는 누르기 전에 읽은 자리를 그대로 써도 된다
+        var k = Kingdom(inland: true);
+        var before = Map(k, 20, 10, 11, 20, 25, view: new Box(397, 359, 529, 600));
+        var fix = BigMap.Locate(before, k)!;
+        Assert.NotNull(fix);
+        Assert.True(BigMap.Unmoved(before, Map(k, 20, 10, 11, 20, 25, view: new Box(150, 900, 282, 1141)), fix));       // 네모만 옮겨졌다
+        Assert.True(BigMap.Unmoved(before, before, fix));
+        Assert.False(BigMap.Unmoved(before, Map(k, 20, 10, 11, 21, 25, view: new Box(150, 900, 282, 1141)), fix));      // 지도가 한 칸 움직였다
+        Assert.False(BigMap.Unmoved(before, Map(k, 20, 10, 11, 20, 26), fix));
+
+        // 지도 위에 어두운 창이 떴다 (게임의 창 바탕 · 300 × 400점 = 300칸) — 밝던 칸이 어두워진다
+        var rgb = (byte[])before.Rgb.Clone();
+        for (int y = 600; y < 1000; y++)
+            for (int x = 300; x < 600; x++)
+            {
+                int o = (y * 900 + x) * 3;
+                (rgb[o], rgb[o + 1], rgb[o + 2]) = (37, 37, 38);
+            }
+        Assert.False(BigMap.Unmoved(before, new Picture(900, 1600, rgb), fix));
+        Assert.False(BigMap.Unmoved(before, new Picture(900, 1500, new byte[900 * 1500 * 3]), fix));     // 다른 크기의 화면
+    }
+
+    /// <summary>
+    /// 실제 게임의 흰 네모처럼 둘레를 칠한다 (12-22 바위의 나라 화면에서 잰 것): 줄 바로 바깥 5점은 어둡게 번지고,
+    /// 네모 안은 가장자리에서 30점 안쪽까지 점점 어두워진다 (가장자리 바로 안은 바닥보다 25 어둡다 — 같은 바닥으로 치는 차이 10 을 넘는다).
+    /// </summary>
+    private static Picture Shade(Picture frame, Box box)
+    {
+        var rgb = (byte[])frame.Rgb.Clone();
+        for (int y = Math.Max(0, box.Y0 - 5); y <= Math.Min(frame.Height - 1, box.Y1 + 5); y++)
+            for (int x = Math.Max(0, box.X0 - 5); x <= Math.Min(frame.Width - 1, box.X1 + 5); x++)
+            {
+                bool inside = x > box.X0 + 2 && x < box.X1 - 2 && y > box.Y0 + 2 && y < box.Y1 - 2;
+                int edge = Math.Min(Math.Min(Math.Abs(x - box.X0), Math.Abs(x - box.X1)), Math.Min(Math.Abs(y - box.Y0), Math.Abs(y - box.Y1)));
+                if (edge <= 2) continue;                                       // 줄 자체 (흰색 · 그대로)
+                int dark = inside ? Math.Max(0, 25 - (edge - 3) * 25 / 30) : 20;
+                if (dark == 0) continue;
+                int o = (y * frame.Width + x) * 3;
+                for (int c = 0; c < 3; c++)
+                    if (rgb[o + c] > 58) rgb[o + c] = (byte)Math.Max(59, rgb[o + c] - dark);
+            }
+        return new Picture(frame.Width, frame.Height, rgb);
+    }
+
+    [Fact]
+    public void 흰_네모의_둘레가_어두워져도_지도가_그대로인지_안다()
+    {
+        // 실제 게임의 네모는 둘레가 어둡게 번진다 — 네모가 옮겨지면 옛 자리 · 새 자리 둘레의 칸 색이 바뀌지만 지도는 그대로다
+        var k = Kingdom(inland: true);
+        var was = new Box(397, 359, 529, 600);
+        var now = new Box(150, 900, 282, 1141);
+        var before = Shade(Map(k, 20, 10, 11, 20, 25, view: was), was);
+        var fix = BigMap.Locate(before, k)!;
+        Assert.NotNull(fix);
+        Assert.True(BigMap.Unmoved(before, Shade(Map(k, 20, 10, 11, 20, 25, view: now), now), fix));
+        Assert.False(BigMap.Unmoved(before, Shade(Map(k, 20, 10, 11, 21, 25, view: now), now), fix));      // 지도가 한 칸 움직였다
+
+        // 나라 끝: 지도가 왼쪽 아래 귀퉁이에만 있고, 옮겨진 네모가 그 칸들 위에 걸렸다 (12-22 실제 화면 — 밝은 칸 300 남짓 중 80 남짓을 네모가 덮음)
+        (byte R, byte G, byte B)? Corner(int cx, int cy, char ch) => cx < 36 && cy >= 70 ? null : Void;
+        var top = new Box(600, 380, 732, 621);                                 // 누르기 전 네모는 지도 밖에
+        var low = new Box(124, 1002, 256, 1243);                               // 누른 뒤 네모는 지도 칸 위에
+        var edgeBefore = Shade(Map(k, 20, 10, 11, 20, 25, zone: Corner, view: top), top);
+        var edgeFix = new BigMapFix(20, 10, 11, 20, 25, 1, 0, 0);
+        Assert.True(BigMap.Unmoved(edgeBefore, Shade(Map(k, 20, 10, 11, 20, 25, zone: Corner, view: low), low), edgeFix));
+        Assert.False(BigMap.Unmoved(edgeBefore, Shade(Map(k, 20, 10, 11, 20, 26, zone: (cx, cy, ch) => cx < 36 && cy >= 71 ? null : Void, view: low), low), edgeFix));
+
+        // 누르기 전 네모도 지도 칸 위에 있었다 — 옛 자리의 어두운 칸도 빼야 한다. 줄 바깥 4점에 칸 가운데가 오게 놓아 번진 것도 빼는지 본다
+        // (칸 가운데는 가로 20k · 세로 1 + 20k — 칸 경계가 10 · 11 에서 시작한다)
+        var near = new Box(44, 945, 176, 1186);                               // 40 = 44 - 4 · 180 = 176 + 4 · 941 = 945 - 4
+        var moved = new Box(144, 1005, 276, 1246);                            // 140 = 144 - 4 · 280 = 276 + 4 · 1001 = 1005 - 4
+        var nearBefore = Shade(Map(k, 20, 10, 11, 20, 25, zone: Corner, view: near), near);
+        Assert.Equal(near, BigMap.ViewBox(nearBefore));
+        Assert.True(BigMap.Unmoved(nearBefore, Shade(Map(k, 20, 10, 11, 20, 25, zone: Corner, view: moved), moved), edgeFix));
+        Assert.False(BigMap.Unmoved(nearBefore, Shade(Map(k, 20, 10, 11, 21, 25, zone: (cx, cy, ch) => cx < 37 && cy >= 70 ? null : Void, view: moved), moved), edgeFix));
+    }
+
+    [Fact]
+    public void 나라_끝에서_지도가_귀퉁이만_보여도_그대로인지_안다()
+    {
+        // 12-22 실제 게임: 바위의 나라 북동쪽 끝 — 화면의 왼쪽 아래 귀퉁이에만 지도가 있고 나머지는 지도 밖이다.
+        // 어두운 칸은 견주지 않으므로, 밝은 칸이 적어도(여기서는 12 × 8칸) 그 칸들이 그대로면 그대로다
+        var k = Kingdom(inland: true);
+        (byte R, byte G, byte B)? Corner(int cx, int cy, char ch) => cx < 32 && cy >= 72 ? null : Void;        // 왼쪽 아래 12 × 8칸만 지도 (offset 20, 25 → 화면 칸 0 ~ 11 · 47 ~ 54)
+        var before = Map(k, 20, 10, 11, 20, 25, zone: Corner);
+        var after = Map(k, 20, 10, 11, 20, 25, zone: Corner, view: new Box(80, 1000, 212, 1241));
+        var fix = new BigMapFix(20, 10, 11, 20, 25, 1, 0, 0);
+        Assert.True(BigMap.Unmoved(before, after, fix));
+        Assert.False(BigMap.Unmoved(before, Map(k, 20, 10, 11, 21, 25, zone: (cx, cy, ch) => cx < 33 && cy >= 72 ? null : Void), fix));     // 한 칸 움직였다
+        // 밝은 칸이 너무 적으면(여기서는 2 × 16칸 = 32칸 · 문턱 40) 그대로인지 모른다고 본다
+        var tiny = Map(k, 20, 10, 11, 20, 25, zone: (cx, cy, ch) => cx < 21 && cy >= 72 ? null : Void);
+        Assert.False(BigMap.Unmoved(tiny, tiny, fix));
+    }
+
     // ---------- 월드 화면 글자
 
     [Theory]

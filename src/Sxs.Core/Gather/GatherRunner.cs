@@ -47,6 +47,9 @@ public sealed record GatherParts
     /// <summary>재료의 그림 (data/gather/nodes · <see cref="NodeSprite.Load"/>). 빛만으로 못 믿는 재료(감자)는 이 그림이 맞을 때만 누른다.</summary>
     public IReadOnlyDictionary<string, NodeSprite> Sprites { get; init; } = NodeSprite.None;
 
+    /// <summary>큰 지도 읽기 (<see cref="BigMap.Locate"/>). 시험에서 「이 장면은 못 읽는다」 를 꾸밀 때만 바꾼다.</summary>
+    public Func<Picture, GatherKingdom, BigMapFix?, BigMapFix?> Locate { get; init; } = BigMap.Locate;
+
     /// <summary>
     /// 둘러보기: 자리마다 화면만 옮겨서 세 장을 남기고 **재료는 누르지 않는다** (새 재료가 화면에 어떻게 보이는지 모을 때).
     /// 누르는 것은 미니맵 · 큰 지도의 자리 · 「&lt;」 뿐이다.
@@ -144,7 +147,8 @@ public sealed class GatherRunner(GatherParts parts)
     private enum Screen { World, Map, Other, NoShot }
 
     /// <param name="Invite">초대 띠가 떠 있는 화면이다 (기다리지 않고 본 것 — 이 화면에서는 누르지 않는다).</param>
-    private sealed record Look(Screen Kind, Picture? Frame, BigMapFix? Fix, bool Invite = false);
+    /// <summary>Unlocated = 큰 지도 읽기(<see cref="GatherParts.Locate"/>)만 못 한 장면 (그 밖의 까닭으로 Other 인 장면 — 초대 띠를 기다리다 그만둠 · 지도 위의 창 — 과 가른다).</summary>
+    private sealed record Look(Screen Kind, Picture? Frame, BigMapFix? Fix, bool Invite = false, bool Unlocated = false);
 
     private enum Visit { Got, Unread, Empty, Full, NotGathered, Skipped, LookOnly, Stopped, Lost, NoShot }
 
@@ -299,10 +303,17 @@ public sealed class GatherRunner(GatherParts parts)
                 if (offX != 0 || offY != 0) _p.Say($"  차원문 표시를 피해 {Math.Abs(offX) + Math.Abs(offY)}칸 옆을 눌러요");
                 at = aim;
                 mapTaps++;
+                var untapped = look.Frame!;
                 if (!await TapAsync(at.X, at.Y, 3, $"지도의 {spot.Shown}", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 큰 지도의 ({at.X}, {at.Y}) 를 눌러 네모 옮기기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 700, 1000)), ct);
                 look = await WaitAsync(Screen.Map, MapSettleMs, ct);
                 if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
+                if (Stayed(untapped, look, fix, at))
+                {
+                    // 나라 끝이라 화면 대부분이 지도 밖이면, 옮겨진 네모가 몇 칸만 덮어도 지도를 다시 못 읽는다 — 지도는 그대로니 누르기 전에 읽은 자리로 이어 간다
+                    _p.Say("  누른 뒤의 큰 지도를 다 못 읽었어요 — 지도는 그대로고 네모만 누른 자리로 옮겨져서, 누르기 전에 읽은 지도로 이어 가요");
+                    look = look with { Kind = Screen.Map, Fix = fix };
+                }
                 if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 눌렀더니 다른 화면이 나와서 멈춰요" + WhyNotMap(look));
                 if (BigMap.ViewBox(look.Frame!) is { } box && look.Fix!.GameAt(_p.Kingdom, (box.X0 + box.X1) / 2.0, (box.Y0 + box.Y1) / 2.0) is { } seen)
                 {
@@ -314,8 +325,9 @@ public sealed class GatherRunner(GatherParts parts)
             else
             {
                 if (stuck >= 2) break;      // 더 안 끌리는데 누를 수 있는 곳도 아니다
-                // 자리가 화면 가운데로 오게 지도를 끈다 (한 번에 많아야 560 · 760점 — 손가락이 범례 · 확대 막대 · 아래 단추에 안 닿는 만큼)
-                int dx = Math.Clamp(WorldView.MidX - at.X, -560, 560), dy = Math.Clamp(WorldView.MidY - at.Y, -760, 760);
+                // 자리가 화면 가운데로 오게 지도를 끈다 (한 번에 많아야 560 · 760점 — 손가락이 범례 · 확대 막대 · 아래 단추에 안 닿는 만큼).
+                // 손을 떼도 지도가 더 미끄러지므로 (MapGlide) 그만큼 덜 끈다
+                int dx = Math.Clamp((int)Math.Round((WorldView.MidX - at.X) / MapGlide), -560, 560), dy = Math.Clamp((int)Math.Round((WorldView.MidY - at.Y) / MapGlide), -760, 760);
                 int x0 = WorldView.MidX - dx / 2, y0 = 820 - dy / 2;
                 int ms = Human.ToInt(Human.Uniform(_p.Random, 600, 800));
                 _p.Say($"  지도 끌기 ({x0},{y0} → {x0 + dx},{y0 + dy} · {ms}ms)");
@@ -368,8 +380,9 @@ public sealed class GatherRunner(GatherParts parts)
             return new(Visit.Empty, "둘러봤어요");
         }
 
-        // 4) 재료 찾기: 두 번 넘게 보인 칸 (가까운 칸부터). 보는 법은 재료마다 하나다:
-        //    그림이 있는 재료(감자)는 **그 그림이 맞을 때만** · 그림이 없으면 믿을 수 있는 빛(파랑 = 두두베리)만.
+        // 4) 재료 찾기: 두 번 넘게 보인 칸 (가까운 칸부터).
+        //    그림이 있는 재료(감자)는 그 그림으로 · 그림이 없으면 믿을 수 있는 빛(파랑 = 두두베리 · 보라 = 가장 귀한 등급)으로.
+        //    그림도 있고 믿을 수 있는 빛도 도는 재료(문어 · 새알 · 오아시스 별)는 그림이 안 맞으면 빛으로도 본다 — 놓치면 큰일인 재료다.
         //    흰 빛만으로는 누르지 않는다 (벼 · 석상 · 캐릭터에도 걸린다 — 12-19 실제 게임에서 벼를 캤다).
         //    두 번 보면 정해진다 — 두 번 다 보였거나, 두 번 다 아무 데도 안 보였으면 셋째는 안 본다.
         var sprite = NodeSprite.Of(_p.Sprites, spot.Item);
@@ -412,8 +425,8 @@ public sealed class GatherRunner(GatherParts parts)
         if (found.Count == 0)
             return new(Visit.Empty, rifts.Count > 0 ? "보인 것은 「공허의 틈」 에 걸린 빛이라 누르지 않았어요"
                 : sprite is null ? ""
-                : closest >= NodeSprite.MinShare ? FormattableString.Invariant($"재료가 한 번만 보였거나 누를 수 없는 곳에 있어서 지나가요 (그림 {closest * 100:0}%)")
-                : FormattableString.Invariant($"재료가 안 보여요 (그림과 가장 비슷한 곳 {closest * 100:0}% · 기준 {NodeSprite.MinShare * 100:0}%)"));
+                : closest >= sprite.Need ? FormattableString.Invariant($"재료가 한 번만 보였거나 누를 수 없는 곳에 있어서 지나가요 (그림 {closest * 100:0}%)")
+                : FormattableString.Invariant($"재료가 안 보여요 (그림과 가장 비슷한 곳 {closest * 100:0}% · 기준 {sprite.Need * 100:0}%)"));
         var node = found[0];
         _p.Say($"  재료가 ({node.Key.X}, {node.Key.Y}) 칸에 보여요 (화면 {node.Value.Best.X},{node.Value.Best.Y} · {node.Value.Best.How})");
         _p.Keep?.Invoke("node", look.Frame!);
@@ -522,11 +535,12 @@ public sealed class GatherRunner(GatherParts parts)
 
     /// <summary>
     /// (x, y) 둘레에 그 재료가 보이나. 그림이 있으면 그림으로 (again = 이미 찾은 것을 다시 볼 때: 제자리 둘레만 · 덮개 · 캐릭터에 가려도 되게 낮은 기준),
-    /// 없으면 그 등급의 빛으로.
+    /// 없으면 그 등급의 빛으로. 그림이 안 맞아도 믿을 수 있는 빛(파랑 · 보라)이 도는 등급이면 빛으로 한 번 더 본다.
+    /// 12-22 실제 게임: 새알 · 오아시스 별 · 문어를 「재료가 안 보여요」 로 지나쳤다 — 빛 하나 · 그림 하나로만 보면 한쪽이 흔들릴 때 놓친다.
     /// </summary>
     private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again = false) => See(sprite, kind, frame, x, y, again, out _);
 
-    /// <summary>share = 그림으로 볼 때 그 둘레에서 그림이 가장 잘 맞은 몫 (기준에 못 미쳐도 · 빛으로 볼 때는 0).</summary>
+    /// <summary>share = 그림으로 볼 때 그 둘레에서 그림이 가장 잘 맞은 몫 (기준에 못 미쳐도 · 빛으로만 볼 때는 0).</summary>
     private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again, out double share)
     {
         share = 0;
@@ -534,14 +548,16 @@ public sealed class GatherRunner(GatherParts parts)
         {
             var hit = sprite.Probe(frame, x, y, again ? 6 : NodeSprite.Reach);
             share = hit.Share;
-            if (hit.Share < (again ? NodeSprite.StillShare : NodeSprite.MinShare)) return null;
-            return new Seen(hit.X, hit.Y, hit.Share, FormattableString.Invariant($"그림이 {hit.Share * 100:0}% 맞아요"));
+            if (hit.Share >= (again ? NodeSprite.StillShare : sprite.Need))
+                return new Seen(hit.X, hit.Y, 1 + hit.Share, FormattableString.Invariant($"그림이 {hit.Share * 100:0}% 맞아요"));
+            if (!NodeFinder.Trusted(kind)) return null;
         }
         var ring = NodeFinder.Probe(frame, x, y);
         if (!NodeFinder.Sees(kind, ring)) return null;
         // 「공허의 틈」 의 가장자리도 보랏빛 고리로 읽힌다 (12-21 실제 게임에서 틈을 눌러 창이 떴다) → 틈에 걸린 빛은 재료가 아니다
         if (NodeFinder.NearRift(frame, ring.X, ring.Y)) return new Seen(ring.X, ring.Y, 0, "공허의 틈", Rift: true);
-        return new Seen(ring.X, ring.Y, ring.Longest, $"{ring.Light switch { NodeLight.Purple => "보랏빛", NodeLight.Blue => "파란 빛", _ => "흰 빛" }} {ring.Hits}칸 · 이어진 {ring.Longest}칸");
+        // 순위는 그림으로 본 것(1 + 몫)이 늘 빛으로만 본 것(이어진 칸 / 100 · 많아야 0.72)보다 앞서게
+        return new Seen(ring.X, ring.Y, ring.Longest / 100.0, $"{ring.Light switch { NodeLight.Purple => "보랏빛", NodeLight.Blue => "파란 빛", _ => "흰 빛" }} {ring.Hits}칸 · 이어진 {ring.Longest}칸");
     }
 
     /// <summary>캔 것의 이름이 그 자리의 재료인가 (빈칸은 빼고 · 한쪽이 다른 쪽을 담으면 같은 것으로 본다).</summary>
@@ -586,6 +602,28 @@ public sealed class GatherRunner(GatherParts parts)
             }
         return all.OrderBy(c => Math.Max(Math.Abs(c.X - spot.X), Math.Abs(c.Y - spot.Y)));
     }
+
+    /// <summary>
+    /// 지도를 누른 뒤 지도가 그대로고 흰 네모만 누른 자리로 옮겨졌나 (<see cref="BigMap.Unmoved"/> · 네모의 가운데가 누른 점에서 반 칸 안).
+    /// 큰 지도 읽기만 못 한 장면이어야 한다 — 초대 띠를 기다리다 그만둔 장면 · 띠가 떠 있는 장면 · 지도 위에 창이 떠서 밝던 칸이 가려진 장면은 그대로 멈춘다.
+    /// </summary>
+    private bool Stayed(Picture before, Look look, BigMapFix fix, (int X, int Y) tapped) =>
+        look is { Kind: Screen.Other, Unlocated: true, Frame: { } after } && _inviteEnd is null && !_inviteOpen
+        && !InviteBanner.Shown(after, _p.InviteMark)
+        && BigMap.Unmoved(before, after, fix)
+        // 네모의 가운데가 누른 점에서 반 칸 안 (12-22 실제 화면에서 1점 차이) — 지도가 한 칸 밀렸으면 네모도 한 칸 어긋난다
+        && BigMap.ViewBox(after) is { } box
+        && Math.Abs((box.X0 + box.X1) / 2.0 - tapped.X) <= fix.Tile / 2.0 && Math.Abs((box.Y0 + box.Y1) / 2.0 - tapped.Y) <= fix.Tile / 2.0
+        // 마지막으로 지도 위의 창: 누르기 전에 읽은 자리로 밝던 칸이 서른 칸 넘게 어두워졌나 (LookAsync 와 같은 문턱).
+        // 맨 끝에 두는 까닭 — 창이 아니면 지금 밝은 칸을 기억에 더하는데, 그것은 지도가 그대로일 때만 맞다
+        && _lit is { } lit && lit.Covered(BigMap.Shade(after, fix), MaxCovered) < MaxCovered;
+
+    /// <summary>
+    /// 큰 지도를 끌고 손을 떼면 지도가 끈 거리의 이만큼을 간다 (손을 뗄 때의 빠르기로 더 미끄러진다).
+    /// 12-19 ~ 12-22 실제 게임의 기록에서 끌기 바로 뒤에 지도를 누른 760번(가로 399 · 세로 363)을 재면 가운데 값 1.56 · 대부분 1.4 ~ 1.75.
+    /// 12-22 에는 끈 만큼만 간다고 보고 끌어서 자리가 화면 왼쪽 아래 귀퉁이까지 밀려 갔고, 나라 끝이라 화면 대부분이 지도 밖이 되어 누른 뒤 지도를 못 읽고 멈췄다.
+    /// </summary>
+    public const double MapGlide = 1.56;
 
     /// <summary>큰 지도에서 눌러도 되는 곳 (범례 · 확대 막대 · 아래 단추 · 제목을 피한다).</summary>
     public static bool MapTappable(int x, int y) => x >= 60 && x <= 630 && y >= 380 && y <= 1260;
@@ -733,7 +771,7 @@ public sealed class GatherRunner(GatherParts parts)
             return new Look(Screen.World, frame, null, invite);
         }
         _covered = 0;
-        if (BigMap.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null);
+        if (_p.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null, Unlocated: true);
         _lit ??= new LitCells(_p.Kingdom.Width, _p.Kingdom.Height);
         if ((_covered = _lit.Covered(BigMap.Shade(frame, fix), MaxCovered)) >= MaxCovered) return new Look(Screen.Other, frame, null);
         _lastFix = fix;

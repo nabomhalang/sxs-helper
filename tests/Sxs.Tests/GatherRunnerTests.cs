@@ -71,6 +71,25 @@ public sealed class GatherRunnerTests
         /// </summary>
         public bool PanelOnMapTap, PanelOpen;
         public int PanelPresses;
+        /// <summary>
+        /// 큰 지도의 자리를 누르면 네모는 제대로 옮겨지는데, 그때부터 지도 위 가운데쯤에 어두운 띠(530 × 130점 · 게임의 창 바탕색)가 걸린다 —
+        /// 그림으로 못 알아본 초대 띠 같은 것 (12-21 실제 게임: 초대 띠를 「밝던 칸 31개가 가려짐」 으로 겨우 알아챘다).
+        /// </summary>
+        public bool StripOnMapTap, StripOpen;
+        /// <summary>
+        /// 큰 지도를 끌고 손을 떼면 지도가 끈 거리의 이만큼을 간다 — 실제 게임처럼 1.56 (12-19 ~ 12-22 기록 760번의 가운데 값).
+        /// 1 이면 끈 만큼만 간다.
+        /// </summary>
+        public double Glide = 1.56;
+        /// <summary>
+        /// 새알을 실제처럼 그린다: 둥지 그림만 · 둘레의 보랏빛은 고리로 안 잡힌다 (12-22 실제 게임 — 둥지의 보랏빛은 네 갈래 반짝임이라 고리로 보면 보라 2 ~ 4칸).
+        /// false 면 새알은 보랏빛 고리만 (그림 없이).
+        /// </summary>
+        public bool EggArt;
+        /// <summary>문어를 그림 없이 보랏빛 고리로만 그린다 (그림이 안 맞는 문어 — 가려지거나 반짝임이 지나갈 때).</summary>
+        public bool OctopusLight;
+        /// <summary>그림으로 그리는 재료의 아래쪽을 이만큼(0 ~ 1) 안 그린다 — 바위 기둥 · 물결 뒤에 가려진 것 (12-22 실제 게임: 바위에 다리가 가려진 문어).</summary>
+        public double HideBelow;
         /// <summary>한도가 찼을 때 뜨는 글.</summary>
         public string FullText = "이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.";
         /// <summary>미니맵 아래에 적히는 곳 이름 (좌표 앞).</summary>
@@ -89,7 +108,7 @@ public sealed class GatherRunnerTests
         /// <summary>문어도 같은 지어낸 그림으로 그린다 — 실제처럼 둘레의 빛 없이 그림만.</summary>
         public static readonly IReadOnlyDictionary<string, NodeSprite> Sprites = new Dictionary<string, NodeSprite>
         {
-            ["potato"] = new NodeSprite("potato", PotatoArt), ["octopus"] = new NodeSprite("octopus", PotatoArt),
+            ["potato"] = new NodeSprite("potato", PotatoArt), ["octopus"] = new NodeSprite("octopus", PotatoArt), ["bird-egg"] = new NodeSprite("bird-egg", PotatoArt),
         };
 
         /// <summary>화면의 점이 그 틈(칸 가운데 = at)에 드나 · 가장자리의 밝은 줄인가.</summary>
@@ -197,6 +216,9 @@ public sealed class GatherRunnerTests
                         Put(x0 + t, y, 232, 232, 232);
                         Put(x1 - t, y, 232, 232, 232);
                     }
+                if (StripOpen)
+                    for (int y = 520; y < 650; y++)
+                        for (int x = 150; x < 680; x++) Put(x, y, 37, 37, 38);
                 if (PanelOpen)
                 {
                     for (int y = 500; y < 1100; y++)
@@ -246,17 +268,18 @@ public sealed class GatherRunnerTests
                     var at = view.PixelOf(node.X, node.Y);
                     // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리(「…베리」)는 파란 빛 · 새알(전설)은 보랏빛 · 나머지(감자 · 벼)는 흰 빛
                     // 보랏빛의 색은 12-20 에 받은 오아시스 별 화면의 고리에서 잰 것 (225, 146, 240)
-                    var (lr, lg, lb) = what.Item == "새알" ? ((byte)225, (byte)146, (byte)240)
+                    var (lr, lg, lb) = what.Item is "새알" or "문어" ? ((byte)225, (byte)146, (byte)240)
                         : what.Item.EndsWith("베리", StringComparison.Ordinal) ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
-                    for (int arc = 0; arc < 2 && what.Item != "문어"; arc++)
+                    bool art = what.Item is "감자" || (what.Item == "문어" && !OctopusLight) || (what.Item == "새알" && EggArt);
+                    for (int arc = 0; arc < 2 && !(art && what.Item != "감자"); arc++)
                         for (double a = 0; a < 80; a += 0.5)
                             for (int r = 35; r <= 37; r++)
                             {
                                 double rad = (a + arc * 180) * Math.PI / 180 + spin;
                                 Put(at.X + (int)Math.Round(r * Math.Cos(rad)), at.Y + (int)Math.Round(r * Math.Sin(rad)), lr, lg, lb);
                             }
-                    if (what.Item is not ("감자" or "문어")) continue;
-                    for (int y = 0; y < PotatoArt.Height; y++)
+                    if (!art) continue;
+                    for (int y = 0; y < PotatoArt.Height - (int)Math.Round(PotatoArt.Height * HideBelow); y++)
                         for (int x = 0; x < PotatoArt.Width; x++)
                         {
                             int o = (y * PotatoArt.Width + x) * 3;
@@ -353,7 +376,7 @@ public sealed class GatherRunnerTests
                 {
                     if (x >= 200 && x < 700 && y >= 500 && y < 1100) PanelPresses++;
                 }
-                else if (drag) MapOffset = (MapOffset.X - (int)Math.Round((x2 - x) / (double)MapTile), MapOffset.Y - (int)Math.Round((y2 - y) / (double)MapTile));
+                else if (drag) MapOffset = (MapOffset.X - (int)Math.Round((x2 - x) * Glide / MapTile), MapOffset.Y - (int)Math.Round((y2 - y) * Glide / MapTile));
                 else if (PanelOnMapTap && !(Math.Abs(x - 93) < 40 && Math.Abs(y - 1524) < 40)) PanelOpen = true;
                 else if (Math.Abs(x - 93) < 40 && Math.Abs(y - 1524) < 40)
                 {
@@ -361,7 +384,11 @@ public sealed class GatherRunnerTests
                     _refused = false;
                 }
                 else if (Portals.Any(portal => MapPixel((portal.X + 0.5, portal.Y + 0.5)) is var at && Math.Abs(at.X - x) <= 30 && Math.Abs(at.Y - y) <= 30)) Screen = "portal";
-                else Camera = GameAt(x, y);
+                else
+                {
+                    Camera = GameAt(x, y);
+                    if (StripOnMapTap) StripOpen = true;
+                }
             }
             return Task.FromResult(true);
         }
