@@ -5,6 +5,7 @@ namespace Sxs.Core.Gather;
 /// <summary>재료의 그림을 찾은 것: 그림 가운데 (X, Y) · 재료인 점 중 색이 맞은 몫 (0 ~ 1).</summary>
 public readonly record struct SpriteHit(int X, int Y, double Share)
 {
+    /// <summary>기본 기준(<see cref="NodeSprite.MinShare"/>)을 넘었나 — 재료마다 기준이 다를 수 있으니 찾을 때는 <see cref="NodeSprite.Need"/> 를 쓴다.</summary>
     public bool IsMatch => Share >= NodeSprite.MinShare;
 }
 
@@ -31,8 +32,21 @@ public sealed class NodeSprite
     /// <summary>그 그림에 쓰는 색 차이.</summary>
     public static int ToleranceOf(string name) => Tolerances.GetValueOrDefault(name, Tolerance);
 
-    /// <summary>재료인 점 중 이만큼 넘게 맞아야 그 재료다 (캐릭터 · 알림에 조금 가려져도 되게 다 맞기를 바라지 않는다).</summary>
+    /// <summary>재료인 점 중 이만큼 넘게 맞아야 그 재료다 (캐릭터 · 알림에 조금 가려져도 되게 다 맞기를 바라지 않는다). 재료마다 다르게 둘 수 있다 (<see cref="Shares"/>).</summary>
     public const double MinShare = 0.72;
+
+    /// <summary>
+    /// 기준을 따로 둔 재료 (그림 파일 이름 → 몫).
+    /// 문어: 바위 기둥 뒤 · 물결 밑에 반쯤 가려진 채로 떠 있다 (12-22 실제 게임: 바위에 다리가 가려진 문어를 「그림과 가장 비슷한 곳 69% · 기준 72%」 로 지나쳤다).
+    /// 머리만 딴 그림으로도 그날 두 장면이 0.93 · 0.64 (보랏빛 반짝임이 머리 위를 지나간 장면) — 문어가 없는 안개의 나라 화면 280장(12-20 둘러보기)에서는 0.49 를 못 넘었다.
+    /// </summary>
+    private static readonly Dictionary<string, double> Shares = new(StringComparer.OrdinalIgnoreCase) { ["octopus"] = 0.6 };
+
+    /// <summary>그 그림이 맞았다고 치는 몫.</summary>
+    public static double MinShareOf(string name) => Shares.GetValueOrDefault(name, MinShare);
+
+    /// <summary>이 그림이 맞았다고 치는 몫 (<see cref="MinShareOf"/>).</summary>
+    public double Need => MinShareOf(Name);
 
     /// <summary>칸 가운데를 잘못 짚은 만큼 옮겨 가며 본다.</summary>
     public const int Reach = 28;
@@ -51,12 +65,22 @@ public sealed class NodeSprite
     /// 아쿠아 댄서(안개의 나라): 12-20 둘러본 93자리의 화면에서 진짜 48곳이 0.81 넘고(땅 위 0.88 ~ 1.00 · 물속 0.81 ~ 0.88) 그 밖은 0.53 을 못 넘었다
     /// (색을 좁게 봐서 — <see cref="Tolerances"/>). 물속 깊이 잠긴 한 곳은 0.56 이라 놓친다 — **실제로 캐 보지는 못했다.**
     /// 문어(안개의 나라 · 가장 귀한 등급): 둘레의 보랏빛이 흐려서 빛으로는 못 알아본다 (12-21 실제 게임에서 문어 두 마리를 「재료가 안 보여요」 로 지나쳤다).
-    /// 그날 남은 화면 세 장(두 마리)에서 물 위로 나온 머리 · 말린 다리 · 물결 바로 아래만 딴 그림: 한 장을 빼고 만든 그림이 그 한 장에 0.81 ~ 0.85 ·
-    /// 12-20 에 받은 다른 자리의 문어 화면(크기를 줄인 것)에 0.90 · 문어가 없던 안개의 나라 화면 279장에서는 0.44 를 못 넘었다 — **그림으로 캐 보지는 못했다.**
-    /// (바위의 나라 모래에는 0.80 까지 걸린다 — 문어 자리는 안개의 나라에만 있어서 거기서는 이 그림을 안 쓴다.)
+    /// 그날 남은 화면 세 장(두 마리)에서 딴 그림의 **머리 쪽만** 쓴다 (12-22: 다리 · 물결 줄은 바위 기둥에 가려져서 69% 로 지나쳤다 — 머리만 보면 0.93).
+    /// 그 세 장 1.00 · 12-20 에 받은 다른 자리의 문어 화면(크기를 줄인 것) 0.90 · 12-22 02:36 실제 게임에서 그림으로 찾아 눌렀다 (그때는 다리까지 본 그림 · 92%).
+    /// 문어가 없던 안개의 나라 화면 280장(12-20 둘러보기)에서는 0.49 를 못 넘어 기준을 0.6 으로 둔다 (<see cref="Shares"/>).
+    /// (숲 · 바위의 주황 덩어리에는 0.84 까지 걸린다 — 문어 자리는 안개의 나라에만 있어서 거기서는 이 그림을 안 쓴다.)
+    /// 새알(숲의 나라 · 가장 귀한 등급): 둥지 둘레의 보랏빛은 둥근 고리가 아니라 가로 · 세로로 뻗는 네 갈래 반짝임이라 빛으로는 못 알아본다
+    /// (12-22 실제 게임에서 자리 옆의 둥지를 「재료가 안 보여요」 로 세 번 지나쳤다 — 고리로 보면 보라 2 ~ 4칸 · 알을 「파란 빛」 으로 읽은 장면도 있다).
+    /// 그날 두 장면의 같은 둥지에서 둥지 · 알 · 테두리만 딴 그림: 한 장만으로 만든 그림이 다른 한 장에 0.94 · 0.96 · 12-20 둘러보기의 다른 둥지(꽃에 반쯤 가림) 0.84 ·
+    /// 둥지가 없는 숲의 나라 화면에서는 0.61 을 못 넘었다 (바위의 나라 모래 0.67 — 새알 자리는 숲에만) — **그림으로 캐 보지는 못했다.**
+    /// 오아시스 별(바위의 나라 · 가장 귀한 등급): 보랏빛으로 찾은 적은 있다 (12-22 02:44 · 27칸) — 그런데 받은 화면에서는 이어진 칸이 5 라 기준(6)에 모자란다.
+    /// 12-20 에 받은 화면(크기를 줄인 것) 한 장의 꽃만 딴 그림 (위에 겹친 이름 글자 줄은 뺐다): 줄이는 방식 · 반 점 어긋남 · 흐림을 바꿔도 0.98 넘고,
+    /// 공허의 틈 · 모래 · 다른 나라를 다 합친 실제 화면 1,500장 남짓에서는 0.41 을 못 넘었다 — **실제 창 화면에서 맞춰 본 적은 없다.**
+    /// 한 장뿐이라 꽃 둘레의 연보라 빛(번지는 빛 · 가로 반짝임)이 그림의 절반 남짓에 섞여 있다 — 빛이 다르게 도는 장면에서는 덜 맞을 수 있다 (그때는 보랏빛으로).
+    /// 가장 귀한 등급은 그림이 안 맞으면 보랏빛으로도 한 번 더 본다 (GatherRunner.See).
     /// 정제 광석과 다른 나라의 재료는 아직 화면에서 본 적이 없어서 그림이 없다.
     /// </summary>
-    public static readonly IReadOnlySet<string> Verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Potato", "Prickle Pear", "Aqua Dancer", "Octopus" };
+    public static readonly IReadOnlySet<string> Verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Potato", "Prickle Pear", "Aqua Dancer", "Octopus", "Bird Egg", "Oasis Star" };
 
     /// <summary>이 재료를 그림으로 찾을 수 있나.</summary>
     public static bool Knows(string item) => Verified.Contains(item);

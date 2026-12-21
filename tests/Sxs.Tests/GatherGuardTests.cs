@@ -66,7 +66,8 @@ public sealed class GatherGuardTests
     private static bool IsBackPress(int x, int y) => Math.Abs(x - GatherRunner.Back.X) < 40 && Math.Abs(y - GatherRunner.Back.Y) < 40;
 
     private static (GatherRunner Runner, List<string> Log) Runner(GatherRunnerTests.FakeGame game, IEmulator emulator, Func<bool>? stop = null, bool press = true,
-        List<string>? kept = null, IReadOnlyDictionary<string, NodeSprite>? sprites = null, bool second = true, bool third = true)
+        List<string>? kept = null, IReadOnlyDictionary<string, NodeSprite>? sprites = null, bool second = true, bool third = true,
+        Func<Picture, GatherKingdom, BigMapFix?, BigMapFix?>? locate = null)
     {
         var log = new List<string>();
         var runner = new GatherRunner(new GatherParts
@@ -85,6 +86,7 @@ public sealed class GatherGuardTests
             StopRequested = stop ?? (() => false),
             Keep = kept is null ? null : (tag, _) => kept.Add(tag),
             Sprites = sprites ?? GatherRunnerTests.FakeGame.Sprites,
+            Locate = locate ?? BigMap.Locate,
         });
         return (runner, log);
     }
@@ -306,7 +308,7 @@ public sealed class GatherGuardTests
         var result = await runner.RunAsync([new GatherTarget(GatherKind.Legendary, "Octopus", 60, 100)], TopRoom);
         Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
         var line = log.Single(l => l.Contains("재료가 안 보여요", StringComparison.Ordinal));
-        var match = System.Text.RegularExpressions.Regex.Match(line, FormattableString.Invariant($@"그림과 가장 비슷한 곳 (\d+)% · 기준 {NodeSprite.MinShare * 100:0}%\) — 다음 자리로"));
+        var match = System.Text.RegularExpressions.Regex.Match(line, FormattableString.Invariant($@"그림과 가장 비슷한 곳 (\d+)% · 기준 {NodeSprite.MinShareOf("octopus") * 100:0}%\) — 다음 자리로"));
         Assert.True(match.Success, line);
         Assert.InRange(int.Parse(match.Groups[1].Value), 0, 60);        // 문어가 없는 화면이다
     }
@@ -322,6 +324,191 @@ public sealed class GatherGuardTests
         var result = await runner.RunAsync([new GatherTarget(GatherKind.Legendary, "Octopus", 60, 100)], TopRoom);
         Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1, Got.Count: 0 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
         Assert.Equal(0, wrap.NodeTaps);
+    }
+
+    // ───── 12-22 실제 게임: 새알 · 문어 · 오아시스 별을 「재료가 안 보여요」 로 지나쳤다 · 나라 끝에서 지도를 못 읽고 멈췄다 ─────
+
+    private static GatherTarget Octopus(int x, int y) => new(GatherKind.Legendary, "Octopus", x, y);
+
+    [Fact]
+    public async Task 빛이_고리로_안_잡히는_새알을_둥지_그림으로_찾아_캔다()
+    {
+        // 새알 둥지의 보랏빛은 네 갈래 반짝임이라 고리로 보면 보라 2 ~ 4칸 (기준 12) — 자리 옆 둥지를 세 번 지나쳤다 → 둥지 그림으로 찾는다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { EggArt = true };
+        game.Nodes[(61, 101)] = ("새알", 1);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Egg(60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(("새알", 1), (result.Got[0].Item, result.Got[0].Count));
+        Assert.Contains(log, l => l.Contains("그림이", StringComparison.Ordinal));
+
+        // 둥지 그림이 없으면(12-22 까지) 빛으로만 봐서 못 찾는다 — 그림이 이 둥지를 찾은 것이다
+        var before = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { EggArt = true };
+        before.Nodes[(61, 101)] = ("새알", 1);
+        var (old, oldLog) = Runner(before, new Wrap(before), sprites: GatherRunnerTests.FakeGame.Sprites.Where(s => s.Key != "bird-egg").ToDictionary());
+        var missed = await old.RunAsync([Egg(60, 100)], TopRoom);
+        Assert.True(missed is { End: GatherEnd.Done, Visited: 1, Empty: 1, Got.Count: 0 }, $"{missed.End} {missed.Why}\n{string.Join("\n", oldLog)}");
+    }
+
+    [Fact]
+    public async Task 그림이_안_맞아도_보랏빛이_돌면_가장_귀한_재료를_캔다()
+    {
+        // 그림이 있는 재료도 가장 귀한 등급은 그림이 안 맞으면 보랏빛으로 한 번 더 본다 (가려지거나 반짝임이 지나가 그림이 흔들릴 때 — 놓치면 큰일이다)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom('s', (60, 100)), hero: (57, 104)) { OctopusLight = true };
+        game.Nodes[(61, 100)] = ("문어", 1);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Octopus(60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(("문어", 1), (result.Got[0].Item, result.Got[0].Count));
+        Assert.Contains(log, l => l.Contains("보랏빛", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 그림이_가려진_감자는_흰_빛만_보고_누르지_않는다()
+    {
+        // 빛으로 한 번 더 보는 것은 믿을 수 있는 빛(파랑 · 보라)이 도는 등급뿐 — 흰 빛은 벼 · 석상에도 걸린다 (12-19 실제 게임에서 벼를 캤다)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { HideBelow = 1 };
+        game.Nodes[(61, 100)] = ("감자", 4);           // 그림은 다 가려지고 흰 빛만 돈다
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Empty: 1, Got.Count: 0 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(0, wrap.NodeTaps);
+    }
+
+    [Fact]
+    public async Task 바위_뒤에_반쯤_가려진_문어는_문어의_기준으로_본다()
+    {
+        // 12-22 실제 게임: 바위 기둥에 다리가 가려진 문어를 「그림과 가장 비슷한 곳 69% · 기준 72%」 로 지나쳤다 → 문어는 60% 면 문어로 본다
+        // (머리만 딴 그림으로 그날 두 장면 0.93 · 0.64 · 문어가 없는 안개의 나라 화면 280장(12-20 둘러보기)은 0.49 이하)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom('s', (60, 100)), hero: (57, 104)) { HideBelow = 0.41 };
+        game.Nodes[(61, 100)] = ("문어", 1);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Octopus(60, 100)], TopRoom);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        var seen = System.Text.RegularExpressions.Regex.Match(log.Single(l => l.Contains("칸에 보여요", StringComparison.Ordinal)), @"그림이 (\d+)% 맞아요");
+        Assert.True(seen.Success, string.Join("\n", log));
+        Assert.InRange(int.Parse(seen.Groups[1].Value), 60, 71);       // 감자라면 못 미치는 몫이다
+
+        // 같은 만큼 가려진 감자는 감자의 기준(72%)에 못 미쳐 지나간다
+        var potato = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { HideBelow = 0.41 };
+        potato.Nodes[(61, 100)] = ("감자", 4);
+        var potatoWrap = new Wrap(potato);
+        var (potatoRunner, potatoLog) = Runner(potato, potatoWrap);
+        var passed = await potatoRunner.RunAsync([new GatherTarget(GatherKind.Rare, "Potato", 60, 100)], Room);
+        Assert.True(passed is { End: GatherEnd.Done, Visited: 1, Empty: 1, Got.Count: 0 }, $"{passed.End} {passed.Why}\n{string.Join("\n", potatoLog)}");
+        Assert.Contains(potatoLog, l => l.Contains("기준 72%", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void 재료마다_그림의_기준이_있다()
+    {
+        Assert.Equal(0.6, NodeSprite.MinShareOf("octopus"));
+        Assert.Equal(NodeSprite.MinShare, NodeSprite.MinShareOf("potato"));
+        Assert.Equal(NodeSprite.MinShare, NodeSprite.MinShareOf("bird-egg"));
+        Assert.Equal(0.6, new NodeSprite("Octopus", GatherRunnerTests.FakeGame.PotatoArt).Need);
+    }
+
+    [Fact]
+    public async Task 지도는_손을_뗀_뒤_미끄러지는_만큼_덜_끈다()
+    {
+        // 12-22 실제 게임: 끈 만큼만 간다고 보고 끌었더니 지도가 1.56배를 가서, 자리가 화면 왼쪽 아래 귀퉁이까지 밀려 갔다 (나라 끝이라 화면 대부분이 지도 밖)
+        // → 덜 끌어서 한 번에 자리가 화면 가운데쯤 오게 한다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((57, 104), (72, 129)), hero: (57, 104));
+        game.Nodes[(72, 129)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Berry(72, 129)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Single(game.Presses, p => p.StartsWith("map:drag", StringComparison.Ordinal));
+        var tap = game.Presses.First(p => p.StartsWith("map:tap", StringComparison.Ordinal)).Split(':')[2].Split(',').Select(int.Parse).ToArray();
+        Assert.True(Math.Abs(tap[0] - WorldView.MidX) <= 30 && Math.Abs(tap[1] - WorldView.MidY) <= 30, $"누른 점 ({tap[0]}, {tap[1]})\n{string.Join("\n", game.Presses)}");
+    }
+
+    [Fact]
+    public async Task 누른_뒤_지도를_못_읽어도_지도가_그대로고_네모만_옮겨졌으면_이어_간다()
+    {
+        // 12-22 실제 게임: 나라 끝이라 화면 대부분이 지도 밖 — 누르기 전에는 읽혔는데, 옮겨진 네모가 몇 칸을 덮자 「거의 한 색뿐인 화면」 으로 못 읽고 멈췄다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104));
+        game.Nodes[(61, 100)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        bool tapped() => game.Presses.Any(p => p.StartsWith("map:tap", StringComparison.Ordinal));
+        var (runner, log) = Runner(game, wrap, locate: (frame, k, near) => tapped() ? null : BigMap.Locate(frame, k, near));
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 1, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Contains(log, l => l.Contains("누르기 전에 읽은 지도로 이어 가요", StringComparison.Ordinal));
+        // 큰 지도에서 누른 것은 자리 한 번과 「<」 한 번뿐이다 (자리를 다시 누르거나 지도를 끌지 않았다)
+        Assert.Equal(2, game.Presses.Count(p => p.StartsWith("map:", StringComparison.Ordinal)));
+        Assert.True(int.Parse(game.Presses.Last(p => p.StartsWith("map:", StringComparison.Ordinal)).Split(',')[1]) >= 1480, string.Join("\n", game.Presses));     // 마지막은 「<」
+    }
+
+    [Fact]
+    public async Task 누른_뒤_지도_위에_창이_뜨면_읽은_지도로_잇지_않는다()
+    {
+        // 지도가 그대로인지는 칸의 색으로 본다 — 지도 위에 창이 뜨면(네모도 안 옮겨진다) 이어 가지 않고 멈춘다 (창 안은 하나도 안 누른다)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { PanelOnMapTap = true };
+        game.Nodes[(61, 100)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        bool tapped() => game.Presses.Any(p => p.StartsWith("map:tap", StringComparison.Ordinal));
+        var (runner, log) = Runner(game, wrap, locate: (frame, k, near) => tapped() ? null : BigMap.Locate(frame, k, near));
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.Equal(GatherEnd.Lost, result.End);
+        Assert.Contains("지도를 눌렀더니 다른 화면이 나와서 멈춰요", result.Why, StringComparison.Ordinal);
+        Assert.DoesNotContain(log, l => l.Contains("누르기 전에 읽은 지도로", StringComparison.Ordinal));
+        Assert.Equal(0, game.PanelPresses);
+    }
+
+    [Fact]
+    public async Task 누른_뒤_지도를_못_읽고_어두운_띠가_걸렸으면_지도가_대체로_그대로여도_잇지_않는다()
+    {
+        // 네모는 누른 자리로 옮겨졌고 지도도 90% 넘게 그대로지만, 밝던 칸 서른 넘게를 어두운 띠가 덮었다 (그림으로 못 알아본 초대 띠 같은 것)
+        // → 띠의 단추가 지도 · 재료를 누르는 곳 안에 있을 수 있으니 아무것도 안 누르고 멈춘다 (지도를 읽었을 때와 같은 문턱)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { StripOnMapTap = true };
+        game.Nodes[(61, 100)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        bool tapped() => game.Presses.Any(p => p.StartsWith("map:tap", StringComparison.Ordinal));
+        var (runner, log) = Runner(game, wrap, locate: (frame, k, near) => tapped() ? null : BigMap.Locate(frame, k, near));
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Lost && result.Why.Contains("지도를 눌렀더니 다른 화면이 나와서 멈춰요", StringComparison.Ordinal), $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.DoesNotContain(log, l => l.Contains("누르기 전에 읽은 지도로", StringComparison.Ordinal));
+        Assert.Single(game.Presses, p => p.StartsWith("map:", StringComparison.Ordinal));          // 자리 한 번 — 「<」 도 안 눌렀다
+        Assert.True(game.StripOpen);
+
+        // 지도는 읽히는데 띠가 덮은 경우(12-21 실제 게임의 초대 띠)도 「지도를 못 읽은 것」 이 아니므로 잇지 않는다
+        game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { StripOnMapTap = true };
+        game.Nodes[(61, 100)] = ("두두베리", 2);
+        wrap = new Wrap(game);
+        (runner, log) = Runner(game, wrap);
+        result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Lost && result.Why.Contains("지도를 눌렀더니 다른 화면이 나와서 멈춰요", StringComparison.Ordinal), $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.DoesNotContain(log, l => l.Contains("누르기 전에 읽은 지도로", StringComparison.Ordinal));
+        Assert.Single(game.Presses, p => p.StartsWith("map:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 누른_뒤_초대_창을_기다리다_그만두면_지도가_그대로여도_잇지_않고_그_까닭으로_멈춘다()
+    {
+        // 지도를 누른 뒤 초대 띠가 떠서 60초가 지나도 안 사라졌다 — 그 장면도 「지도가 아닌 화면」 이지만 지도를 못 읽은 것이 아니다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { InviteShots = int.MaxValue };
+        game.Nodes[(61, 100)] = ("두두베리", 2);
+        var wrap = new Wrap(game);
+        bool tapped() => game.Presses.Any(p => p.StartsWith("map:tap", StringComparison.Ordinal));
+        var (runner, log) = Runner(game, wrap, locate: (frame, k, near) =>
+        {
+            if (!tapped()) return BigMap.Locate(frame, k, near);
+            if (game.InviteAtShot < 0) game.InviteAtShot = game.Shots;          // 누른 뒤 첫 장면 다음부터 띠가 뜬다
+            return null;
+        });
+        var result = await runner.RunAsync([Berry(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Lost, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal($"초대 창이 {GatherRunner.InviteWaitMs / 1000}초 넘게 떠 있어서 멈춰요 — 받거나 거절한 뒤 다시 시작해 주세요 (그동안 아무것도 누르지 않았어요)", result.Why);
+        Assert.DoesNotContain(log, l => l.Contains("누르기 전에 읽은 지도로", StringComparison.Ordinal));
+        Assert.Single(game.Presses, p => p.StartsWith("map:", StringComparison.Ordinal));          // 자리 한 번 — 띠가 떠 있는데 「<」 를 누르지 않았다
+        Assert.Equal(0, game.InvitePresses);
+        Assert.True(game.InviteSeen > 0, string.Join("\n", log));
     }
 
     // ───── 12-20 시험판 4: 캐릭터를 가리키는 얼굴 말풍선이 탐색 단추를 덮는다 ─────
@@ -889,8 +1076,11 @@ public sealed class GatherGuardTests
         foreach (string item in NodeSprite.Verified)
         {
             var sprite = NodeSprite.Of(sprites, item);
-            Assert.True(sprite is { Width: 88, Height: 88, Points: > 1500 }, $"{item}: {sprite?.Points}");
+            Assert.True(sprite is { Width: 88, Height: 88, Points: > 1000 }, $"{item}: {sprite?.Points}");
         }
+        // 가장 귀한 등급(세 나라)은 다 그림이 있다 — 빛만으로는 새알 · 문어를 못 알아본다 (12-21 · 12-22 실제 게임)
+        foreach (string item in new[] { "Bird Egg", "Oasis Star", "Octopus" })
+            Assert.True(NodeSprite.Verified.Contains(item) && NodeSprite.Of(sprites, item) is not null, item);
         // 폴더가 없으면 빈 목록 (까닭 없이) — 그림이 필요한 재료는 한 판이 시작을 거절한다
         Assert.Equal((0, ""), (NodeSprite.Load(Path.Combine(AppContext.BaseDirectory, "no-such-data")) is var (none, why) ? (none.Count, why) : default));
     }
