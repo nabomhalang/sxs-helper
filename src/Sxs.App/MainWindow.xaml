@@ -1142,6 +1142,43 @@
               </Grid.ColumnDefinitions>
 
               <StackPanel>
+                <!-- 키: 누구 키인지 · 끝 5자 · 기한 · 확인한 때 · 키 바꾸기 (키 확인이 걸린 진짜 창에서만 보인다) -->
+                <StackPanel x:Name="KeySettings" Visibility="Collapsed" Margin="0,0,0,20">
+                  <TextBlock Text="키" Style="{StaticResource GroupHead}"/>
+                  <Border Style="{StaticResource Group}">
+                    <StackPanel>
+                      <Border Style="{StaticResource Row}">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="KeyOwner" Text="키" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="KeyDetail" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <Button x:Name="KeyChangeBtn" Grid.Column="1" Style="{StaticResource BtnS}" Content="키 바꾸기" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Border>
+                      <Border x:Name="KeyChangeRow" Style="{StaticResource Row}" Visibility="Collapsed" BorderBrush="{StaticResource Hair}" BorderThickness="0,1,0,0" Padding="16,12">
+                        <StackPanel>
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="KeyChangeBox" Style="{StaticResource Input}" Height="36" FontFamily="Consolas, Cascadia Mono, Segoe UI" MaxLength="48"
+                                     Tag="새 키 SXS-XXXXX-…" AutomationProperties.Name="새 키" CharacterCasing="Upper"/>
+                            <Button x:Name="KeyChangeGo" Grid.Column="1" Style="{StaticResource BtnPri}" Content="바꾸기" MinWidth="64" Padding="16,0" Margin="8,0,0,0"/>
+                          </Grid>
+                          <TextBlock x:Name="KeyChangeMsg" FontSize="12" TextWrapping="Wrap" Margin="2,8,2,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock x:Name="KeyNotice" Style="{StaticResource Foot}" Margin="4,9,4,0" Visibility="Collapsed"/>
+                </StackPanel>
+
                 <!-- 계정: 등록해 둔 계정 줄(코드가 채운다) · 더하기 -->
                 <Grid>
                   <TextBlock Text="계정" Style="{StaticResource GroupHead}"/>
@@ -1375,6 +1412,40 @@
                 <TextBlock Style="{StaticResource Foot}" Margin="4,9,4,0" Text="설정 · 매크로 기록(macro.log) · 블랙리스트는 프로그램 폴더 밖에 따로 두어서, 업데이트해도 그대로 남아요."/>
               </StackPanel>
             </Grid>
+            </ScrollViewer>
+
+            <!-- ===== 키 넣기: 키가 없거나 쓸 수 없을 때는 이것만 보인다 (메뉴는 잠근다 · 제목 줄 · 업데이트는 그대로) ===== -->
+            <ScrollViewer x:Name="PageKey" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+              <Grid MaxWidth="500" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0,12,0,24">
+                <Border Style="{StaticResource Group}" Padding="24,24,24,20">
+                  <StackPanel>
+                    <Border Width="44" Height="44" CornerRadius="12" Background="{StaticResource AccentSoft}" HorizontalAlignment="Left">
+                      <Viewbox Width="22" Height="22">
+                        <Canvas Width="20" Height="20">
+                          <Path Data="M6,9 V6.5 A4,4 0 0 1 14,6.5 V9 M5.2,9 H14.8 A1.2,1.2 0 0 1 16,10.2 V15.8 A1.2,1.2 0 0 1 14.8,17 H5.2 A1.2,1.2 0 0 1 4,15.8 V10.2 A1.2,1.2 0 0 1 5.2,9 Z M10,12 V14"
+                                Stroke="{StaticResource AccentText}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Canvas>
+                      </Viewbox>
+                    </Border>
+                    <TextBlock x:Name="KeyTitle" Text="키를 넣어 주세요" Style="{StaticResource BigTitle}" FontSize="22" Margin="0,16,0,0"/>
+                    <TextBlock x:Name="KeyLead" Style="{StaticResource Lead}" Margin="0,6,0,0" Text="도우미는 받은 키가 있어야 쓸 수 있어요. 키는 SXS- 로 시작하는 글자예요."/>
+                    <Grid Margin="0,20,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBox x:Name="KeyBox" Style="{StaticResource Input}" Height="42" FontFamily="Consolas, Cascadia Mono, Segoe UI" FontSize="15" MaxLength="48"
+                               Tag="SXS-XXXXX-XXXXX-XXXXX-XXXXX" AutomationProperties.Name="키" CharacterCasing="Upper"/>
+                      <Button x:Name="KeyGo" Grid.Column="1" Style="{StaticResource BtnPri}" Content="확인" MinWidth="76" Padding="18,0" Height="42" Margin="8,0,0,0"/>
+                    </Grid>
+                    <TextBlock x:Name="KeyMsg" FontSize="12.5" TextWrapping="Wrap" LineHeight="18" Margin="2,10,2,0" Visibility="Collapsed"/>
+                    <Button x:Name="KeyRetry" Style="{StaticResource BtnS}" Content="다시 확인" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed"/>
+                    <Border Height="1" Background="{StaticResource Hair}" Margin="0,20,0,12"/>
+                    <TextBlock x:Name="KeyFoot" Style="{StaticResource Foot}" Text="키가 없으면 키를 준 사람에게 물어봐 주세요. 키 하나로 쓸 수 있는 PC 수가 정해져 있어요."/>
+                    <TextBlock x:Name="KeyDevice" Style="{StaticResource Foot}" Margin="0,4,0,0" Typography.NumeralAlignment="Tabular"/>
+                  </StackPanel>
+                </Border>
+              </Grid>
             </ScrollViewer>
           </Grid>
         </Grid>

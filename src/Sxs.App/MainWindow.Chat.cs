@@ -56,8 +56,7 @@ public partial class MainWindow
             _chat.StopBarKey();
             _bar?.Close();
         };
-        if (_settings.Chat.EnterSend) StartEnterSend();
-        if (_settings.Chat.KoreanBar) StartKoreanBar();
+        ArmChat();
         RenderChat();
     }
 
@@ -80,6 +79,23 @@ public partial class MainWindow
             _imeError = "바꾸지 못했어요 · " + e.Message;
         }
         RenderChat();
+    }
+
+    /// <summary>저장된 스위치대로 채팅 단축키를 건다 (키 화면으로 잠겨 있으면 걸지 않는다 — 풀릴 때 다시 부른다).</summary>
+    private void ArmChat()
+    {
+        if (_locked) return;
+        if (_settings.Chat.EnterSend) StartEnterSend();
+        if (_settings.Chat.KoreanBar) StartKoreanBar();
+    }
+
+    /// <summary>잠글 때: 걸어 둔 채팅 단축키를 푼다 (스위치 값은 그대로).</summary>
+    private void DisarmChat()
+    {
+        _chat.StopEnterSend();
+        _chat.StopBarKey();
+        _bar?.Dismiss();
+        _barQueued = null;
     }
 
     // ───── 한글 입력칸 ─────

@@ -4,6 +4,8 @@
     <Project Path="src/Sxs.Cli/Sxs.Cli.csproj" />
     <Project Path="src/Sxs.Core/Sxs.Core.csproj" />
     <Project Path="src/Sxs.Desktop/Sxs.Desktop.csproj" />
+    <Project Path="src/Sxs.KeyServer/Sxs.KeyServer.csproj" />
+    <Project Path="src/Sxs.Licensing/Sxs.Licensing.csproj" />
     <Project Path="src/Sxs.Windows/Sxs.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -107,6 +107,12 @@ public interface IMacChat : IDisposable
 
     /// <summary>진단 글 (문제가 생겼을 때 붙여 넣을 것). 못 받으면 빈칸.</summary>
     Task<string> DiagnosticsAsync();
+
+    /// <summary>일꾼을 켠다 (이미 켜져 있으면 그대로). 키 화면으로 잠겨 있다가 풀렸을 때.</summary>
+    void Wake() { }
+
+    /// <summary>일꾼을 끈다 — 엔터 보기 · 한글 입력칸이 멈춘다 (스위치 값은 일꾼이 저장해 둔 그대로). 키 화면으로 잠글 때.</summary>
+    void Sleep() { }
 }
 
 /// <summary>
@@ -126,10 +132,36 @@ public sealed class MacChat : IMacChat
     private int _restarts;
     private bool _disposed;
 
-    public MacChat(string helperFile)
+    /// <param name="start">false 면 <see cref="Wake"/> 할 때까지 일꾼을 안 켠다 (키를 확인하기 전).</param>
+    public MacChat(string helperFile, bool start = true)
     {
         _file = helperFile;
-        lock (_gate) StartLocked();
+        if (start) lock (_gate) StartLocked();
+    }
+
+    public void Wake()
+    {
+        lock (_gate)
+        {
+            if (_disposed || _helper is not null) return;
+            _restarts = 0;
+            StartLocked();
+        }
+        Changed?.Invoke();
+    }
+
+    public void Sleep()
+    {
+        HelperProcess? helper;
+        lock (_gate)
+        {
+            helper = _helper;
+            _helper = null;         // 꺼지는 일꾼의 마지막 줄은 남의 것으로 보고 넘긴다 (다시 켜지 않는다)
+            _diag?.TrySetResult("");
+            _diag = null;
+        }
+        helper?.Dispose();
+        Changed?.Invoke();
     }
 
     public event Action? Changed;

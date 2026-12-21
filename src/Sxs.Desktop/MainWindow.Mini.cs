@@ -29,11 +29,11 @@ public partial class MainWindow
         {
             if (e.Property != WindowStateProperty) return;
             var (old, now) = ((WindowState)e.OldValue!, (WindowState)e.NewValue!);
-            MiniBtn.IsVisible = now != WindowState.FullScreen;      // 맥 전체 화면에서는 최소화가 안 된다
+            MiniBtn.IsVisible = now != WindowState.FullScreen && !_locked;      // 맥 전체 화면에서는 최소화가 안 된다 · 키 화면에서는 안 보임
             if (now == WindowState.Minimized)
             {
                 _before = old;
-                if (_miniAsked || _settings.Window.MiniOnMinimize) ShowMini();
+                if (!_locked && (_miniAsked || _settings.Window.MiniOnMinimize)) ShowMini();
                 _miniAsked = false;
             }
             else HideMini();

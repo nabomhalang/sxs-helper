@@ -12,10 +12,12 @@ using Sxs.Core.Calc;
 using Sxs.Core.Chat;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
+using Sxs.Core.Licensing;
 using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Updates;
+using Sxs.Licensing;
 using Sxs.Windows;
 using Sxs.Windows.Chat;
 
@@ -64,6 +66,7 @@ internal static partial class Headless
                 case "--chat-check": code = ChatCheck(); return true;
                 case "--chat-ime-test": code = ChatImeTest(); return true;
                 case "--click-chat": code = ClickChat(); return true;
+                case "--click-key": code = ClickKey(); return true;
                 case "--map-check": code = MapCheck(args); return true;
                 case "--window-check": code = WindowCheck(args); return true;
                 default: return false;
@@ -121,7 +124,7 @@ internal static partial class Headless
     private static int Render(string[] args)
     {
         var path = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null;
-        if (path is null) { Say("usage: --render <png> [--page dungeon|settings] [--macro running] [--state offer] [--scale 2]"); return 2; }
+        if (path is null) { Say("usage: --render <png> [--page dungeon|settings|key] [--key none|revoked|…] [--macro running] [--state offer] [--scale 2]"); return 2; }
         var state = Value(args, "--state") ?? "start";
         var macro = Value(args, "--macro") ?? "idle";
         var page = Value(args, "--page") ?? "dungeon";
@@ -205,6 +208,13 @@ internal static partial class Headless
             }
         }
         if (page == "black") window.ShowBlackPage();
+        // --page key --key revoked: 키 화면 · --page settings --key ending: 설정 › 키 (서버 없이 지어낸 상태 · 실제 값 없음)
+        if (page == "key" || Value(args, "--key") is not null)
+        {
+            string which = Value(args, "--key") ?? (page == "key" ? "none" : "open");
+            window.ShowKeyDemo(KeyDemo.State(which, new DateTimeOffset(DemoNow)), KeyDemo.Device, KeyDemo.IsLocked(which), KeyDemo.SavedTail(which), checking: which == "checking");
+            if (page == "key" && Value(args, "--typed") is { } typed) window.TypeKey(typed);
+        }
         if (page == "map") window.ShowMapPage(host.Running ? null : mapScreen);
         if (page == "gather") window.Press("map");
         // --calc exp|server|star|tab:star,type:Gear=110: 계산기에 지어낸 값을 적은 모습
@@ -545,6 +555,90 @@ internal static partial class Headless
     /// 화면에 안 뜨는 창에서 블랙리스트 화면 단추를 차례로 눌러 본다 (매크로가 도는 중인 모습 · 지어낸 이름 장부 · 진짜 장부는 안 건드림).
     /// 줄마다 「무엇을 눌렀나 · 창에 보이는 것」 을 적고, 기대와 다르면 「FAIL」. 끝난 값: 다 맞으면 0 · 아니면 1.
     /// </summary>
+    /// <summary>
+    /// 키 화면 단추 길: 잠김 → 모양이 틀린 키 → 서버가 안 받는 키 → 받은 키 → 열림 → 다시 켜기(저장된 확인 · 서버에 못 닿음 · 서버가 거절).
+    /// 가짜 키 서버만 쓴다 (진짜 서버 · 진짜 license.json 에 안 닿는다). 매크로는 못 켜는지만 보고 켜지는 않는다.
+    /// </summary>
+    private static int ClickKey()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-click-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
+        MainWindow.Clock = () => DateTime.Now;
+        MainWindow.AskEmulator = false;
+        Program.CreateApp();
+        var files = GameFiles.Load();
+        using var server = new DemoKeyServer();
+        var license = new LicenseFile(Path.Combine(temp, "license.json"));
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        int failed = 0;
+        MainWindow? window = null;
+        MacroHost? host = null;
+
+        MainWindow Open()
+        {
+            window?.Close();
+            host = new MacroHost { OnLine = Say };
+            var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
+            var gate = new LicenseGate(license, server, server.Trust, KeyDemo.Device, AppInfo.Version, "win");
+            window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, flow, host, files, new PeopleStore(Path.Combine(temp, "people")),
+                animate: false, gate: gate) { LookOnly = true };
+            return window;
+        }
+        void Wait(Task task) => Pump(TimeSpan.FromSeconds(10), () => task.IsCompleted);
+        void Step(string what, Action act, params string[] want)
+        {
+            act();
+            Pump(TimeSpan.FromMilliseconds(150), () => false);
+            string now = window!.DescribeKey() + $" running={host!.Running} calls={server.Calls}";
+            var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+            if (missing.Count > 0) failed++;
+            Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+        }
+
+        string good = KeyCode.Format(KeyCode.New()), revoked = KeyCode.Format(KeyCode.New());
+        server.Refuse[revoked] = Denial.Revoked;
+        try
+        {
+            Open();
+            Step("fresh", () => Wait(window!.CheckKeyAsync()), "locked=True", "page=key", "title=키", "nav=False", "mini=False", "msg=[]", "retry=False", "calls=0");
+            Step("menu-locked", () => { window!.Press("settings"); window.Press("dungeon"); }, "locked=True", "page=key");
+            Step("start-locked", () => window!.ClickStart(), "running=False", "page=key");
+            Step("mistyped", () => Wait(window!.TryKeyAsync("SXS-1234")), "locked=True", "msg=[키 모양이 맞지 않아요", "calls=0");
+            Step("revoked", () => Wait(window!.TryKeyAsync(revoked)), "locked=True", "msg=[쓸 수 없게 된 키예요", "retry=False", "calls=1");
+            Step("good", () => Wait(window!.TryKeyAsync(good.ToLowerInvariant().Replace("-", " "))), "locked=False", "page=dungeon", "nav=True", "mini=True", "owner=[길드 친구 님의 키]", "calls=2");
+            Step("settings", () => window!.Press("settings"), "page=settings", "title=설정", "detail=[끝 " + good[^5..]);
+            Step("change-bad", () => Wait(window!.TryKeyAsync(revoked, fromSettings: true)), "locked=False", "page=settings", "change=[쓸 수 없게 된 키예요", "calls=3");
+
+            // 다시 켬: 저장된 확인이 맞으면 묻기 전에 열려 있다 · 서버에 못 닿아도 열린 채
+            server.Down = true;
+            Open();
+            Step("reopen-peek", () => { }, "locked=False", "page=dungeon", "calls=3");
+            Step("reopen-offline", () => Wait(window!.CheckKeyAsync()), "locked=False", "calls=4");
+            Step("offline-notice", () => window!.Press("settings"), "notice=[키 서버에 닿지 못해서");
+
+            // 다시 켬: 서버가 이 키를 끊었다 → 매크로가 안 돌고 있으면 키 화면으로
+            server.Down = false;
+            server.Refuse[good] = Denial.Expired;
+            Open();
+            Step("reopen-refused", () => Wait(window!.CheckKeyAsync()), "locked=True", "page=key", "msg=[저장된 키(끝 " + good[^5..] + ")는 기한이 지난 키예요", "retry=True", "calls=5");
+            Step("start-refused", () => window!.ClickStart(), "running=False", "page=key");
+
+            // 다시 켬: 거절된 뒤에는 저장된 확인이 지워져서 처음부터 잠겨 있다 (묻는 동안은 「확인하고 있어요」)
+            Open();
+            Step("reopen-after-refusal", () => { }, "locked=True", "heading=[키를 확인하고 있어요]", "go=False", "calls=5");
+            server.Refuse.Remove(good);
+            Step("retry-ok", () => Wait(window!.CheckKeyAsync()), "locked=False", "page=dungeon", "calls=6");
+        }
+        finally
+        {
+            window?.Close();
+            try { Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+        Say(failed == 0 ? "ok" : $"failed {failed}");
+        return failed == 0 ? 0 : 1;
+    }
+
     private static int ClickBlack()
     {
         var temp = Path.Combine(Path.GetTempPath(), "sxs-click-" + Guid.NewGuid().ToString("N"));
@@ -1187,7 +1281,7 @@ internal static partial class Headless
             chat.DeleteTestKey();
         }
         Want("cleaned", chat.ReadOldIme(), false);
-        Say(failed == 0 ? "ok" : $"failed {failed}");
+        Say(failed == 0 ? "result ok" : $"result failed {failed}");
         return failed == 0 ? 0 : 1;
     }
 

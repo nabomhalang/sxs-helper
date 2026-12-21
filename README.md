@@ -17,6 +17,8 @@
 
 누르면 늘 가장 새 정식판을 받아요. 까는 법은 [윈도우](#설치) · [맥](#맥) 에 있어요. 바뀐 점은 [Releases](https://github.com/nabomhalang/sxs-helper/releases/latest) 에서 봐요.
 
+`0.12.0` 부터 **받은 키**가 있어야 쓸 수 있어요 ([키](#키)). 업데이트는 키 없이도 돼요.
+
 ## 지금 어디까지 됐나요
 
 `0.1.0` 부터 창에 **던전 매크로**가 들어 있어요 (LD플레이어 9). `0.0.x` 는 설치와 업데이트만 있던 버전이에요.
@@ -66,6 +68,17 @@
 아직 코드 서명(돈을 내고 받는 인증서)이 없어서, 처음 실행할 때 윈도우가 파란 경고 창을 띄워요.
 받은 곳이 위의 Releases 가 맞다면 **「추가 정보」 → 「실행」** 을 누르면 돼요.
 다른 곳에서 받은 파일이라면 실행하지 마세요.
+
+## 키
+
+`0.12.0` 부터 도우미는 **키**를 넣어야 메뉴가 열려요. 키는 만든 사람에게 받아요 (`SXS-XXXXX-XXXXX-XXXXX-XXXXX` 꼴 · 소문자 · 빈칸 · 하이픈은 있든 없든 돼요).
+
+- 처음 켜면 「키를 넣어 주세요」 화면만 보여요. 키를 넣고 「확인」 을 누르면 키 서버에 한 번 물어보고 바로 열려요. 업데이트는 키 화면에서도 돼요.
+- 키 하나로 쓸 수 있는 **PC 수**가 정해져 있어요. 자리가 다 찼다고 나오면 키를 준 사람에게 자리를 풀어 달라고 해 주세요 (키 화면 아래의 「이 PC: 3f2a · 91c0」 을 같이 알려 주면 돼요).
+- 켤 때와 쓰는 동안 몇 시간마다 키 서버에 다시 물어요. **인터넷이 잠깐 끊겨도** 마지막으로 확인한 때부터 사흘까지는 그대로 열려요.
+- 쓰는 중에 키가 끊기거나 기한이 지나도 **돌던 매크로는 멈추지 않아요.** 설정 › 키 에 알림이 뜨고, 다음에 켤 때 키 화면이 나와요.
+- 설정 › 키 에서 누구 키인지 · 끝 5자 · 기한 · 마지막으로 확인한 때를 보고, 「키 바꾸기」 로 다른 키를 넣어요 (새 키가 안 되면 쓰던 키 그대로예요).
+- 키 서버에는 키와 「이 PC 값」(기기 고유 값을 한 번 더 섞은 것 · 원래 값은 안 보내요) · 앱 버전 · 윈도우/맥 만 보내요. 게임 화면 · 계정 · 설정은 안 보내요.
 
 ## 창 크기 · 작은 창
 
@@ -435,6 +448,8 @@
 | `%AppData%\SxsHelper\accounts\<계정>\` | 둘째 계정부터의 `homework-today.json` · `homework.jsonl` (첫 계정 것은 위의 자리 그대로). 계정 목록과 계정마다의 설정은 `settings.json` 안에 있어요 |
 | `%AppData%\SxsHelper\captures\unknown\` | 모은 모르는 화면(`u-날짜-시각.png` · 같은 화면을 거르는 작은 그림 `.thumb.png`). 「모르는 화면 모으기」 를 켜고 돌리거나 지도 › 매크로가 아는 화면의 「폴더 열기」 를 누르면 생겨요 |
 | `%AppData%\SxsHelper\gather\` | 채집 지도 자료(`gathermap.json`) · 재료 그림(`icons\`). 지워도 다음에 열 때 다시 받아요 |
+| `%AppData%\SxsHelper\license.json` | 넣은 키 · 키 서버가 서명한 확인(사흘짜리) · 마지막으로 본 시각. 지우면 다음에 켤 때 키를 다시 넣어요 |
+| `%AppData%\SxsHelper\device-id` | 이 PC 값을 못 읽는 컴퓨터에서만 생겨요 (그 자리에 쓰는 무작위 값) |
 
 프로그램 폴더 밖에 따로 두어서 업데이트해도, 프로그램을 지워도 그대로 남아요.
 「설정 → 폴더 열기」 로 바로 열 수 있어요.
@@ -497,13 +512,16 @@ SxsHelper.exe --click-black                  # 화면에 안 뜨는 창의 블�
 SxsHelper.exe --click-accounts               # 화면에 안 뜨는 창의 계정 단추를 차례로 눌러 보기 (더하기 · 이름 · 바꾸기 · 지우기 · 도는 중 잠금 — 지어낸 계정 · 설정은 임시 폴더)
 SxsHelper.exe --render shot.png --page chat --chat on   # 채팅 화면 (가짜 채팅 · off · pending · on · nospot · error)
 SxsHelper.exe --click-chat                   # 화면에 안 뜨는 창의 채팅 스위치 · 지정 · 지우기를 가짜 채팅으로 눌러 보기
+SxsHelper.exe --render shot.png --page key --key revoked   # 키 화면 (지어낸 상태 · none · checking · mistyped · unknown · revoked · expired · devices · unreachable · --typed 로 칸에 적은 모습)
+SxsHelper.exe --render shot.png --page settings --key ending   # 설정 › 키 (open · offline · ending · later · forever)
+SxsHelper.exe --click-key                    # 화면에 안 뜨는 창의 키 화면을 차례로 눌러 보기 (잠김 · 틀린 키 · 거절 · 받음 · 다시 켜기 — 가짜 키 서버 · 진짜 license.json 은 안 건드림)
 SxsHelper.exe --chat-check                   # 이 PC 의 입력기 값 · 다시 시작 기다림 · 켜진 에뮬레이터 창 · 저장한 발송 버튼 자리 판단 (누르지 않음 · 훅 안 걺 · 아무것도 안 씀)
 SxsHelper.exe --chat-ime-test                # 입력기 스위치 쓰기 · 읽기 · 끄기를 시험 키(HKCU\Software\SxsHelperTest)에서만 해 보고 지움
 ```
 
 결과는 `--out 파일` 을 붙이면 그 파일에 적혀요.
 
-- `--page` 는 `dungeon` · `black` · `homework` · `gather` · `map` · `chat` · `settings` · `mini`. `black` 의 이름 · 이름 그림은 지어낸 것이에요 (진짜 장부는 안 읽어요). `--size 1080x575` 로 창 크기를, `--cycles 150` 으로 바퀴 제한 「직접」 줄을, `--notes 글.md` 로 알림 창의 바뀐 점을 바꿔 볼 수 있어요.
+- `--page` 는 `dungeon` · `black` · `homework` · `gather` · `map` · `chat` · `settings` · `mini` · `key`. `black` 의 이름 · 이름 그림은 지어낸 것이에요 (진짜 장부는 안 읽어요). `--size 1080x575` 로 창 크기를, `--cycles 150` 으로 바퀴 제한 「직접」 줄을, `--notes 글.md` 로 알림 창의 바뀐 점을 바꿔 볼 수 있어요.
 - `--state` (업데이트 쪽)에는 `start` · `uptodate` · `checkfailed` · `offer` · `downloading` · `waiting` · `applying` · `failed` · `updated` 를 쓸 수 있어요.
 - `--macro` (던전 쪽)에는 `idle` · `running` · `break` · `stopping` · `stopped` · `off`(에뮬레이터 꺼짐) · `busy`(다른 매크로가 도는 중) · `nodata`(화면 자료 없음). 그림에 나오는 기록은 지어낸 것이에요.
 - `--drive` 는 단추 → 매크로 → 창에 다시 그리기까지 진짜 창과 같은 길로 가요. 진짜 설정 파일은 건드리지 않아요. 블랙리스트는 진짜 자리에서 읽기만 해요 (보기만 하는 판은 최근 만난 사람도 안 남겨요).
@@ -539,6 +557,7 @@ dotnet run --project src/Sxs.Cli -- atlas --data data --shots <저장 화면 폴
 
 ```
 dotnet run --project src/Sxs.Desktop -- --selftest            # 단추를 하나씩 눌러 보기 (리눅스에서도 됨 · 진짜 설정은 안 건드림)
+dotnet run --project src/Sxs.Desktop -- --click-key           # 키 화면 단추 길 (가짜 키 서버 · 잠긴 동안 채팅 일꾼이 꺼져 있나까지)
 dotnet run --project src/Sxs.Desktop -- --render shots        # 화면마다 폭 셋(880 · 1080 · 1440)으로 그림
 cd mac && swift test                                          # 엔터로 보내기 판단 시험 (맥)
 mac/scripts/build-app.sh 0.10.0                               # → mac/build/SxsHelper-0.10.0-mac.zip (맥)
@@ -829,6 +848,25 @@ SxsHelper.exe --render shot.png --page gather --gather auto-hold,gather:auto,gat
 
 아직 못 한 것: **실제 게임에서 누르기** · 다른 나라 · 전설 식재료 · 정제 광석 · 보석의 빛 · 한도 알림의 정확한 글 · 오늘 이미 캔 수 기억하기 · 게임 위에 뜬 작은 창 알아채기 (월드 화면은 탐색 단추의 그림 하나로만 알아봐요).
 시험은 만든 그림으로만 봐요 (게임 화면은 저장소에 안 담아요).
+
+### 키 서버 (만드는 사람용)
+
+- `src/Sxs.Licensing` — 앱 · 서버가 같이 쓰는 부분: 키 꼴(`KeyCode` · Crockford base32 19자 + 확인 글자 1자), 서버가 서명한 사용권(`LeaseToken` · ECDSA P-256), 이 PC 값(`DeviceCode`), 켤 때 · 넣을 때 · 몇 시간마다의 흐름(`LicenseGate`), 서버에 묻기(`KeyClient`).
+- 앱에는 **공개키만** 들어 있어요 (`ReleaseKeys.cs`). 서명하는 비밀키는 서버에만 있어요. 공개키를 바꿀 때는 새 이름(`k2`)을 더해 두 판 동안 같이 믿게 한 뒤 옛것을 빼요.
+- `src/Sxs.KeyServer` — ASP.NET Core 서버 (`POST /v1/activate` · 관리 화면 `/admin` (OIDC 로그인) · MariaDB). 같은 실행 파일이 명령줄도 돼요:
+
+```
+sxs-keys keygen <pem>                       # 서명용 비밀키 만들기 (있으면 안 덮어씀) · 공개키를 찍어 줌
+sxs-keys pubkey                             # 설정한 비밀키의 공개키 (ReleaseKeys.cs 에 넣을 값)
+sxs-keys keys new --who 이름 --days 30 --pcs 2 [--note 메모] [--forever]   # 키 만들기 (키는 이때 한 번만 보여요 · 서버는 해시만 둬요)
+sxs-keys keys list                          # 키마다 상태 · 기한 · 쓰는 PC 수 · 마지막으로 본 때
+sxs-keys keys revoke|restore <id|끝5자>      # 끊기 · 되살리기
+sxs-keys keys extend <id|끝5자> 30|forever   # 기한 늘리기 (남은 기한에서 · 지났으면 오늘부터)
+```
+
+- 서버 설정은 `Keys__Db`(MariaDB 연결) · `Keys__SigningKey`(비밀키 pem 경로) · `Admin__Authority` · `Admin__ClientId` · `Admin__ClientSecret` · `Admin__Allowed`(관리 화면에 들어올 sub) 환경 변수로 줘요. `Keys__Store=memory` 면 DB 없이 떠요 (시험용).
+- 앱이 물을 서버는 `SXS_KEY_SERVER` 환경 변수로 바꿀 수 있어요 (시험용). 서버를 바꿔도 사용권은 앱에 든 공개키로만 맞춰 봐요.
+- 시험: `dotnet test tests/Sxs.Tests --filter "FullyQualifiedName~License|FullyQualifiedName~KeyServer|FullyQualifiedName~KeyViews"`. `SXS_KEYS_TEST_DB` 에 이름이 `_test` 로 끝나는 DB 의 연결을 주면 저장소 시험을 MariaDB 로도 돌려요 (표를 지우고 다시 만들어요).
 
 ### 새 버전 내는 법
 

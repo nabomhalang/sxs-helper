@@ -143,6 +143,15 @@ jobs:
             'mini-break' = @('--page', 'mini', '--macro', 'break', '--scale', '2')
             'mini-off' = @('--page', 'mini', '--macro', 'off', '--scale', '2')
             'mini-homework' = @('--page', 'mini', '--macro', 'idle', '--hw', 'running', '--scale', '2')
+            'key'      = @('--page', 'key')
+            'key-checking' = @('--page', 'key', '--key', 'checking')
+            'key-mistyped' = @('--page', 'key', '--key', 'mistyped', '--typed', 'SXS-7KQ2M-ABCDE-1234')
+            'key-revoked' = @('--page', 'key', '--key', 'revoked')
+            'key-devices' = @('--page', 'key', '--key', 'devices')
+            'key-unreachable' = @('--page', 'key', '--key', 'unreachable')
+            'settings-key' = @('--page', 'settings', '--state', 'uptodate', '--key', 'open')
+            'settings-key-ending' = @('--page', 'settings', '--state', 'uptodate', '--key', 'ending')
+            'settings-key-later' = @('--page', 'settings', '--state', 'uptodate', '--key', 'later')
           }
           # 창 폭마다: 좁게(한 줄) · 아이콘 메뉴 · 넓게 · 아주 넓게 (그림자 자리 28 을 더한 값)
           foreach ($size in '508x668', '788x628', '1388x828', '1948x1068') {
@@ -154,6 +163,7 @@ jobs:
             $shots["map-$w"]      = @('--page', 'map', '--macro', 'running', '--map-screen', 'notice', '--size', $size)
             $shots["chat-$w"]     = @('--page', 'chat', '--chat', 'bar', '--size', $size)
             $shots["settings-$w"] = @('--page', 'settings', '--state', 'uptodate', '--size', $size)
+            $shots["key-$w"]      = @('--page', 'key', '--key', 'revoked', '--size', $size)
             $shots["accounts-$w"] = @('--page', 'settings', '--accounts', 'three,now=1', '--size', $size)
             $shots["accounts-full-$w"] = @('--page', 'dungeon', '--accounts', 'eight,now=6', '--size', $size)
             $shots["offer-$w"]    = @('--page', 'dungeon', '--macro', 'running', '--state', 'offer', '--size', $size)
@@ -224,6 +234,18 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path $out -Pattern '^result ok' -Quiet)) { throw "계정 화면 단추가 기대대로 안 움직였어요 ($($p.ExitCode))" }
           if (Test-Path (Join-Path $env:SXS_DATA_DIR 'settings.json')) { throw '계정 점검이 진짜 설정 파일에 적었어요' }
           if (Test-Path (Join-Path $env:SXS_DATA_DIR 'accounts')) { throw '계정 점검이 진짜 계정 폴더를 만들었어요' }
+
+      - name: 화면에 안 뜨는 창의 키 화면을 차례로 눌러 보기 (잠김 · 틀린 키 · 거절 · 받음 · 다시 켜기 — 가짜 키 서버 · 진짜 license.json 은 안 건드림)
+        shell: pwsh
+        env:
+          SXS_DATA_DIR: ${{ runner.temp }}\sxs-data-key
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'click-key.txt'
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-key', '--out', $out -Wait -PassThru
+          Get-Content $out
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path $out -Pattern '^result ok' -Quiet)) { throw "키 화면 단추가 기대대로 안 움직였어요 ($($p.ExitCode))" }
+          if (Test-Path (Join-Path $env:SXS_DATA_DIR 'license.json')) { throw '키 점검이 진짜 license.json 에 적었어요' }
+          if (Test-Path (Join-Path $env:SXS_DATA_DIR 'settings.json')) { throw '키 점검이 진짜 설정 파일에 적었어요' }
 
       - name: 화면에 안 뜨는 창의 채팅 단추를 눌러 보기 (가짜 채팅 — 레지스트리 · 키보드 · 클립보드는 안 건드림)
         shell: pwsh

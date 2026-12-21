@@ -13,12 +13,14 @@ using Sxs.Core.Accounts;
 using Sxs.Core.Calc;
 using Sxs.Core.Emulators;
 using Sxs.Core.Homework;
+using Sxs.Core.Licensing;
 using Sxs.Core.Maps;
 using Sxs.Core.Mac;
 using Sxs.Core.People;
 using Sxs.Core.Run;
 using Sxs.Core.Screens;
 using Sxs.Core.Updates;
+using Sxs.Licensing;
 using Sxs.Core.Vision;
 
 namespace Sxs.Desktop;
@@ -47,6 +49,7 @@ internal static class Headless
                 case "--info": code = Info(); return true;
                 case "--render": code = Render(args); return true;
                 case "--selftest": code = SelfTest(); return true;
+                case "--click-key": code = ClickKey(); return true;
                 case "--ocr": code = Read(args); return true;
                 case "--self-update": code = SelfUpdate(args); return true;
                 case "--map-check": code = MapCheck(args); return true;
@@ -206,12 +209,22 @@ internal static class Headless
     }
 
     /// <summary>그림 하나의 모습.</summary>
-    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", string Gather = "", string Calc = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true, string Accounts = "", string Acct = "");
+    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", string Gather = "", string Calc = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true, string Accounts = "", string Acct = "", string Key = "", string Typed = "");
 
     private static readonly MacChatSpot AirSpot = new("BlueStacks Air", "BlueStacks Air · 16:9 화면", true);
 
     private static IEnumerable<Shot> Shots()
     {
+        // 키 화면 · 설정 › 키 (서버 없이 지어낸 상태 · 실제 값 없음)
+        yield return new("key", "key", Key: "none");
+        yield return new("key-checking", "key", Key: "checking");
+        yield return new("key-mistyped", "key", Key: "mistyped", Typed: "SXS-7KQ2M-ABCDE-1234");
+        yield return new("key-revoked", "key", Key: "revoked");
+        yield return new("key-devices", "key", Key: "devices");
+        yield return new("key-unreachable", "key", Key: "unreachable");
+        yield return new("settings-key", "settings", Key: "open");
+        yield return new("settings-key-ending", "settings", Key: "ending");
+        yield return new("settings-key-later", "settings", Key: "later");
         yield return new("dungeon", "dungeon");
         yield return new("dungeon-running", "dungeon", "running");
         yield return new("dungeon-break", "dungeon", "break");
@@ -377,6 +390,11 @@ internal static class Headless
             case "settings": window.ShowSettingsPage(); break;
             case "chat": window.Press("chat"); break;
         }
+        if (shot.Key.Length > 0)
+        {
+            window.ShowKeyDemo(KeyDemo.State(shot.Key, new DateTimeOffset(DemoNow)), KeyDemo.Device, KeyDemo.IsLocked(shot.Key), KeyDemo.SavedTail(shot.Key), checking: shot.Key == "checking");
+            if (shot.Typed.Length > 0) window.TypeKey(shot.Typed);
+        }
         if (shot.Hw is "confirm" or "running")
         {
             window.Press("hw:go");
@@ -516,6 +534,85 @@ internal static class Headless
         if (macro == "stopping") host.Stop();
         if (macro is "stopped" or "busy" or "off") host.Idle.Wait(TimeSpan.FromSeconds(5));
         return host;
+    }
+
+    /// <summary>
+    /// 키 화면 단추 길 (윈도우 판 --click-key 와 같은 차례 · 같은 기대 + 채팅 일꾼이 잠긴 동안 꺼져 있나).
+    /// 가짜 키 서버만 쓴다 (진짜 서버 · 진짜 license.json 에 안 닿는다). 매크로는 못 켜는지만 보고 켜지는 않는다.
+    /// </summary>
+    private static int ClickKey()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "sxs-click-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        var settings = new AppSettings { LastRunVersion = DemoUpdater.Version, CheckUpdatesOnStart = false };
+        MainWindow.Clock = () => DateTime.Now;
+        MainWindow.AskEmulator = false;
+        Setup();
+        var files = GameFiles.Load(AppInfo.DataDir);
+        using var server = new DemoKeyServer();
+        var license = new LicenseFile(Path.Combine(temp, "license.json"));
+        int failed = 0;
+        MainWindow? window = null;
+        MacroHost? host = null;
+
+        void Open()
+        {
+            window?.Close();
+            host = new MacroHost { OnLine = Say };
+            var flow = new UpdateFlow(new DemoUpdater("start")) { IsBusy = () => host.Running };
+            var gate = new LicenseGate(license, server, server.Trust, KeyDemo.Device, AppInfo.Version, "mac");
+            window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, flow, host, files, new PeopleStore(Path.Combine(temp, "people")),
+                animate: false, chat: new NoChat(), gate: gate) { LookOnly = true };
+        }
+        void Wait(Task task) => Pump(TimeSpan.FromSeconds(10), () => task.IsCompleted);
+        void Step(string what, Action act, params string[] want)
+        {
+            act();
+            Pump(TimeSpan.FromMilliseconds(150), () => false);
+            string now = window!.DescribeKey() + $" running={host!.Running} calls={server.Calls}";
+            var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
+            if (missing.Count > 0) failed++;
+            Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
+        }
+
+        string good = KeyCode.Format(KeyCode.New()), revoked = KeyCode.Format(KeyCode.New());
+        server.Refuse[revoked] = Denial.Revoked;
+        try
+        {
+            Open();
+            Step("fresh", () => Wait(window!.CheckKeyAsync()), "locked=True", "page=key", "title=키", "nav=False", "mini=False", "msg=[]", "retry=False", "chat=asleep", "calls=0");
+            Step("menu-locked", () => { window!.Press("settings"); window.Press("dungeon"); }, "locked=True", "page=key");
+            Step("start-locked", () => window!.ClickStart(), "running=False", "page=key");
+            Step("mistyped", () => Wait(window!.TryKeyAsync("SXS-1234")), "locked=True", "msg=[키 모양이 맞지 않아요", "calls=0");
+            Step("revoked", () => Wait(window!.TryKeyAsync(revoked)), "locked=True", "msg=[쓸 수 없게 된 키예요", "retry=False", "chat=asleep", "calls=1");
+            Step("good", () => Wait(window!.TryKeyAsync(good.ToLowerInvariant().Replace("-", " "))), "locked=False", "page=dungeon", "nav=True", "mini=True", "owner=[길드 친구 님의 키]", "chat=awake", "calls=2");
+            Step("settings", () => window!.Press("settings"), "page=settings", "title=설정", "detail=[끝 " + good[^5..]);
+            Step("change-bad", () => Wait(window!.TryKeyAsync(revoked, fromSettings: true)), "locked=False", "page=settings", "change=[쓸 수 없게 된 키예요", "chat=awake", "calls=3");
+
+            server.Down = true;
+            Open();
+            Step("reopen-peek", () => { }, "locked=False", "page=dungeon", "chat=awake", "calls=3");
+            Step("reopen-offline", () => Wait(window!.CheckKeyAsync()), "locked=False", "calls=4");
+            Step("offline-notice", () => window!.Press("settings"), "notice=[키 서버에 닿지 못해서");
+
+            server.Down = false;
+            server.Refuse[good] = Denial.Expired;
+            Open();
+            Step("reopen-refused", () => Wait(window!.CheckKeyAsync()), "locked=True", "page=key", "msg=[저장된 키(끝 " + good[^5..] + ")는 기한이 지난 키예요", "retry=True", "chat=asleep", "calls=5");
+            Step("start-refused", () => window!.ClickStart(), "running=False", "page=key");
+
+            Open();
+            Step("reopen-after-refusal", () => { }, "locked=True", "heading=[키를 확인하고 있어요]", "go=False", "chat=asleep", "calls=5");
+            server.Refuse.Remove(good);
+            Step("retry-ok", () => Wait(window!.CheckKeyAsync()), "locked=False", "page=dungeon", "chat=awake", "calls=6");
+        }
+        finally
+        {
+            window?.Close();
+            try { Directory.Delete(temp, recursive: true); } catch (IOException) { }
+        }
+        Say(failed == 0 ? "result ok" : $"result failed {failed}");
+        return failed == 0 ? 0 : 1;
     }
 
     /// <summary>창을 화면에 띄우지 않고 단추를 하나씩 눌러 본다 (윈도우 판 --click-black 과 같은 차례 · 같은 기대 + 맥에만 있는 것).</summary>
