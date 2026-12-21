@@ -63,7 +63,7 @@ public sealed class GatherGuardTests
     private static bool IsBackPress(int x, int y) => Math.Abs(x - GatherRunner.Back.X) < 40 && Math.Abs(y - GatherRunner.Back.Y) < 40;
 
     private static (GatherRunner Runner, List<string> Log) Runner(GatherRunnerTests.FakeGame game, IEmulator emulator, Func<bool>? stop = null, bool press = true,
-        List<string>? kept = null, IReadOnlyDictionary<string, NodeSprite>? sprites = null, bool second = true)
+        List<string>? kept = null, IReadOnlyDictionary<string, NodeSprite>? sprites = null, bool second = true, bool third = true)
     {
         var log = new List<string>();
         var runner = new GatherRunner(new GatherParts
@@ -76,6 +76,7 @@ public sealed class GatherGuardTests
             Kingdom = game.Kingdom,
             WorldMark = game.Mark,
             WorldMark2 = second ? game.Mark2 : null,
+            WorldMark3 = third ? game.Mark3 : null,
             Press = press,
             StopRequested = stop ?? (() => false),
             Keep = kept is null ? null : (tag, _) => kept.Add(tag),
@@ -338,11 +339,52 @@ public sealed class GatherGuardTests
         Assert.Empty(game.Nodes);
     }
 
+    // ───── 12-21 시험판 9: 탐색 횟수(사과)가 1개라 「탐색 N회」 단추가 없고 「탐색」 단추 하나가 오른쪽으로 옮겨 앉았다 ─────
+
+    [Fact]
+    public async Task 탐색_단추가_하나만_남아도_맵_탐색_화면으로_알아보고_캔다()
+    {
+        // 실제로: 「게임에서 안개의 나라의 「맵 탐색」 화면을 띄운 뒤 다시 해 주세요」 라며 시작도 못 했고, 큰 지도에서 시작하니
+        // 「지도를 닫았더니 월드 화면이 아닌 화면이 나와서 멈춰요」 로 멈췄다 — 단추 둘이 있던 자리만 봤기 때문이다. 셋째 조각(얼굴 단추) 없이도 돼야 한다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104)) { Lone = true };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap, third: false);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Empty(game.Nodes);
+    }
+
+    [Fact]
+    public async Task 하나_남은_탐색_단추를_말풍선이_덮어도_얼굴_단추로_알아보고_캔다()
+    {
+        // 단추가 하나뿐이면 말풍선이 그것을 덮는 순간 탐색 단추로는 알 길이 없다 (말풍선은 화면 아래 · 오른쪽 가장자리를 따라 뜨고, 한 구석에 여러 자리 동안 머문다)
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104)) { Lone = true, Bubble = "lone" };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Empty(game.Nodes);
+
+        // 얼굴 단추까지 안 보이면 (다른 창이 아래쪽을 다 가렸다) 아무것도 안 누르고 멈춘다
+        game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { Lone = true, Bubble = "lone", HideEmote = true };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        wrap = new Wrap(game);
+        (runner, log) = Runner(game, wrap);
+        result = await runner.RunAsync([Potato(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Lost, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Empty(wrap.Sent);
+        Assert.Single(game.Nodes);
+    }
+
     [Fact]
     public async Task 탐색_단추가_둘_다_가려지면_아무것도_안_누르고_멈춘다()
     {
-        // 다른 창이 아래쪽을 다 가렸다 = 맵 탐색 화면이라고 할 수 없다
-        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { Bubble = "both" };
+        // 다른 창이 아래쪽을 다 가렸다 (탐색 단추 둘 · 얼굴 단추가 다 안 보인다) = 맵 탐색 화면이라고 할 수 없다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { Bubble = "both", HideEmote = true };
         game.Nodes[(60, 101)] = ("감자", 4);
         var wrap = new Wrap(game);
         var (runner, log) = Runner(game, wrap);
@@ -366,8 +408,23 @@ public sealed class GatherGuardTests
         Assert.True(WorldReader.IsWorld(Shot("left"), game.Mark, game.Mark2));
         Assert.True(WorldReader.IsWorld(Shot("right"), game.Mark, game.Mark2));
         Assert.False(WorldReader.IsWorld(Shot("both"), game.Mark, game.Mark2));
+        Assert.True(WorldReader.IsWorld(Shot("both"), game.Mark, game.Mark2, game.Mark3));       // 얼굴 단추가 보이면 맵 탐색 화면이다
+        Assert.Equal("얼굴 단추", WorldReader.WorldBy(Shot("both"), game.Mark, game.Mark2, game.Mark3));
+        Assert.Equal("탐색 · 탐색 N회 · 얼굴 단추", WorldReader.WorldBy(Shot(""), game.Mark, game.Mark2, game.Mark3));
+
+        // 탐색 단추가 하나만 있는 화면 (탐색 횟수가 모자랄 때): 둘의 자리에는 아무것도 없고 오른쪽 자리에 첫째 조각과 같은 그림이 있다
+        game.Lone = true;
+        Assert.True(WorldReader.IsWorld(Shot(""), game.Mark));
+        Assert.Equal("탐색(하나)", WorldReader.WorldBy(Shot(""), game.Mark, game.Mark2));
+        Assert.False(WorldReader.IsWorld(Shot("lone"), game.Mark, game.Mark2));
+        Assert.True(WorldReader.IsWorld(Shot("lone"), game.Mark, game.Mark2, game.Mark3));
+        game.HideEmote = true;
+        Assert.False(WorldReader.IsWorld(Shot("lone"), game.Mark, game.Mark2, game.Mark3));
+        Assert.Equal("", WorldReader.WorldBy(Shot("lone"), game.Mark, game.Mark2, game.Mark3));
+        game.Lone = game.HideEmote = false;
+
         game.Screen = "map";
-        Assert.False(WorldReader.IsWorld(Shot(""), game.Mark, game.Mark2));
+        Assert.False(WorldReader.IsWorld(Shot(""), game.Mark, game.Mark2, game.Mark3));
 
         // 자료 폴더의 두 조각: 크기가 같고, 놓이는 자리가 말풍선(70점쯤)보다 넓게 떨어져 있다
         string data = Path.Combine(AppContext.BaseDirectory, "data");
@@ -376,6 +433,12 @@ public sealed class GatherGuardTests
         Assert.True(first is { Width: 60, Height: 45 } && second is { Width: 60, Height: 45 }, problem);
         Assert.True(WorldReader.Mark2X - (WorldReader.MarkX + first!.Width) >= 80);
         Assert.Null(WorldReader.LoadMark2(Path.Combine(AppContext.BaseDirectory, "no-such-data")));
+
+        // 셋째 조각(얼굴 단추): 하나 남은 탐색 단추에서 말풍선보다 넓게 떨어져 있다 (위로 190점 · 그림끼리는 옆으로도 49점)
+        var third = WorldReader.LoadMark3(data);
+        Assert.True(third is { Width: 48, Height: 48 });
+        Assert.True(WorldReader.LoneY - (WorldReader.Mark3Y + third!.Height) >= 180);
+        Assert.Null(WorldReader.LoadMark3(Path.Combine(AppContext.BaseDirectory, "no-such-data")));
     }
 
     // ───── 12-20 감자: 흰 빛이 아니라 그림으로 ─────

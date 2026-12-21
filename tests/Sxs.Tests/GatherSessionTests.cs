@@ -29,6 +29,7 @@ public sealed class GatherSessionTests
             Room = new Dictionary<GatherKind, int> { [GatherKind.Rare] = 20, [GatherKind.Epic] = 10 },
             WorldMark = game.Mark,
             WorldMark2 = game.Mark2,
+            WorldMark3 = game.Mark3,
             Sprites = FakeGame.Sprites,
             Emulator = game,
             TakeLock = () => new Held(),
@@ -70,6 +71,22 @@ public sealed class GatherSessionTests
         Assert.StartsWith("보기만 했어요 — ", log[^1], StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("lone")]
+    public async Task 탐색_단추가_하나만_남은_맵_탐색_화면에서도_시작한다(string bubble)
+    {
+        // 12-21 실제 게임: 탐색 횟수(사과)가 1개라 「탐색 N회」 단추가 없었고, 「맵 탐색 화면을 띄운 뒤 다시 해 주세요」 라며 시작하지 못했다.
+        // 말풍선이 그 하나를 덮고 있어도 (얼굴 단추로) 시작한다
+        var game = new FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false, Lone = true, Bubble = bubble };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var (request, log) = Request(game, [Potato]);
+        var run = await GatherSession.RunAsync(request);
+        Assert.True(run is { Start: GatherStart.Ran, Result.End: GatherEnd.Done }, $"{run.Start} {run.Why}\n{string.Join("\n", log)}");
+        Assert.Contains(log, l => l.StartsWith("맵 탐색 화면이에요", StringComparison.Ordinal));
+        Assert.Empty(game.Nodes);
+    }
+
     [Fact]
     public async Task 다른_화면이면_아무것도_안_누르고_시작하지_않는다()
     {
@@ -81,6 +98,25 @@ public sealed class GatherSessionTests
         Assert.Empty(game.Presses);
         Assert.Equal("게임에서 숲의 나라의 「맵 탐색」 화면을 띄운 뒤 다시 해 주세요 — 지금은 다른 화면이라 아무것도 누르지 않았어요", Assert.Single(log));
         Assert.Equal(log[0], run.Why);
+
+        // 장면 보관함이 있으면 그 화면을 남긴다 (맵 탐색 화면인데 못 알아본 것이면 그 화면이 있어야 까닭을 찾는다) — 카드에 뜨는 글(Why)은 그대로
+        string dir = Path.Combine(Path.GetTempPath(), "sxs-gather-start-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            game = new FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { Screen = "shop" };
+            (request, log) = Request(game, [Potato]);
+            run = await GatherSession.RunAsync(request with { Shots = new GatherShots(dir, () => new DateTime(2026, 12, 19, 9, 0, 0)) });
+            Assert.Equal(GatherStart.WrongScreen, run.Start);
+            Assert.Empty(game.Presses);
+            Assert.Equal(2, log.Count);
+            Assert.Equal(log[0], run.Why);
+            Assert.StartsWith("그 화면 1장을 남겼어요 — ", log[1], StringComparison.Ordinal);
+            Assert.Equal("1219-090000-001-start.png", Path.GetFileName(Assert.Single(Directory.GetFiles(dir))));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
     }
 
     [Fact]

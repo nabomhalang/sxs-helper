@@ -127,6 +127,7 @@ internal static class Macros
             Room = room,
             WorldMark = mark,
             WorldMark2 = WorldReader.LoadMark2(files.Dir),
+            WorldMark3 = WorldReader.LoadMark3(files.Dir),
             MarkProblem = markProblem,
             Sprites = sprites,
             SpriteProblem = spriteProblem,

@@ -32,6 +32,9 @@ public sealed record GatherParts
     /// <summary>월드 화면을 알아보는 둘째 조각 (data/gather/world2.png · 첫째가 말풍선에 덮였을 때). 없으면 첫째만 본다.</summary>
     public Picture? WorldMark2 { get; init; }
 
+    /// <summary>셋째 조각 (data/gather/world3.png · 얼굴 단추 — 하나 남은 탐색 단추가 말풍선에 덮였을 때). 없으면 탐색 단추만 본다.</summary>
+    public Picture? WorldMark3 { get; init; }
+
     /// <summary>false = 보기만: 처음 누를 것까지만 적고 끝낸다 (에뮬레이터는 <see cref="DryEmulator"/> 로 감싸서 넘긴다).</summary>
     public bool Press { get; init; }
 
@@ -609,7 +612,7 @@ public sealed class GatherRunner(GatherParts parts)
         var shot = await _emulator.CaptureAsync(ct);
         if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame) return new Look(Screen.NoShot, null, null);
         _lastFrame = frame;
-        if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2)) return new Look(Screen.World, frame, null);
+        if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3)) return new Look(Screen.World, frame, null);
         _covered = 0;
         if (BigMap.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null);
         _lit ??= new LitCells(_p.Kingdom.Width, _p.Kingdom.Height);

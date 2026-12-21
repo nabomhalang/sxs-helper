@@ -47,6 +47,9 @@ public sealed record GatherRequest
 
     /// <summary>둘째 조각 (data/gather/world2.png · <see cref="WorldReader.LoadMark2"/>). 없으면 첫째만 본다.</summary>
     public Picture? WorldMark2 { get; init; }
+
+    /// <summary>셋째 조각 (data/gather/world3.png · <see cref="WorldReader.LoadMark3"/>). 없으면 탐색 단추만 본다.</summary>
+    public Picture? WorldMark3 { get; init; }
     public string MarkProblem { get; init; } = "";
 
     public required IEmulator Emulator { get; init; }
@@ -126,7 +129,7 @@ public static class GatherSession
 
         // 지금 화면: 맵 탐색 화면이면 어느 나라인지 · 캐릭터가 어디 있는지 읽는다
         (int X, int Y)? start = null;
-        if (WorldReader.IsWorld(first, mark, r.WorldMark2))
+        if (WorldReader.IsWorld(first, mark, r.WorldMark2, r.WorldMark3))
         {
             var label = reader.Read(first, WorldReader.PositionField);
             if (GatherNames.OtherKingdom(label, r.Kingdom) is { } other)
@@ -135,7 +138,13 @@ public static class GatherSession
             say($"맵 탐색 화면이에요 · 캐릭터 자리 {(start is { } at ? $"({at.X}, {at.Y})" : "(못 읽음)")}");
         }
         else if (BigMap.Locate(first, r.Kingdom) is null)
-            return No(GatherStart.WrongScreen, $"게임에서 {name}의 「맵 탐색」 화면을 띄운 뒤 다시 해 주세요 — 지금은 다른 화면이라 아무것도 누르지 않았어요");
+        {
+            // 무슨 화면이었는지 남긴다 — 12-21: 맵 탐색 화면인데 시작을 못 한 까닭(탐색 단추가 하나뿐)을 그 화면 없이는 알 수 없었다
+            r.Shots?.Keep("start", first);
+            var no = No(GatherStart.WrongScreen, $"게임에서 {name}의 「맵 탐색」 화면을 띄운 뒤 다시 해 주세요 — 지금은 다른 화면이라 아무것도 누르지 않았어요");
+            if (r.Shots is { Saved: > 0 } seen) say($"그 화면 1장을 남겼어요 — {seen.Dir} (이 PC 에만 · 문제를 찾을 때 봐요)");
+            return no;
+        }
         else say($"{name}의 큰 지도예요");
 
         var order = GatherRunner.Order(r.Spots, start);
@@ -152,6 +161,7 @@ public static class GatherSession
             Kingdom = r.Kingdom,
             WorldMark = mark,
             WorldMark2 = r.WorldMark2,
+            WorldMark3 = r.WorldMark3,
             Press = r.Press,
             Keep = r.Shots is { } shots ? shots.Keep : null,
             Sprites = r.Sprites,

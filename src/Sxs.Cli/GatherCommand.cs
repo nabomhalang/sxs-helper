@@ -28,8 +28,8 @@ internal static class GatherCommand
             if (ocr.Ready) reader = new WindowsShopTextReader(ocr);
             else Console.Error.WriteLine(ocr.Problem);
         }
-        (Sxs.Core.Vision.Picture, Sxs.Core.Vision.Picture?)? marks = a.Get("data") is { } data
-            ? (Sxs.Core.Vision.Picture.Load(Path.Combine(data, "gather", "world.png")), WorldReader.LoadMark2(data)) : null;
+        (Sxs.Core.Vision.Picture, Sxs.Core.Vision.Picture?, Sxs.Core.Vision.Picture?)? marks = a.Get("data") is { } data
+            ? (Sxs.Core.Vision.Picture.Load(Path.Combine(data, "gather", "world.png")), WorldReader.LoadMark2(data), WorldReader.LoadMark3(data)) : null;
         int maps = 0, worlds = 0, mostCovered = 0;
         var lit = new LitCells(kingdom.Width, kingdom.Height);
         foreach (var (file, rel) in OcrCommands.Frames(Path.GetFullPath(a.Need("shots")), a.Get("only")))
@@ -48,11 +48,11 @@ internal static class GatherCommand
                     var cell = fix.CellAt((box.X0 + box.X1) / 2, (box.Y0 + box.Y1) / 2);
                     view = $"네모 {box} → {Shown(kingdom.Game(cell.X, cell.Y))}";
                 }
-                Console.WriteLine($"{rel} 지도 칸={fix.Tile} 경계=({fix.PhaseX},{fix.PhaseY}) 왼쪽위={Shown(kingdom.Game(fix.OffsetX, fix.OffsetY))} 점수={fix.Score:0.00}/{fix.RunnerUp:0.00} 칸수={fix.Cells} 가려진칸={covered}{(covered >= GatherRunner.MaxCovered ? " [창]" : "")} {view} {watch.ElapsedMilliseconds}ms");
+                Console.WriteLine($"{rel} 지도 칸={fix.Tile} 경계=({fix.PhaseX},{fix.PhaseY}) 왼쪽위={Shown(kingdom.Game(fix.OffsetX, fix.OffsetY))} 점수={fix.Score:0.00}/{fix.RunnerUp:0.00} 칸수={fix.Cells} 가려진칸={covered}{(covered >= GatherRunner.MaxCovered ? " [창]" : "")}{(marks is var (w1, w2, w3) && WorldReader.IsWorld(frame, w1, w2, w3) ? $" [월드 표지도 맞음: {WorldReader.WorldBy(frame, w1, w2, w3)}]" : "")} {view} {watch.ElapsedMilliseconds}ms");
                 continue;
             }
-            // --data 폴더를 주면 맵 탐색 화면인지도 본다 (탐색 단추의 그림 둘 — 첫째만 볼 때 · 둘 다 볼 때)
-            string world = marks is var (m1, m2) ? $"월드={(WorldReader.IsWorld(frame, m1, m2) ? "맞음" : "아님")}(첫째만={(WorldReader.IsWorld(frame, m1) ? "맞음" : "아님")}) " : "";
+            // --data 폴더를 주면 맵 탐색 화면인지도 본다 (무엇으로 알아봤는지: 탐색 단추 둘 · 하나만 남은 탐색 단추 · 얼굴 단추)
+            string world = marks is var (m1, m2, m3) ? $"월드={(WorldReader.IsWorld(frame, m1, m2, m3) ? $"맞음[{WorldReader.WorldBy(frame, m1, m2, m3)}]" : "아님")} " : "";
             if (reader is null)
             {
                 Console.WriteLine($"{rel} {world}지도 아님 ({BigMap.Explain(frame, kingdom)})");
@@ -85,6 +85,7 @@ internal static class GatherCommand
         var kingdom = atlas.Kingdoms.FirstOrDefault(k => k.Id == id) ?? throw new ArgumentException($"지도 자료에 나라 {id} 가 없어요.");
         var mark = Sxs.Core.Vision.Picture.Load(Path.Combine(dataDir, "gather", "world.png"));
         var mark2 = WorldReader.LoadMark2(dataDir);
+        var mark3 = WorldReader.LoadMark3(dataDir);
         var kinds = (a.Get("kinds") ?? "rare,epic").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(k => Enum.TryParse<GatherKind>(k, ignoreCase: true, out var kind) && Enum.IsDefined(kind) ? kind : throw new ArgumentException($"--kinds 에 모르는 등급이 있어요: {k}")).ToHashSet();
         var room = kingdom.Layers.Where(l => kinds.Contains(l.Kind)).GroupBy(l => l.Kind).ToDictionary(g => g.Key, g => g.First().Daily);
@@ -109,7 +110,7 @@ internal static class GatherCommand
         // 지금 캐릭터 자리에서 가까운 자리부터 (월드 화면이면 좌표를 읽는다)
         (int X, int Y)? start = null;
         var first = s.Emulator.CaptureAsync().GetAwaiter().GetResult();
-        if (first.Picture is { } frame && WorldReader.IsWorld(frame, mark, mark2))
+        if (first.Picture is { } frame && WorldReader.IsWorld(frame, mark, mark2, mark3))
         {
             start = WorldReader.Read(frame, reader).Position;
             s.Say($"월드 화면이에요 · 캐릭터 자리 {Shown(start)}");
@@ -143,6 +144,7 @@ internal static class GatherCommand
             Kingdom = kingdom,
             WorldMark = mark,
             WorldMark2 = mark2,
+            WorldMark3 = mark3,
             Press = press,
             Keep = shots is null ? null : shots.Keep,
             Tour = tour,
