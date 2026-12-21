@@ -416,6 +416,40 @@ public sealed class GatherGuardTests
         Assert.True(game.InvitePresses == 0, $"띠가 떠 있는데 {game.InvitePresses}번 눌렀다\n{string.Join("\n", log)}");
         Assert.Contains(log, l => l.Contains("초대 창이 떠 있어요", StringComparison.Ordinal));
         Assert.Single(kept, tag => tag == "invite");
+        // 사라진 것을 봤으면 그 말을 남기고, 보이다가 처음 안 보인 장면도 한 장 남긴다 (띠가 어떻게 나가는지 볼 거리).
+        // 14 = 마지막 재료를 캐는 중에 떠서 띠가 뜬 채로 판이 끝난다 (그동안 다시 누르지 않았다)
+        bool gone = log.Any(l => l.Contains("초대 창이 사라졌어요", StringComparison.Ordinal));
+        Assert.True(gone == atShot <= 12, string.Join("\n", log));
+        Assert.Equal(gone ? 1 : 0, kept.Count(tag => tag == "inviteout"));
+        Assert.Empty(game.Nodes);
+    }
+
+    [Theory]
+    [InlineData(2, 1, -1)]
+    [InlineData(4, 1, -1)]
+    [InlineData(6, 1, -1)]
+    [InlineData(8, 1, -1)]
+    [InlineData(10, 1, -1)]
+    [InlineData(3, 0, 2)]
+    [InlineData(5, 0, 2)]
+    [InlineData(7, 0, 2)]
+    [InlineData(9, 1, 3)]
+    public async Task 초대_창이_나가는_중이거나_한_장_안_보여도_다_사라진_것을_확인한_뒤에_누른다(int atShot, int tail, int blink)
+    {
+        // 띠가 미끄러지거나 흐려지며 나가는 중의 장면은 그림으로 못 알아본다 (tail — 안 그려지지만 아직 눌린다). 한 장만 「없다」 고 바로 누르면 그 띠를 누를 수 있다
+        // → 안 보이는 장면이 두 장 이어져야 사라진 것으로 본다. 중간에 한 장 안 보였다가 다시 보이는 것(blink)도 같다.
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104))
+        {
+            RefuseFirst = false, InviteAtShot = atShot, InviteShots = 5, InviteTail = tail, InviteBlink = blink,
+        };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.True(game.InviteSeen >= 1, "띠가 뜨기 전에 판이 끝났다");
+        Assert.True(game.InvitePresses == 0, $"띠가 떠 있는데 {game.InvitePresses}번 눌렀다\n{string.Join("\n", log)}");
         Assert.Empty(game.Nodes);
     }
 
@@ -480,6 +514,13 @@ public sealed class GatherGuardTests
         foreach (string screen in new[] { "world", "map" })
             foreach (int y in new[] { 1128, 700, 300, 1400 })
                 Assert.True(InviteBanner.Shown(Shot(screen, y), game.InviteMark), $"{screen} {y}");
+        // 가로로 한두 점 밀려 그려져도 (다른 에뮬레이터 · 들어오는 끝자락)
+        foreach (int dx in new[] { -2, -1, 1, 2 })
+        {
+            game.InviteDx = dx;
+            Assert.True(InviteBanner.Shown(Shot("map", 1128), game.InviteMark), $"가로 {dx}");
+        }
+        game.InviteDx = 0;
         Assert.False(InviteBanner.Shown(Shot("world", 1128), null));                   // 그림을 못 읽었으면 못 알아본다 (전처럼 돈다)
         game.InviteShots = 0;
         Assert.False(InviteBanner.Shown(Shot("world", 1128), game.InviteMark));
@@ -489,6 +530,34 @@ public sealed class GatherGuardTests
         string data = Path.Combine(AppContext.BaseDirectory, "data");
         Assert.True(WorldReader.LoadInvite(data) is { Width: 60, Height: 60 });
         Assert.Null(WorldReader.LoadInvite(Path.Combine(AppContext.BaseDirectory, "no-such-data")));
+    }
+
+    [Fact]
+    public void 실제_수락_단추_그림은_한두_점_밀리거나_조금_비쳐도_알아보고_단추_없는_밝은_띠는_초대가_아니다()
+    {
+        // 자료 폴더의 진짜 그림으로: 지어낸 바탕(잡음) 위에 띠의 밝은 몸통을 깔고 그 그림을 얹는다
+        var mark = WorldReader.LoadInvite(Path.Combine(AppContext.BaseDirectory, "data"))!;
+        var noise = new byte[900 * 1600 * 3];
+        new Random(21).NextBytes(noise);
+        Picture Frame(int dx, int y, double alpha, bool button = true)
+        {
+            var top = (byte[])noise.Clone();
+            for (int py = y - 20; py < y + 72; py++)
+                for (int px = 0; px < 531; px++)
+                    (top[(py * 900 + px) * 3], top[(py * 900 + px) * 3 + 1], top[(py * 900 + px) * 3 + 2]) = (226, 226, 225);
+            if (button)
+                for (int j = 0; j < 60; j++)
+                    Array.Copy(mark.Rgb, j * 180, top, ((y + j) * 900 + InviteBanner.MarkX + dx) * 3, 180);
+            var rgb = new byte[noise.Length];
+            for (int i = 0; i < rgb.Length; i++) rgb[i] = (byte)Math.Round(alpha * top[i] + (1 - alpha) * noise[i]);
+            return new Picture(900, 1600, rgb);
+        }
+        foreach (int y in new[] { 1128, 640 })
+            foreach (int dx in new[] { -2, -1, 0, 1, 2 })
+                Assert.True(InviteBanner.Shown(Frame(dx, y, 1), mark), $"가로 {dx} · 높이 {y}");
+        Assert.True(InviteBanner.Shown(Frame(0, 1128, 0.92), mark), "조금 비침 (92%)");
+        Assert.False(InviteBanner.Shown(Frame(0, 1128, 1, button: false), mark), "단추 없는 밝은 띠");
+        Assert.False(InviteBanner.Shown(new Picture(900, 1600, noise), mark), "띠 없음");
     }
 
     [Fact]

@@ -127,6 +127,9 @@ public sealed class GatherRunner(GatherParts parts)
     /// </summary>
     public const int InviteWaitMs = 60_000;
 
+    /// <summary>초대 띠가 안 보이는 장면이 이만큼 이어져야 「사라졌다」 로 본다 (나가는 중의 한 장에 속지 않게).</summary>
+    public const int InviteClearShots = 2;
+
     private readonly GatherParts _p = parts;
 
     // 보기만 하는 판은 부른 쪽이 잊어도 여기서 막는다 (누르는 명령이 진짜 에뮬레이터로 가지 않게)
@@ -616,7 +619,9 @@ public sealed class GatherRunner(GatherParts parts)
     public const int MaxCovered = 30;
 
     private LitCells? _lit;
-    private bool _emoteKept, _inviteKept, _inviteSaid;
+    private bool _emoteKept, _inviteKept, _inviteOutKept, _inviteOpen, _inviteWaited;
+    /// <summary>초대 띠가 안 보인 장면이 이어진 수 (띠를 본 적이 없으면 처음부터 <see cref="InviteClearShots"/>).</summary>
+    private int _inviteClear = InviteClearShots;
     /// <summary>초대 띠를 기다리다 끝났으면 그 끝 (Lost = 끝까지 안 사라짐 · Stopped = 기다리는 중에 멈춰 달라고 함).</summary>
     private GatherEnd? _inviteEnd;
     private int _covered;
@@ -637,38 +642,39 @@ public sealed class GatherRunner(GatherParts parts)
         _lastFrame = frame;
         // 초대 띠(「파티 초대 … [X] / [✓]」)가 떠 있으면 아무것도 누르지 않고 사라지기를 기다린다 — 띠의 단추가 지도 · 재료를 누르는 곳 안에 있다.
         // 12-21 실제 게임: 미니맵을 누른 순간 큰 지도 위에 떴고, 어두운 머리띠 덕에 「밝던 칸 31개가 가려짐」 (문턱 30) 으로 겨우 알아채 멈췄다.
-        bool invite = InviteBanner.Shown(frame, _p.InviteMark);
-        if (invite && !_inviteKept)
-        {
-            _inviteKept = true;
-            _p.Keep?.Invoke("invite", frame);
-        }
+        // 「사라졌다」 는 띠가 안 보이는 장면이 **두 장 이어질 때**다 (Banner) — 띠가 미끄러지거나 흐려지며 나가는 중의 한 장을 「없다」 로 보고 바로 누르지 않게.
+        bool invite = Banner(frame);
         if (invite && !hold)
         {
-            if (!_inviteSaid) _p.Say("  초대 창이 떠 있어요 — 떠 있는 동안에는 누르지 않아요");
-            _inviteSaid = true;
+            if (!_inviteOpen) _p.Say("  초대 창이 떠 있어요 — 떠 있는 동안에는 누르지 않아요");
+            _inviteOpen = true;
         }
         else if (invite)
         {
             _p.Say($"  초대 창이 떠 있어요 — 아무것도 누르지 않고 사라지기를 기다려요 (길어도 {InviteWaitMs / 1000}초)");
+            _inviteOpen = true;
             var since = _p.Clock.Now;
-            while (true)
+            while (invite)
             {
                 if (_p.StopRequested() || (_p.Clock.Now - since).TotalMilliseconds >= InviteWaitMs)
                 {
                     _inviteEnd = _p.StopRequested() ? GatherEnd.Stopped : GatherEnd.Lost;
                     return new Look(Screen.Other, frame, null);
                 }
-                await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 800, 1200)), ct);
+                // 띠가 보이는 동안은 1초쯤마다, 안 보이기 시작하면 반 초 뒤에 한 번 더 본다
+                await _p.Clock.Delay(_inviteClear == 0 ? Human.ToInt(Human.Uniform(_p.Random, 800, 1200)) : Human.ToInt(Human.Uniform(_p.Random, 400, 600)), ct);
                 shot = await _emulator.CaptureAsync(ct);
                 if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } next) return new Look(Screen.NoShot, null, null);
                 _lastFrame = frame = next;
-                if (!InviteBanner.Shown(frame, _p.InviteMark)) break;
+                invite = Banner(frame);
             }
-            _p.Say("  초대 창이 사라졌어요 — 이어서 해요");
-            invite = false;
+            _inviteWaited = true;
         }
-        if (!invite) _inviteSaid = false;
+        if (!invite && _inviteOpen)
+        {
+            _inviteOpen = false;
+            _p.Say("  초대 창이 사라졌어요 — 이어서 해요");
+        }
         if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3))
         {
             // 탐색 단추는 안 보이고 얼굴 단추로만 알아본 첫 장면은 남긴다 — 실제 게임에서 그런 화면이 정말 맵 탐색 화면이었는지 나중에 본다
@@ -688,12 +694,42 @@ public sealed class GatherRunner(GatherParts parts)
         return new Look(Screen.Map, frame, fix);
     }
 
+    /// <summary>
+    /// 이 장면에 초대 띠가 걸려 있는가 — 띠가 보이거나, 보이다가 안 보인 지 아직 한 장뿐이다 (<see cref="InviteClearShots"/>).
+    /// 띠를 처음 본 장면과, 보이다가 처음 안 보인 장면(나가는 중일 수 있는 장면)을 한 장씩 남긴다 — 띠가 어떻게 나가는지 나중에 본다.
+    /// </summary>
+    private bool Banner(Picture frame)
+    {
+        if (InviteBanner.Shown(frame, _p.InviteMark))
+        {
+            _inviteClear = 0;
+            if (!_inviteKept)
+            {
+                _inviteKept = true;
+                _p.Keep?.Invoke("invite", frame);
+            }
+        }
+        else if (_inviteClear < InviteClearShots)
+        {
+            if (_inviteClear++ == 0 && !_inviteOutKept)
+            {
+                _inviteOutKept = true;
+                _p.Keep?.Invoke("inviteout", frame);
+            }
+        }
+        return _inviteClear < InviteClearShots;
+    }
+
     private async Task<Look> WaitAsync(Screen want, int waitMs, CancellationToken ct)
     {
         var start = _p.Clock.Now;
         while (true)
         {
+            _inviteWaited = false;
             var look = await LookAsync(ct);
+            // 초대 띠를 기다린 시간은 이 기다림에서 뺀다 (띠가 걷힌 직후의 한 장만 보고 「다른 화면」 이라 하지 않게). 띠가 끝까지 안 사라졌으면 바로 돌아간다
+            if (_inviteEnd is not null) return look;
+            if (_inviteWaited) start = _p.Clock.Now;
             if (look.Kind == want || (_p.Clock.Now - start).TotalMilliseconds >= waitMs || _p.StopRequested()) return look;
             await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 400, 800)), ct);
         }

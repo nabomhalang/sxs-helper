@@ -150,6 +150,7 @@ public static class GatherSession
         }
         else say($"{name}의 큰 지도예요");
 
+        if (r.InviteMark is null) say("초대 창의 그림을 못 읽어서, 초대 창이 떠도 못 알아봐요 — 꼭 지켜보면서 써 주세요");
         var order = GatherRunner.Order(r.Spots, start);
         say($"{name} · {GatherAutoViews.Count(order)}을 돌아요");
         if (!r.Press) say("보기만 해요 — 누르려던 것은 「(누르지 않음)」 으로 남겨요");

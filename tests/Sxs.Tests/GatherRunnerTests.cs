@@ -36,6 +36,11 @@ public sealed class GatherRunnerTests
         /// 떠 있는 동안 띠 안을 누르면 InvitePresses 에 세고 그 누름은 게임에 닿지 않는다 — 채집은 한 번도 누르면 안 된다.
         /// </summary>
         public int InviteAtShot = -1, InviteShots, InviteY = 1128, InviteSeen, InvitePresses;
+        /// <summary>
+        /// InviteTail = 띠가 그려지지 않게 된 뒤에도 이만큼의 장면 동안은 아직 떠 있다 (나가는 중 — 그림으로는 못 알아보지만 누르면 눌린다).
+        /// InviteBlink = 떠 있는 동안의 이 번째(0부터) 장면에서는 그려지지 않는다 (-1 = 없음). InviteDx = 띠가 가로로 이만큼 밀려 그려진다.
+        /// </summary>
+        public int InviteTail, InviteBlink = -1, InviteDx;
         private bool _inviteUp;
         /// <summary>화면 밖의 캐릭터를 가리키는 얼굴 말풍선이 덮는 단추: "left" · "right" · "both"(다른 창이 둘 다 가림) · 빈칸 = 없음.</summary>
         public string Bubble = "";
@@ -257,8 +262,9 @@ public sealed class GatherRunnerTests
             {
                 for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (30, 30, 60);
             }
-            _inviteUp = InviteAtShot >= 0 && Shots >= InviteAtShot && Shots < (long)InviteAtShot + InviteShots;
-            if (_inviteUp)
+            long inviteEnd = (long)InviteAtShot + InviteShots;
+            _inviteUp = InviteAtShot >= 0 && Shots >= InviteAtShot && Shots < inviteEnd + InviteTail;
+            if (_inviteUp && Shots < inviteEnd && Shots - InviteAtShot != InviteBlink)
             {
                 InviteSeen++;
                 for (int y = InviteY - 59; y < InviteY + 72; y++)
@@ -269,7 +275,7 @@ public sealed class GatherRunnerTests
                     }
                 for (int y = 0; y < 60; y++)
                     for (int x = 0; x < 60; x++)
-                        Put(InviteBanner.MarkX + x, InviteY + y, InviteMark.Rgb[(y * 60 + x) * 3], InviteMark.Rgb[(y * 60 + x) * 3 + 1], InviteMark.Rgb[(y * 60 + x) * 3 + 2]);
+                        Put(InviteBanner.MarkX + InviteDx + x, InviteY + y, InviteMark.Rgb[(y * 60 + x) * 3], InviteMark.Rgb[(y * 60 + x) * 3 + 1], InviteMark.Rgb[(y * 60 + x) * 3 + 2]);
             }
             return Task.FromResult(new Shot(new Picture(900, 1600, rgb), null, ""));
         }

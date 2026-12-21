@@ -60,6 +60,28 @@ public sealed class GatherSessionTests
     }
 
     [Fact]
+    public async Task 초대_창이_뜬_채로_시작해도_사라진_뒤에_돈다()
+    {
+        var game = new FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false, InviteAtShot = 1, InviteShots = 4 };
+        game.Nodes[(60, 100)] = ("감자", 4);
+        var (request, log) = Request(game, [Potato]);
+        var run = await GatherSession.RunAsync(request);
+        Assert.True(run.Start == GatherStart.Ran && run.Result is { End: GatherEnd.Done, Got.Count: 1 }, string.Join("\n", log));
+        Assert.True(game.InviteSeen >= 1);
+        Assert.Equal(0, game.InvitePresses);
+        Assert.Contains(log, l => l.Contains("초대 창이 사라졌어요", StringComparison.Ordinal));
+        Assert.DoesNotContain(log, l => l.Contains("초대 창의 그림을 못 읽어서", StringComparison.Ordinal));
+
+        // 그림을 못 읽은 판은 그 사실을 먼저 말한다 (조용히 꺼지지 않게)
+        game = new FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false };
+        game.Nodes[(60, 100)] = ("감자", 4);
+        (request, log) = Request(game, [Potato]);
+        run = await GatherSession.RunAsync(request with { InviteMark = null });
+        Assert.True(run.Start == GatherStart.Ran && run.Result is { End: GatherEnd.Done }, string.Join("\n", log));
+        Assert.Contains("초대 창의 그림을 못 읽어서, 초대 창이 떠도 못 알아봐요 — 꼭 지켜보면서 써 주세요", log);
+    }
+
+    [Fact]
     public async Task 보기만_하는_판은_아무것도_안_누른다()
     {
         var game = new FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104));
