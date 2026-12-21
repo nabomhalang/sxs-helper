@@ -566,7 +566,8 @@ internal static partial class Headless
         var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
         MainWindow.Clock = () => DateTime.Now;
         MainWindow.AskEmulator = false;
-        Program.CreateApp();
+        // 창을 여러 번 새로 만든다 → 첫 창을 닫아도 앱이 끝나지 않게 (기본은 첫 창이 닫히면 끝남)
+        Program.CreateApp().ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var files = GameFiles.Load();
         using var server = new DemoKeyServer();
         var license = new LicenseFile(Path.Combine(temp, "license.json"));
@@ -588,8 +589,17 @@ internal static partial class Headless
         void Wait(Task task) => Pump(TimeSpan.FromSeconds(10), () => task.IsCompleted);
         void Step(string what, Action act, params string[] want)
         {
-            act();
-            Pump(TimeSpan.FromMilliseconds(150), () => false);
+            try
+            {
+                act();
+                Pump(TimeSpan.FromMilliseconds(150), () => false);
+            }
+            catch (Exception e)
+            {
+                failed++;
+                Say($"FAIL {what}: {e}");      // 어디서 났는지까지 (CI 에서만 도는 시험이라)
+                return;
+            }
             string now = window!.DescribeKey() + $" running={host!.Running} calls={server.Calls}";
             var missing = want.Where(w => !now.Contains(w, StringComparison.Ordinal)).ToList();
             if (missing.Count > 0) failed++;
