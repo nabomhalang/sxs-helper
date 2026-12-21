@@ -30,6 +30,7 @@ public sealed class GatherSessionTests
             WorldMark = game.Mark,
             WorldMark2 = game.Mark2,
             WorldMark3 = game.Mark3,
+            InviteMark = game.InviteMark,
             Sprites = FakeGame.Sprites,
             Emulator = game,
             TakeLock = () => new Held(),

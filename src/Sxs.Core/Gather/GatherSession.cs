@@ -50,6 +50,9 @@ public sealed record GatherRequest
 
     /// <summary>셋째 조각 (data/gather/world3.png · <see cref="WorldReader.LoadMark3"/>). 없으면 탐색 단추만 본다.</summary>
     public Picture? WorldMark3 { get; init; }
+
+    /// <summary>초대 띠의 수락 단추 그림 (data/gather/invite.png · <see cref="WorldReader.LoadInvite"/>). 없으면 초대 띠를 못 알아본다.</summary>
+    public Picture? InviteMark { get; init; }
     public string MarkProblem { get; init; } = "";
 
     public required IEmulator Emulator { get; init; }
@@ -162,6 +165,7 @@ public static class GatherSession
             WorldMark = mark,
             WorldMark2 = r.WorldMark2,
             WorldMark3 = r.WorldMark3,
+            InviteMark = r.InviteMark,
             Press = r.Press,
             Keep = r.Shots is { } shots ? shots.Keep : null,
             Sprites = r.Sprites,

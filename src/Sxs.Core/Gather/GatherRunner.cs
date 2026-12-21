@@ -35,6 +35,9 @@ public sealed record GatherParts
     /// <summary>셋째 조각 (data/gather/world3.png · 얼굴 단추 — 하나 남은 탐색 단추가 말풍선에 덮였을 때). 없으면 탐색 단추만 본다.</summary>
     public Picture? WorldMark3 { get; init; }
 
+    /// <summary>초대 띠의 수락 단추 그림 (data/gather/invite.png · <see cref="InviteBanner"/>). 없으면 초대 띠를 못 알아본다.</summary>
+    public Picture? InviteMark { get; init; }
+
     /// <summary>false = 보기만: 처음 누를 것까지만 적고 끝낸다 (에뮬레이터는 <see cref="DryEmulator"/> 로 감싸서 넘긴다).</summary>
     public bool Press { get; init; }
 
@@ -118,6 +121,12 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>큰 지도를 누르거나 끈 뒤 지도로 안 읽히면 이만큼은 다시 본다 (한 장만 보고 「다른 화면」 이라 하지 않는다 — 끌린 지도가 미끄러지는 중일 수 있다).</summary>
     public const int MapSettleMs = 2500;
 
+    /// <summary>
+    /// 초대 띠가 스스로 사라지기를 기다리는 가장 긴 시간. 띠 아래의 줄어드는 막대가 남은 시간인데, 처음부터 끝까지 얼마나 걸리는지는 못 쟀다
+    /// (12-21 에 본 한 장은 막대가 거의 다 줄어 있었다) — 넉넉히 1분.
+    /// </summary>
+    public const int InviteWaitMs = 60_000;
+
     private readonly GatherParts _p = parts;
 
     // 보기만 하는 판은 부른 쪽이 잊어도 여기서 막는다 (누르는 명령이 진짜 에뮬레이터로 가지 않게)
@@ -125,7 +134,8 @@ public sealed class GatherRunner(GatherParts parts)
 
     private enum Screen { World, Map, Other, NoShot }
 
-    private sealed record Look(Screen Kind, Picture? Frame, BigMapFix? Fix);
+    /// <param name="Invite">초대 띠가 떠 있는 화면이다 (기다리지 않고 본 것 — 이 화면에서는 누르지 않는다).</param>
+    private sealed record Look(Screen Kind, Picture? Frame, BigMapFix? Fix, bool Invite = false);
 
     private enum Visit { Got, Unread, Empty, Full, NotGathered, Skipped, LookOnly, Stopped, Lost, NoShot }
 
@@ -224,6 +234,10 @@ public sealed class GatherRunner(GatherParts parts)
                 case Visit.NoShot:
                     return End(GatherEnd.NoShot, "화면을 못 찍어서 멈춰요");
                 default:
+                    // 초대 띠를 기다리다 끝난 것은 그 까닭으로 적는다 (그 뒤의 「다른 화면」 은 띠가 떠 있어서 본 것이다)
+                    if (_inviteEnd == GatherEnd.Stopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
+                    if (_inviteEnd == GatherEnd.Lost)
+                        return End(GatherEnd.Lost, $"초대 창이 {InviteWaitMs / 1000}초 넘게 떠 있어서 멈춰요 — 받거나 거절한 뒤 다시 시작해 주세요 (그동안 아무것도 누르지 않았어요)");
                     return End(GatherEnd.Lost, visit.Why);
             }
         }
@@ -414,6 +428,8 @@ public sealed class GatherRunner(GatherParts parts)
             if (_p.StopRequested()) return new(Visit.Stopped);
             double since = (_p.Clock.Now - lastTap).TotalMilliseconds;
             bool due = taps == 0 || (arrivedAt is null && ((refused && still >= 1 && since >= 1400) || (still >= 2 && since >= 2500) || (lastLabel.Length == 0 && since >= 9000)));
+            // 초대 띠가 떠 있는 동안에는 다시 누르지 않는다 (캔 것 · 알림은 계속 읽는다 — 띠는 2초쯤만 떠서, 여기서 초대 띠가 사라지기를 기다리면 놓친다)
+            if (look.Invite) due = false;
             if (due && taps > 0 && See(sprite, spot.Kind, look.Frame!, node.Value.Best.X, node.Value.Best.Y, again: true) is not { Rift: false })
             {
                 if (++gone >= MaxGone) return new(Visit.Empty, sprite is null ? "누르려던 재료의 빛이 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)" : "누르려던 재료가 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)");
@@ -429,7 +445,7 @@ public sealed class GatherRunner(GatherParts parts)
                 refused = false;
             }
             await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 120, 250)), ct);
-            look = await LookAsync(ct);
+            look = await LookAsync(ct, hold: false);
             if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
             if (look.Kind != Screen.World) return new(Visit.Lost, "캐는 중에 다른 화면이 나와서 멈춰요");
             looks++;
@@ -600,7 +616,9 @@ public sealed class GatherRunner(GatherParts parts)
     public const int MaxCovered = 30;
 
     private LitCells? _lit;
-    private bool _emoteKept;
+    private bool _emoteKept, _inviteKept, _inviteSaid;
+    /// <summary>초대 띠를 기다리다 끝났으면 그 끝 (Lost = 끝까지 안 사라짐 · Stopped = 기다리는 중에 멈춰 달라고 함).</summary>
+    private GatherEnd? _inviteEnd;
     private int _covered;
 
     /// <summary>큰 지도로 못 읽은 화면이 어디서 걸렸는지 (기록에 남기는 꼬리말 — 다음에 고칠 때 본다).</summary>
@@ -608,11 +626,49 @@ public sealed class GatherRunner(GatherParts parts)
         : _covered >= MaxCovered ? $" (큰 지도 위에 다른 창이 뜬 것 같아요 — 밝던 칸 {_covered}개가 어둡게 가려졌어요)"
         : $" (지도 읽기: {BigMap.Explain(frame, _p.Kingdom)})";
 
-    private async Task<Look> LookAsync(CancellationToken ct)
+    /// <param name="hold">
+    /// 초대 띠가 떠 있으면 사라질 때까지 여기서 기다린다 (누르기 앞의 살핌은 다 이렇게).
+    /// false = 기다리지 않고 그 화면을 그대로 돌려준다 (<see cref="Look.Invite"/> 가 켜진다) — 캔 것을 읽는 고리처럼 기다리면 놓치는 곳에서.
+    /// </param>
+    private async Task<Look> LookAsync(CancellationToken ct, bool hold = true)
     {
         var shot = await _emulator.CaptureAsync(ct);
         if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame) return new Look(Screen.NoShot, null, null);
         _lastFrame = frame;
+        // 초대 띠(「파티 초대 … [X] / [✓]」)가 떠 있으면 아무것도 누르지 않고 사라지기를 기다린다 — 띠의 단추가 지도 · 재료를 누르는 곳 안에 있다.
+        // 12-21 실제 게임: 미니맵을 누른 순간 큰 지도 위에 떴고, 어두운 머리띠 덕에 「밝던 칸 31개가 가려짐」 (문턱 30) 으로 겨우 알아채 멈췄다.
+        bool invite = InviteBanner.Shown(frame, _p.InviteMark);
+        if (invite && !_inviteKept)
+        {
+            _inviteKept = true;
+            _p.Keep?.Invoke("invite", frame);
+        }
+        if (invite && !hold)
+        {
+            if (!_inviteSaid) _p.Say("  초대 창이 떠 있어요 — 떠 있는 동안에는 누르지 않아요");
+            _inviteSaid = true;
+        }
+        else if (invite)
+        {
+            _p.Say($"  초대 창이 떠 있어요 — 아무것도 누르지 않고 사라지기를 기다려요 (길어도 {InviteWaitMs / 1000}초)");
+            var since = _p.Clock.Now;
+            while (true)
+            {
+                if (_p.StopRequested() || (_p.Clock.Now - since).TotalMilliseconds >= InviteWaitMs)
+                {
+                    _inviteEnd = _p.StopRequested() ? GatherEnd.Stopped : GatherEnd.Lost;
+                    return new Look(Screen.Other, frame, null);
+                }
+                await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 800, 1200)), ct);
+                shot = await _emulator.CaptureAsync(ct);
+                if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } next) return new Look(Screen.NoShot, null, null);
+                _lastFrame = frame = next;
+                if (!InviteBanner.Shown(frame, _p.InviteMark)) break;
+            }
+            _p.Say("  초대 창이 사라졌어요 — 이어서 해요");
+            invite = false;
+        }
+        if (!invite) _inviteSaid = false;
         if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3))
         {
             // 탐색 단추는 안 보이고 얼굴 단추로만 알아본 첫 장면은 남긴다 — 실제 게임에서 그런 화면이 정말 맵 탐색 화면이었는지 나중에 본다
@@ -622,7 +678,7 @@ public sealed class GatherRunner(GatherParts parts)
                 _p.Say("  탐색 단추가 가려져서 얼굴 단추로 맵 탐색 화면을 알아봤어요");
                 _p.Keep?.Invoke("emote", frame);
             }
-            return new Look(Screen.World, frame, null);
+            return new Look(Screen.World, frame, null, invite);
         }
         _covered = 0;
         if (BigMap.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null);

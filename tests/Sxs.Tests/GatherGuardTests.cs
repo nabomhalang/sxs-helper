@@ -77,6 +77,7 @@ public sealed class GatherGuardTests
             WorldMark = game.Mark,
             WorldMark2 = second ? game.Mark2 : null,
             WorldMark3 = third ? game.Mark3 : null,
+            InviteMark = game.InviteMark,
             Press = press,
             StopRequested = stop ?? (() => false),
             Keep = kept is null ? null : (tag, _) => kept.Add(tag),
@@ -382,6 +383,112 @@ public sealed class GatherGuardTests
         Assert.True(result.End == GatherEnd.Lost, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
         Assert.Empty(wrap.Sent);
         Assert.Single(game.Nodes);
+    }
+
+    // ───── 12-21 시험판 10: 미니맵을 누른 순간 큰 지도 위에 「파티 초대 … [X] / [✓]」 띠가 떴다 ─────
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(12)]
+    [InlineData(14)]
+    public async Task 초대_창이_어느_순간에_떠도_떠_있는_동안에는_아무것도_안_누르고_사라진_뒤에_이어서_캔다(int atShot)
+    {
+        // 띠의 [X] · [✓] 는 큰 지도를 누르는 곳 · 재료를 누르는 범위 안이다 — 모르고 누르면 초대를 받아 버린다.
+        // 실제로는 어두운 머리띠가 「밝던 칸 31개」 (문턱 30) 로 겨우 걸려서 멈췄다 (그 판의 첫 지도였다면 못 알아챘다 — 그 장면만 따로 읽히면 가려진 칸 0).
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104)) { RefuseFirst = false, InviteAtShot = atShot, InviteShots = 5 };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var kept = new List<string>();
+        var (runner, log) = Runner(game, wrap, kept: kept);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.True(game.InviteSeen >= 1, "띠가 뜨기 전에 판이 끝났다");
+        Assert.True(game.InvitePresses == 0, $"띠가 떠 있는데 {game.InvitePresses}번 눌렀다\n{string.Join("\n", log)}");
+        Assert.Contains(log, l => l.Contains("초대 창이 떠 있어요", StringComparison.Ordinal));
+        Assert.Single(kept, tag => tag == "invite");
+        Assert.Empty(game.Nodes);
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
+    public async Task 재료를_다시_눌러야_할_때_초대_창이_떠_있으면_사라진_뒤에_누른다(int atShot)
+    {
+        // 첫 누름이 거절당해서(걷는 중 · 「현재 상태에서 할 수 없어요.」) 다시 눌러야 하는 판 — 캐는 고리는 띠가 떠도 기다리지 않고 읽기를 이어 가므로(캔 것을 놓치지 않게),
+        // 다시 누르는 것만 띠가 사라질 때까지 미룬다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = true, InviteAtShot = atShot, InviteShots = 6 };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Got.Count: 1 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.True(game.InviteSeen >= 1, "띠가 뜨기 전에 판이 끝났다");
+        Assert.True(game.InvitePresses == 0, $"띠가 떠 있는데 {game.InvitePresses}번 눌렀다\n{string.Join("\n", log)}");
+        Assert.Empty(game.Nodes);
+    }
+
+    [Fact]
+    public async Task 초대_창이_끝까지_안_사라지면_아무것도_안_누르고_그_까닭으로_멈춘다()
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false, InviteAtShot = 2, InviteShots = int.MaxValue };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Lost, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal($"초대 창이 {GatherRunner.InviteWaitMs / 1000}초 넘게 떠 있어서 멈춰요 — 받거나 거절한 뒤 다시 시작해 주세요 (그동안 아무것도 누르지 않았어요)", result.Why);
+        Assert.Equal(0, game.InvitePresses);
+        Assert.Single(wrap.Sent);                       // 띠가 뜨기 전에 누른 미니맵 하나뿐
+        Assert.Single(game.Nodes);
+
+        // 기다리는 중에 멈춰 달라고 하면 「멈춤」 으로 끝난다 (「다른 화면」 이 아니다)
+        game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false, InviteAtShot = 2, InviteShots = int.MaxValue };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        wrap = new Wrap(game);
+        var stopGame = game;
+        (runner, log) = Runner(game, wrap, stop: () => stopGame.InviteSeen >= 3);
+        result = await runner.RunAsync([Potato(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Stopped, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal(0, game.InvitePresses);
+    }
+
+    [Fact]
+    public void 초대_창은_수락_단추의_그림으로_알아본다_어느_높이에_떠도()
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { InviteAtShot = 0, InviteShots = int.MaxValue };
+        Picture Shot(string screen, int y)
+        {
+            (game.Screen, game.InviteY) = (screen, y);
+            return game.CaptureAsync().Result.Picture!;
+        }
+        foreach (string screen in new[] { "world", "map" })
+            foreach (int y in new[] { 1128, 700, 300, 1400 })
+                Assert.True(InviteBanner.Shown(Shot(screen, y), game.InviteMark), $"{screen} {y}");
+        Assert.False(InviteBanner.Shown(Shot("world", 1128), null));                   // 그림을 못 읽었으면 못 알아본다 (전처럼 돈다)
+        game.InviteShots = 0;
+        Assert.False(InviteBanner.Shown(Shot("world", 1128), game.InviteMark));
+        Assert.False(InviteBanner.Shown(Shot("map", 1128), game.InviteMark));
+
+        // 자료 폴더의 그림: 60 × 60
+        string data = Path.Combine(AppContext.BaseDirectory, "data");
+        Assert.True(WorldReader.LoadInvite(data) is { Width: 60, Height: 60 });
+        Assert.Null(WorldReader.LoadInvite(Path.Combine(AppContext.BaseDirectory, "no-such-data")));
     }
 
     [Fact]
