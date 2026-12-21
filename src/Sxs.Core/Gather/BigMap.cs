@@ -4,6 +4,35 @@ using Sxs.Core.Vision;
 namespace Sxs.Core.Gather;
 
 /// <summary>
+/// 한 판 동안 큰 지도에서 밝게 본 칸의 기억 (자료의 칸) — 지도 위에 뜬 어두운 창을 알아채는 데 쓴다 (<see cref="BigMap.Shade"/>).
+/// </summary>
+public sealed class LitCells(int width, int height)
+{
+    private readonly bool[] _lit = new bool[width * height];
+
+    /// <summary>
+    /// 밝게 봤던 칸 중 지금 어두운 칸의 수 — 둘레 여덟 칸까지 다 밝았던 칸만 센다 (자리를 한 칸 어긋나게 읽어도 구역의 가장자리가 안 걸리게).
+    /// 그 수가 max 에 못 미치면 (덮인 것이 아니면) 지금 밝은 칸을 기억에 더한다.
+    /// </summary>
+    public int Covered(IReadOnlyList<(int X, int Y, bool Dark)> shade, int max)
+    {
+        int covered = 0;
+        foreach (var (x, y, dark) in shade)
+        {
+            if (!dark || x < 1 || y < 1 || x >= width - 1 || y >= height - 1) continue;
+            bool inside = true;
+            for (int dy = -1; dy <= 1 && inside; dy++)
+                for (int dx = -1; dx <= 1 && inside; dx++) inside = _lit[(y + dy) * width + x + dx];
+            if (inside) covered++;
+        }
+        if (covered >= max) return covered;
+        foreach (var (x, y, dark) in shade)
+            if (!dark && x >= 0 && y >= 0 && x < width && y < height) _lit[y * width + x] = true;
+        return covered;
+    }
+}
+
+/// <summary>
 /// 게임의 큰 지도(월드 화면에서 미니맵을 눌러 여는 것)에서 찾은 「화면의 점 ↔ 지도 자료의 칸」.
 /// 칸은 <see cref="GatherKingdom.Ground"/> 처럼 위에서 아래로 센다.
 /// </summary>
@@ -100,21 +129,7 @@ public static class BigMap
         if (Grid(frame, palette, notes) is not var (tile, phaseX, phaseY)) return null;
         notes?.Add($"칸폭 {tile}");
 
-        // 화면의 칸: 가운데와 네 귀가 다 같은 바닥 색인 칸만 (글자 · 아이콘 · 네모가 걸친 칸은 뺀다)
-        var cells = new List<(int I, int J, int Color)>();
-        int quarter = Math.Max(2, tile / 4);
-        for (int j = 0, y; (y = phaseY + j * tile + tile / 2) < BandBottom; j++)
-        {
-            if (y < BandTop) continue;
-            for (int i = 0, x; (x = phaseX + i * tile + tile / 2) < frame.Width; i++)
-            {
-                if (Covered(x, y)) continue;
-                int c = Index(palette, frame, x, y);
-                if (c < 0 || Index(palette, frame, x - quarter, y - quarter) != c || Index(palette, frame, x + quarter, y - quarter) != c
-                    || Index(palette, frame, x - quarter, y + quarter) != c || Index(palette, frame, x + quarter, y + quarter) != c) continue;
-                cells.Add((i, j, c));
-            }
-        }
+        var cells = Cells(frame, palette, tile, phaseX, phaseY);
         notes?.Add($"읽은 칸 {cells.Count}");
         if (cells.Count < MinCells) return null;
 
@@ -144,11 +159,19 @@ public static class BigMap
         // 화면에서 같은 색인 바닥들(나무 · 언덕)은 「늘 같다」 로 정해지므로 그것도 깎이지 않는다.
         var colorAt = new Dictionary<(int, int), int>(cells.Count);
         foreach (var (i, j, c) in cells) colorAt[(i, j)] = c;
-        var pairs = new List<(int I, int J, int I2, int J2, int Differ)>(cells.Count * 2);
-        foreach (var (i, j, c) in cells)
+        // 어두운 칸이 낀 쌍은 세지 않는다. 어두운 칸은 「지도 밖」 만이 아니다 — 게임은 **아직 안 가 본 구역**(탐색도 0%)도 통째로 어둡게 덮는다.
+        // 그 구역은 자료에는 풀밭 · 언덕이 섞여 있는데 화면은 한 색이라, 넓게 들어오면 「바닥이 다른데 색은 같다」 가 쌓여 점수가 무너졌다
+        // (12-21 실제 화면: 바위의 나라 동쪽 끝 「덩굴 황야」 — 자리는 맞게 짚고도 0.44 로 합격선 0.5 를 못 넘어 멈췄다. 빼면 0.90 · 둘째 0.14).
+        // 전에 읽히던 실제 큰 지도 73장(숲 67 · 바위 2 · 안개 4)은 자리가 그대로고, 둘째 후보는 더 낮아진다 (숲 63장: 0.22 → 0.07).
+        // 지도 밖이라는 것은 여전히 쓰인다: 밝은 칸이 자료의 「지도 밖」 에 놓이는 자리는 점수가 깎인다.
+        // 밝은 칸끼리의 쌍이 모자라면 (작은 섬만 보이는 화면 — 안개의 나라 가장자리) 전처럼 어두운 칸까지 다 센다: 그때는 땅의 가장자리 꼴이 실마리다.
+        // **어두운 것이 지도 위에 뜬 다른 창일 수도 있다** — 그것은 점수가 아니라 「밝던 칸이 어두워졌나」 로 본다 (<see cref="Shade"/> · 채집이 판마다 기억한다).
+        int dark = Index(palette, Void);
+        var pairs = Pairs(cells, colorAt, dark);
+        if (pairs.Count < MinCells)
         {
-            if (colorAt.TryGetValue((i + 1, j), out int right)) pairs.Add((i, j, i + 1, j, right == c ? 0 : 1));
-            if (colorAt.TryGetValue((i, j + 1), out int below)) pairs.Add((i, j, i, j + 1, below == c ? 0 : 1));
+            notes?.Add($"밝은 쌍 {pairs.Count} — 어두운 칸까지 셈");
+            pairs = Pairs(cells, colorAt, -1);
         }
         notes?.Add($"이웃 쌍 {pairs.Count}");
         if (pairs.Count < MinCells) return null;
@@ -262,6 +285,52 @@ public static class BigMap
     }
 
     // ---------- 안쪽
+
+    /// <summary>화면의 칸: 가운데와 네 귀가 다 같은 바닥 색인 칸만 (글자 · 아이콘 · 네모가 걸친 칸은 뺀다). I · J = 화면에서 몇째 칸.</summary>
+    private static List<(int I, int J, int Color)> Cells(Picture frame, List<int> palette, int tile, int phaseX, int phaseY)
+    {
+        var cells = new List<(int I, int J, int Color)>();
+        int quarter = Math.Max(2, tile / 4);
+        for (int j = 0, y; (y = phaseY + j * tile + tile / 2) < BandBottom; j++)
+        {
+            if (y < BandTop) continue;
+            for (int i = 0, x; (x = phaseX + i * tile + tile / 2) < frame.Width; i++)
+            {
+                if (Covered(x, y)) continue;
+                int c = Index(palette, frame, x, y);
+                if (c < 0 || Index(palette, frame, x - quarter, y - quarter) != c || Index(palette, frame, x + quarter, y - quarter) != c
+                    || Index(palette, frame, x - quarter, y + quarter) != c || Index(palette, frame, x + quarter, y + quarter) != c) continue;
+                cells.Add((i, j, c));
+            }
+        }
+        return cells;
+    }
+
+    /// <summary>이웃한 두 칸(오른쪽 · 아래)과 그 둘의 화면 색이 다른가. skip 색의 칸이 낀 쌍은 뺀다 (-1 = 다 센다).</summary>
+    private static List<(int I, int J, int I2, int J2, int Differ)> Pairs(List<(int I, int J, int Color)> cells, Dictionary<(int, int), int> colorAt, int skip)
+    {
+        var pairs = new List<(int I, int J, int I2, int J2, int Differ)>(cells.Count * 2);
+        foreach (var (i, j, c) in cells)
+        {
+            if (c == skip) continue;
+            if (colorAt.TryGetValue((i + 1, j), out int right) && right != skip) pairs.Add((i, j, i + 1, j, right == c ? 0 : 1));
+            if (colorAt.TryGetValue((i, j + 1), out int below) && below != skip) pairs.Add((i, j, i, j + 1, below == c ? 0 : 1));
+        }
+        return pairs;
+    }
+
+    /// <summary>
+    /// 찾은 자리에서 읽히는 칸마다 「자료의 어느 칸인가 · 어두운가」 (글자 · 아이콘이 걸친 칸은 빠진다).
+    /// 어두운 칸은 지도 밖 · 안 가 본 구역일 수도, **지도 위에 뜬 다른 창**일 수도 있다. 앞의 둘은 자료의 같은 칸에서 늘 어둡고, 창은 밝던 칸을 덮는다
+    /// → 채집이 「밝게 본 칸」 을 기억해 두고 견준다 (점수는 어두운 칸을 안 보므로, 어두운 창이 떠도 점수로는 모른다).
+    /// </summary>
+    public static IReadOnlyList<(int X, int Y, bool Dark)> Shade(Picture frame, BigMapFix fix)
+    {
+        if (frame.Width != 900 || frame.Height != 1600) return [];
+        var palette = Palette(frame);
+        int dark = Index(palette, Void);
+        return [.. Cells(frame, palette, fix.Tile, fix.PhaseX, fix.PhaseY).Select(c => (c.I + fix.OffsetX, c.J + fix.OffsetY, c.Color == dark))];
+    }
 
     /// <summary>범례 · 확대 막대 · 제목처럼 지도 위에 떠 있는 것들의 자리.</summary>
     private static bool Covered(int x, int y) => (x > 650 && y < 340) || (x > 810 && y > 950) || (x < 270 && y < 200);

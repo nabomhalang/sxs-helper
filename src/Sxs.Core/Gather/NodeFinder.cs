@@ -40,7 +40,7 @@ public static class NodeFinder
     /// <summary>
     /// 파란 빛 · 보랏빛은 **맞은편에도** 이만큼은 걸려야 한다 — 재료의 빛은 두 줄이 마주 보고 있다.
     /// 12-20 안개의 나라: 해초 잎의 가장자리가 한쪽에만 12 ~ 14칸 이어진 파란 빛으로 읽혔다 (장면 183장 중 9곳 · 맞은편 0 ~ 1칸).
-    /// 진짜(꽃잎 물고기 · 밤)는 물고기 몸이 한 줄을 반쯤 가린 순간에도 맞은편에 4칸은 보였다.
+    /// 진짜(꽃잎어 · 갑각밤)는 물고기 몸이 한 줄을 반쯤 가린 순간에도 맞은편에 4칸은 보였다.
     /// </summary>
     public const int MinAcross = 3;
 
@@ -65,7 +65,7 @@ public static class NodeFinder
     public const int Margin = Reach + MaxRadius + Side + 2;
 
     /// <summary>
-    /// 그 등급 재료에 도는 빛의 색: 희귀 = 흰 빛 (감자 · 선인장 열매 · 아쿠아 댄서) · 영웅 = 파란 빛 (두두베리 · 밤 · 꽃잎 물고기) ·
+    /// 그 등급 재료에 도는 빛의 색: 희귀 = 흰 빛 (감자 · 선인장 열매 · 아쿠아 댄서) · 영웅 = 파란 빛 (두두베리 · 갑각밤 · 꽃잎어) ·
     /// 가장 귀한 등급 = 보랏빛 (오아시스 별 · 문어 — 12-20 에 받은 화면 두 장에서 본 것 · 새알은 미루어 본 것).
     /// 정제 광석(붉은 수정)에도 파란 빛이 돌지만 캐지 않는다 (번개를 쓰는지 아직 모른다) → None.
     /// </summary>
@@ -80,7 +80,7 @@ public static class NodeFinder
     /// <summary>
     /// 빛만 보고 믿고 누를 수 있는 등급인가. **파란 빛 · 보랏빛이다.**
     /// 파란 빛: 맞은편에도 걸려야 한다는 조건(<see cref="MinAcross"/>)을 두면, 12-20 에 훑은 실제 화면 743장(숲 239 · 바위 321 · 안개 183)에서
-    /// 빛이 도는 것(두두베리 · 밤 · 꽃잎 물고기 · 정제 광석 · 조개) 말고 걸린 것은 네 곳이다: 숲의 유적 벽 무늬 한 장면 · 바위의 물음표 석상 두 곳(세 장면 중 한 장면씩) ·
+    /// 빛이 도는 것(두두베리 · 갑각밤 · 꽃잎어 · 정제 광석 · 조개) 말고 걸린 것은 네 곳이다: 숲의 유적 벽 무늬 한 장면 · 바위의 물음표 석상 두 곳(세 장면 중 한 장면씩) ·
     /// 화면 위쪽의 깃발 단추 옆 (재료를 찾는 범위 밖). 한 자리를 두 번 봐서 두 번 다 보여야 누르므로 깜빡 걸리는 것은 안 눌린다.
     /// 조건이 없을 때는 안개의 나라 해초 잎에만 아홉 곳이 걸렸다.
     /// 보랏빛: 실제 화면 617장에서 한 번도 안 걸렸다 — 다만 진짜 보랏빛 재료는 받은 화면(크기를 줄인 것) 한 장에서만 맞춰 봤다.
@@ -178,7 +178,18 @@ public static class NodeFinder
     /// 틈이 없던 12-20 화면 706장(숲 · 바위 · 안개)은 어디를 재도 3% 를 못 넘는다 (가장 큰 것이 안개의 나라의 보라색 산호).
     /// **틈의 바로 옆 칸에 난 진짜 재료도 틈으로 볼 수 있다** (틈의 몸이 100점 안에 들어온다) — 틈을 누르는 것보다 재료 하나를 지나치는 쪽을 골랐다.
     /// </summary>
-    public static bool NearRift(Picture frame, int x, int y) => RiftAround(frame, x, y) >= RiftShare;
+    public static bool NearRift(Picture frame, int x, int y) => RiftNear(frame, x, y) >= RiftShare;
+
+    /// <summary>
+    /// 틈은 세로로 길어서, 고리가 뾰족한 끝에 걸리면 둘레 100점 안에는 끝만 조금 들어온다 → 원을 이만큼 위 · 아래로 옮긴 것도 잰다.
+    /// 12-21 시험판 8 로 실제로 돈 판의 화면: 틈의 위쪽 끝 옆 (600, 1138) 에 걸린 고리가 제자리 원으로는 7% (문턱 8% 바로 밑) 였다 —
+    /// 그 자리는 다른 고리가 틈으로 읽혀서 안 눌렀지만, 그것 하나만 보였으면 눌렀을 것이다. 아래로 옮긴 원에는 27% 가 찬다.
+    /// </summary>
+    public const int RiftShift = 90;
+
+    /// <summary>(x, y) 둘레의 원과 그것을 위 · 아래로 옮긴 원, 셋 중 짙은 남보라가 가장 많이 찬 몫.</summary>
+    public static double RiftNear(Picture frame, int x, int y) =>
+        Math.Max(RiftAround(frame, x, y), Math.Max(RiftAround(frame, x, y - RiftShift), RiftAround(frame, x, y + RiftShift)));
 
     /// <summary>(x, y) 에서 radius 점 안의 점 중 짙은 남보라의 몫 (두 점마다 하나 · 화면 밖은 빼고).</summary>
     public static double RiftAround(Picture frame, int x, int y, int radius = RiftRadius)

@@ -47,6 +47,12 @@ public static class GatherNames
 
     public static string Item(string english) => Items.GetValueOrDefault(english, english);
 
+    /// <summary>
+    /// 그 재료의 우리 이름이 **게임에서 캤을 때 뜨는 이름 그대로**인가 (캔 것의 띠로 확인한 것만 — 나머지는 영어 이름을 옮긴 짐작이다).
+    /// 확인한 이름의 자리에서 다른 이름이 캐지면 다른 것을 캔 것이고, 짐작한 이름의 자리에서는 우리 표가 틀린 것일 수 있다.
+    /// </summary>
+    public static bool Confirmed(string english) => english is "Potato" or "Rounberry" or "Chestnut" or "Petal Fish";
+
     public static int? Roman(string text)
     {
         int sum = 0, last = 0;
@@ -67,10 +73,10 @@ public static class GatherNames
         ["Rounberry"] = "두두베리", ["Plump Rounberry"] = "통통한 두두베리",      // 게임에 뜨는 이름 (캤을 때 「두두베리x2」)
         ["Bird Egg"] = "새알", ["Blue Bird Egg"] = "파란 새알", ["Cobalt Bird Egg"] = "코발트 새알",
         ["Prickle Pear"] = "선인장 열매", ["Thorn Pear"] = "가시 선인장 열매",
-        ["Chestnut"] = "밤", ["Ferrous Chestnut"] = "무쇠 밤",
+        ["Chestnut"] = "갑각밤", ["Ferrous Chestnut"] = "무쇠 갑각밤",              // 게임에 뜨는 이름 (캤을 때 「갑각밤x2」) — 윗등급 이름은 짐작
         ["Oasis Star"] = "오아시스 별", ["Oasis Nova"] = "오아시스 노바",
         ["Aqua Dancer"] = "아쿠아 댄서", ["Dancing Leaf"] = "춤추는 잎",
-        ["Petal Fish"] = "꽃잎 물고기", ["Fresh Petal Fish"] = "싱싱한 꽃잎 물고기",
+        ["Petal Fish"] = "꽃잎어", ["Fresh Petal Fish"] = "싱싱한 꽃잎어",          // 게임에 뜨는 이름 (캤을 때 「꽃잎어x2」) — 윗등급 이름은 짐작
         ["Octopus"] = "문어", ["Tidal Octopus"] = "파도 문어",
         ["Beans"] = "콩", ["Crunchy Beans"] = "아삭한 콩",
         ["Bamboo Shoot"] = "죽순", ["Prime Bamboo Shoot"] = "최상급 죽순",
