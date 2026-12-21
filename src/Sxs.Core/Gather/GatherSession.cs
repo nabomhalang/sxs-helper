@@ -50,6 +50,9 @@ public sealed record GatherRequest
 
     /// <summary>셋째 조각 (data/gather/world3.png · <see cref="WorldReader.LoadMark3"/>). 없으면 탐색 단추만 본다.</summary>
     public Picture? WorldMark3 { get; init; }
+
+    /// <summary>초대 띠의 수락 단추 그림 (data/gather/invite.png · <see cref="WorldReader.LoadInvite"/>). 없으면 초대 띠를 못 알아본다.</summary>
+    public Picture? InviteMark { get; init; }
     public string MarkProblem { get; init; } = "";
 
     public required IEmulator Emulator { get; init; }
@@ -147,6 +150,7 @@ public static class GatherSession
         }
         else say($"{name}의 큰 지도예요");
 
+        if (r.InviteMark is null) say("초대 창의 그림을 못 읽어서, 초대 창이 떠도 못 알아봐요 — 꼭 지켜보면서 써 주세요");
         var order = GatherRunner.Order(r.Spots, start);
         say($"{name} · {GatherAutoViews.Count(order)}을 돌아요");
         if (!r.Press) say("보기만 해요 — 누르려던 것은 「(누르지 않음)」 으로 남겨요");
@@ -162,6 +166,7 @@ public static class GatherSession
             WorldMark = mark,
             WorldMark2 = r.WorldMark2,
             WorldMark3 = r.WorldMark3,
+            InviteMark = r.InviteMark,
             Press = r.Press,
             Keep = r.Shots is { } shots ? shots.Keep : null,
             Sprites = r.Sprites,

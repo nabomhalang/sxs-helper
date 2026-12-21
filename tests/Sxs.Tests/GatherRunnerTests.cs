@@ -29,6 +29,19 @@ public sealed class GatherRunnerTests
         /// HideEmote = 얼굴 단추가 안 보인다 (다른 창이 아래쪽을 다 가렸다).
         /// </summary>
         public bool Lone, HideEmote;
+        /// <summary>초대 띠의 수락(✓) 단추 그림 (60 × 60 · 지어낸 그림).</summary>
+        public readonly Picture InviteMark;
+        /// <summary>
+        /// 초대 띠 (「파티 초대 … [X] / [✓]」 — 화면 왼쪽 끝 ~ x 530 · 어두운 머리띠 + 밝은 몸통): InviteAtShot 번째로 찍을 때 떠서 InviteShots 장 동안 떠 있다 (어느 화면이든 그 위에).
+        /// 떠 있는 동안 띠 안을 누르면 InvitePresses 에 세고 그 누름은 게임에 닿지 않는다 — 채집은 한 번도 누르면 안 된다.
+        /// </summary>
+        public int InviteAtShot = -1, InviteShots, InviteY = 1128, InviteSeen, InvitePresses;
+        /// <summary>
+        /// InviteTail = 띠가 그려지지 않게 된 뒤에도 이만큼의 장면 동안은 아직 떠 있다 (나가는 중 — 그림으로는 못 알아보지만 누르면 눌린다).
+        /// InviteBlink = 떠 있는 동안의 이 번째(0부터) 장면에서는 그려지지 않는다 (-1 = 없음). InviteDx = 띠가 가로로 이만큼 밀려 그려진다.
+        /// </summary>
+        public int InviteTail, InviteBlink = -1, InviteDx;
+        private bool _inviteUp;
         /// <summary>화면 밖의 캐릭터를 가리키는 얼굴 말풍선이 덮는 단추: "left" · "right" · "both"(다른 창이 둘 다 가림) · 빈칸 = 없음.</summary>
         public string Bubble = "";
         public string Screen = "world";
@@ -113,6 +126,9 @@ public sealed class GatherRunnerTests
             var rgb3 = new byte[48 * 48 * 3];
             new Random(13).NextBytes(rgb3);
             Mark3 = new Picture(48, 48, rgb3);
+            var rgb4 = new byte[60 * 60 * 3];
+            new Random(14).NextBytes(rgb4);
+            InviteMark = new Picture(60, 60, rgb4);
         }
 
         public EmulatorKind Kind => EmulatorKind.Ld;
@@ -246,6 +262,21 @@ public sealed class GatherRunnerTests
             {
                 for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (30, 30, 60);
             }
+            long inviteEnd = (long)InviteAtShot + InviteShots;
+            _inviteUp = InviteAtShot >= 0 && Shots >= InviteAtShot && Shots < inviteEnd + InviteTail;
+            if (_inviteUp && Shots < inviteEnd && Shots - InviteAtShot != InviteBlink)
+            {
+                InviteSeen++;
+                for (int y = InviteY - 59; y < InviteY + 72; y++)
+                    for (int x = 0; x < 531; x++)
+                    {
+                        if (y < InviteY - 20) Put(x, y, 34, 34, 34);
+                        else Put(x, y, 226, 226, 225);
+                    }
+                for (int y = 0; y < 60; y++)
+                    for (int x = 0; x < 60; x++)
+                        Put(InviteBanner.MarkX + InviteDx + x, InviteY + y, InviteMark.Rgb[(y * 60 + x) * 3], InviteMark.Rgb[(y * 60 + x) * 3 + 1], InviteMark.Rgb[(y * 60 + x) * 3 + 2]);
+            }
             return Task.FromResult(new Shot(new Picture(900, 1600, rgb), null, ""));
         }
 
@@ -275,6 +306,12 @@ public sealed class GatherRunnerTests
         {
             bool drag = Math.Abs(x2 - x) + Math.Abs(y2 - y) > 30;
             Presses.Add($"{Screen}:{(drag ? "drag" : "tap")}:{x},{y}");
+            if (_inviteUp)
+            {
+                // 띠가 떠 있는 동안: 띠 안을 누르면 초대에 답한 것이다 (게임에는 안 닿는다). 띠 밖이라도 띠가 뜬 채 누른 것은 센다 — 채집은 띠가 보이면 아무것도 안 눌러야 한다
+                InvitePresses++;
+                if (x < 531 && y >= InviteY - 59 && y < InviteY + 72) return Task.FromResult(true);
+            }
             if (Screen == "world")
             {
                 if (Math.Abs(x - 770) < 110 && Math.Abs(y - 222) < 110)
@@ -366,6 +403,7 @@ public sealed class GatherRunnerTests
             WorldMark = game.Mark,
             WorldMark2 = game.Mark2,
             WorldMark3 = game.Mark3,
+            InviteMark = game.InviteMark,
             Press = press,
             StopRequested = stop ?? (() => false),
             Sprites = FakeGame.Sprites,

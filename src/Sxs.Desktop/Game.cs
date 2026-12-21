@@ -132,6 +132,7 @@ internal static class Macros
             WorldMark = mark,
             WorldMark2 = WorldReader.LoadMark2(files.Dir),
             WorldMark3 = WorldReader.LoadMark3(files.Dir),
+            InviteMark = WorldReader.LoadInvite(files.Dir),
             MarkProblem = markProblem,
             Sprites = sprites,
             SpriteProblem = spriteProblem,

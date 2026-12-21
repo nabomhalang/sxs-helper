@@ -96,6 +96,9 @@ public static partial class WorldReader
     /// <summary>자료 폴더에서 셋째 조각(얼굴 단추)을 읽는다. 없거나 못 읽으면 null (탐색 단추만으로 돈다).</summary>
     public static Picture? LoadMark3(string dataDir) => LoadExtra(dataDir, "world3.png");
 
+    /// <summary>자료 폴더에서 초대 띠의 수락 단추 그림을 읽는다 (<see cref="InviteBanner"/>). 없거나 못 읽으면 null (초대 띠를 못 알아본다).</summary>
+    public static Picture? LoadInvite(string dataDir) => LoadExtra(dataDir, "invite.png");
+
     private static Picture? LoadExtra(string dataDir, string name)
     {
         try

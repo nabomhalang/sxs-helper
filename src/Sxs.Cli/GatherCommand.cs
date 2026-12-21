@@ -30,12 +30,19 @@ internal static class GatherCommand
         }
         (Sxs.Core.Vision.Picture, Sxs.Core.Vision.Picture?, Sxs.Core.Vision.Picture?)? marks = a.Get("data") is { } data
             ? (Sxs.Core.Vision.Picture.Load(Path.Combine(data, "gather", "world.png")), WorldReader.LoadMark2(data), WorldReader.LoadMark3(data)) : null;
-        int maps = 0, worlds = 0, mostCovered = 0;
+        var invite = a.Get("data") is { } inviteData ? WorldReader.LoadInvite(inviteData) : null;
+        int maps = 0, worlds = 0, mostCovered = 0, invites = 0;
         var lit = new LitCells(kingdom.Width, kingdom.Height);
         foreach (var (file, rel) in OcrCommands.Frames(Path.GetFullPath(a.Need("shots")), a.Get("only")))
         {
             if (OcrCommands.TryLoad(file) is not { Width: ShopLayouts.ScreenWidth, Height: ShopLayouts.ScreenHeight } frame) continue;
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            // --data 폴더를 주면 초대 띠(「파티 초대 … [X] / [✓]」)가 떠 있는지도 본다 — 채집은 이것이 보이면 아무것도 안 누르고 기다린다
+            if (InviteBanner.Shown(frame, invite))
+            {
+                invites++;
+                Console.Write("[초대 창] ");
+            }
             if (BigMap.Locate(frame, kingdom) is { } fix)
             {
                 maps++;
@@ -63,7 +70,7 @@ internal static class GatherCommand
             string loot = sight.Loot is { } l ? $"{l.Item}x{l.Count}" : "-";
             Console.WriteLine($"{rel} 월드 자리={Shown(sight.Position)} 캔것={loot}{(sight.Refused ? " 거절" : "")}");
         }
-        Console.WriteLine($"큰 지도 {maps} · 그 밖 {worlds} · 밝던 칸이 가려진 수는 많을 때 {mostCovered} (창으로 보는 문턱 {GatherRunner.MaxCovered})");
+        Console.WriteLine($"큰 지도 {maps} · 그 밖 {worlds} · 밝던 칸이 가려진 수는 많을 때 {mostCovered} (창으로 보는 문턱 {GatherRunner.MaxCovered}){(invite is null ? "" : $" · 초대 창 {invites}")}");
         return 0;
     }
 
@@ -145,6 +152,7 @@ internal static class GatherCommand
             WorldMark = mark,
             WorldMark2 = mark2,
             WorldMark3 = mark3,
+            InviteMark = WorldReader.LoadInvite(dataDir),
             Press = press,
             Keep = shots is null ? null : shots.Keep,
             Tour = tour,
