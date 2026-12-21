@@ -31,12 +31,12 @@ public sealed class GatherShots(string dir, Func<DateTime> now, int max = Gather
         try
         {
             Directory.CreateDirectory(dir);
-            // 이름이 시각 순이라 이름 순으로 오래된 것부터 지운다 — 같은 무리(빈 자리 · 그 밖) 안에서만
-            string safe = Safe(tag);
-            bool plain = safe == PlainTag;
+            // 이름이 시각 순이라 이름 순으로 오래된 것부터 지운다 — 같은 무리(빈 자리 · 그 밖) 안에서만.
+            // 이름에 해까지 넣는다 (「MMdd」 만이면 1월 1일부터 새 장면이 12월 것보다 앞에 서서 새것부터 지워졌다 · 그 꼴의 옛 이름은 「1222-…」 라 「2026…」 보다 앞 = 먼저 지워진다)
+            string name = string.Create(CultureInfo.InvariantCulture, $"{now():yyyyMMdd-HHmmss}-{++_n:000}-{Safe(tag)}.png");
+            bool plain = Plain(name);
             var old = Directory.GetFiles(dir, "*.png").Where(f => Plain(f) == plain).OrderBy(Path.GetFileName, StringComparer.Ordinal).ToList();
             for (int i = 0; i <= old.Count - max; i++) File.Delete(old[i]);
-            string name = string.Create(CultureInfo.InvariantCulture, $"{now():MMdd-HHmmss}-{++_n:000}-{safe}.png");
             File.WriteAllBytes(Path.Combine(dir, name), frame.ToPng(level: CompressionLevel.Optimal));
             Saved++;
         }

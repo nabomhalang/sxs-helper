@@ -19,6 +19,8 @@ public sealed class GatherGuardTests
         public Func<int, int, int, int, bool>? Swallow;
         public int StaleAfterPress;
         public readonly List<string> Sent = [];
+        /// <summary>마지막으로 찍은 것이 쓸 수 없는 것(못 찍음 · 크기가 다름)인데 누른 수 — 늘 0 이어야 한다 (낡은 화면을 보고 누른 것).</summary>
+        public int PressedBlind;
         private Shot? _last;
         private int _stale;
 
@@ -44,6 +46,7 @@ public sealed class GatherGuardTests
         public Task<bool> PressAsync(int x, int y, int x2, int y2, int durationMs, CancellationToken ct = default)
         {
             bool drag = Math.Abs(x2 - x) + Math.Abs(y2 - y) > 30;
+            if (_last is not { Picture: { Width: 900, Height: 1600 } }) PressedBlind++;
             Sent.Add($"{game.Screen}:{(drag ? "drag" : "tap")}:{x},{y}");
             _stale = StaleAfterPress;
             if (Swallow is not null && Swallow(x, y, x2, y2)) return Task.FromResult(true);
@@ -519,17 +522,25 @@ public sealed class GatherGuardTests
     [InlineData(14)]
     public async Task 화면을_두_번까지_못_찍어도_다시_찍어서_끝까지_캔다(int atShot)
     {
-        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104)) { RefuseFirst = false, FailShots = [atShot, atShot + 1] };
-        game.Nodes[(60, 101)] = ("감자", 4);
-        game.Nodes[(70, 104)] = ("감자", 4);
-        var wrap = new Wrap(game);
-        var (runner, log) = Runner(game, wrap);
-        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        async Task<(GatherResult Result, List<string> Log, GatherRunnerTests.FakeGame Game, Wrap Wrap)> Run(HashSet<int> fail)
+        {
+            var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104)) { RefuseFirst = false, FailShots = fail };
+            game.Nodes[(60, 101)] = ("감자", 4);
+            game.Nodes[(70, 104)] = ("감자", 4);
+            var wrap = new Wrap(game);
+            var (runner, log) = Runner(game, wrap);
+            return (await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room), log, game, wrap);
+        }
+        var (result, log, game, wrap) = await Run([atShot, atShot + 1]);
         Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
         Assert.True(game.Shots > atShot + 1, "못 찍는 장면 전에 판이 끝났다");
         Assert.Contains(log, l => l.Contains("화면을 못 찍었어요 (에뮬레이터가 화면을 주지 않았어요) — 잠깐 뒤 다시 찍어요", StringComparison.Ordinal));
         Assert.Contains(log, l => l.Contains("다시 찍었어요 — 이어서 해요", StringComparison.Ordinal));
         Assert.Empty(game.Nodes);
+        // 못 찍은 뒤 다시 찍기 전에는 누르지 않고 (낡은 화면을 보고 누르지 않는다), 누른 것도 못 찍은 일이 없던 판과 같다
+        Assert.True(wrap.PressedBlind == 0, $"못 찍은 뒤 다시 찍지 않고 {wrap.PressedBlind}번 눌렀다\n{string.Join("\n", wrap.Sent)}");
+        var clean = await Run([]);
+        Assert.True(wrap.Sent.Count == clean.Wrap.Sent.Count, $"누른 수 {wrap.Sent.Count} · 못 찍은 일이 없던 판 {clean.Wrap.Sent.Count}\n{string.Join("\n", wrap.Sent)}");
     }
 
     [Fact]
@@ -545,11 +556,104 @@ public sealed class GatherGuardTests
             var (runner, log) = Runner(game, wrap);
             var result = await runner.RunAsync([Potato(60, 100)], Room);
             Assert.True(result.End == GatherEnd.NoShot, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
-            string why = odd ? "화면 크기가 900x1500 이에요" : "에뮬레이터가 화면을 주지 않았어요";
-            Assert.Equal($"화면을 {GatherRunner.MaxShotTries}번 이어서 못 찍어서 멈춰요 ({why}) — 지어낸 게임이 켜져 있는지 봐 주세요", result.Why);
+            Assert.Equal(odd
+                ? $"화면을 {GatherRunner.MaxShotTries}번 이어서 못 찍어서 멈춰요 (화면 크기가 900x1500 이에요) — 지어낸 게임 화면 설정을 1600 x 900 · 240 dpi 로 맞춰 주세요"
+                : $"화면을 {GatherRunner.MaxShotTries}번 이어서 못 찍어서 멈춰요 (에뮬레이터가 화면을 주지 않았어요) — 지어낸 게임이 켜져 있는지 봐 주세요", result.Why);
+            Assert.Equal(0, wrap.PressedBlind);
             Assert.Equal(GatherRunner.MaxShotTries - 1, log.Count(l => l.Contains("잠깐 뒤 다시 찍어요", StringComparison.Ordinal)));
             Assert.Equal(5, game.Shots);                // 못 찍은 셋째 장면 뒤로는 더 찍지도 누르지도 않는다
             Assert.Single(game.Nodes);
+        }
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public async Task 초대_창을_기다리는_동안에_못_찍어도_다시_찍고_띠가_떠_있는_동안에는_안_누른다(int atShot)
+    {
+        // 띠를 기다리는 고리 안의 찍기도 같은 다시 찍기를 쓴다 — 띠가 뜬 다음 두 장을 못 찍게 한다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104))
+        {
+            RefuseFirst = false, InviteAtShot = atShot, InviteShots = 5, FailShots = [atShot + 1, atShot + 2],
+        };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.True(game.InviteSeen >= 1, "띠가 뜨기 전에 판이 끝났다");
+        Assert.Equal(0, game.InvitePresses);
+        Assert.Equal(0, wrap.PressedBlind);
+        int wait = log.FindIndex(l => l.Contains("사라지기를 기다려요", StringComparison.Ordinal));
+        Assert.True(wait >= 0 && log.Skip(wait).Any(l => l.Contains("다시 찍었어요", StringComparison.Ordinal)), string.Join("\n", log));
+
+        // 기다리는 중에 세 번 이어서 못 찍으면 눌러 보지 않고 못 찍은 것으로 멈춘다
+        game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104))
+        {
+            RefuseFirst = false, InviteAtShot = atShot, InviteShots = 5, FailShots = [atShot + 1, atShot + 2, atShot + 3],
+        };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        wrap = new Wrap(game);
+        (runner, log) = Runner(game, wrap);
+        result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result.End == GatherEnd.NoShot, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Contains(log, l => l.Contains("사라지기를 기다려요", StringComparison.Ordinal));
+        Assert.Equal(0, game.InvitePresses);
+        Assert.Equal(0, wrap.PressedBlind);
+    }
+
+    [Fact]
+    public async Task 다시_찍는_사이에_멈춰_달라고_하면_더_찍지_않고_멈춘_것으로_끝낸다()
+    {
+        // 못 찍은 것으로 적지 않는다 · 미니맵도 안 누른다
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false, FailShots = [1, 2, 3] };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var stopGame = game;
+        var (runner, log) = Runner(game, wrap, stop: () => stopGame.Shots >= 1);
+        var result = await runner.RunAsync([Potato(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Stopped, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Equal("멈춰 달라는 요청이 와서 멈춰요", result.Why);
+        Assert.Equal(1, game.Shots);
+        Assert.Empty(wrap.Sent);
+
+        // 다시 찍어서 얻은 화면을 본 뒤에 멈춰 달라고 했어도 미니맵을 누르지 않는다
+        game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false, FailShots = [1] };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        wrap = new Wrap(game);
+        var stopGame2 = game;
+        (runner, log) = Runner(game, wrap, stop: () => stopGame2.Shots >= 2);
+        result = await runner.RunAsync([Potato(60, 100)], Room);
+        Assert.True(result.End == GatherEnd.Stopped, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.Empty(wrap.Sent);
+    }
+
+    [Fact]
+    public void 해가_바뀌어도_오래된_장면부터_지운다()
+    {
+        // 이름에 해가 없으면 1월 1일부터 「0101-…」 이 「1231-…」 앞에 서서 새 장면부터 지워진다
+        string dir = Path.Combine(Path.GetTempPath(), "sxs-gather-shots-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(Path.Combine(dir, "1222-023600-001-unread.png"), [1]);         // 해가 없던 옛 이름 — 가장 먼저 지운다
+            var at = new DateTime(2026, 12, 31, 23, 59, 58);
+            var shots = new GatherShots(dir, () => at, max: 3);
+            var frame = new Picture(4, 2, new byte[4 * 2 * 3]);
+            for (int i = 0; i < 5; i++)
+            {
+                shots.Keep("unread", frame);
+                at = at.AddSeconds(1);
+            }
+            Assert.Equal(["20270101-000000-003-unread.png", "20270101-000001-004-unread.png", "20270101-000002-005-unread.png"],
+                Directory.GetFiles(dir).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
         }
     }
 
@@ -855,9 +959,9 @@ public sealed class GatherGuardTests
             }
             Assert.Equal(5, shots.Saved);
             // 빈 자리 장면과 그 밖은 따로 센다 — 빈 자리 둘 · 그 밖 셋이라 아직 하나도 안 지운다 (지우는 것은 아래 시험)
-            Assert.Equal(["1219-191500-001-empty.png", "1219-191507-002-node.png", "1219-191514-003-arrived.png", "1219-191521-004-lostx.png", "1219-191528-005-empty.png"],
+            Assert.Equal(["20261219-191500-001-empty.png", "20261219-191507-002-node.png", "20261219-191514-003-arrived.png", "20261219-191521-004-lostx.png", "20261219-191528-005-empty.png"],
                 Directory.GetFiles(dir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
-            var back = Picture.Load(Path.Combine(dir, "1219-191528-005-empty.png"));
+            var back = Picture.Load(Path.Combine(dir, "20261219-191528-005-empty.png"));
             Assert.Equal((4, 2), (back.Width, back.Height));
         }
         finally
@@ -885,13 +989,13 @@ public sealed class GatherGuardTests
             Keep("unread");
             for (int i = 0; i < 50; i++) Keep("empty");
             var names = Directory.GetFiles(dir).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
-            Assert.Equal(["1222-023600-001-before.png", "1222-023601-002-unread.png", "1222-023649-050-empty.png", "1222-023650-051-empty.png", "1222-023651-052-empty.png"], names);
+            Assert.Equal(["20261222-023600-001-before.png", "20261222-023601-002-unread.png", "20261222-023649-050-empty.png", "20261222-023650-051-empty.png", "20261222-023651-052-empty.png"], names);
             // 드문 장면끼리는 그대로 가장 새것 몇 장만
             for (int i = 0; i < 3; i++) Keep("lost");
             names = Directory.GetFiles(dir).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
             Assert.Equal(3, names.Count(n => !n.EndsWith("-empty.png", StringComparison.Ordinal)));
             Assert.Equal(3, names.Count(n => n.EndsWith("-empty.png", StringComparison.Ordinal)));
-            Assert.DoesNotContain("1222-023600-001-before.png", names);
+            Assert.DoesNotContain("20261222-023600-001-before.png", names);
         }
         finally
         {

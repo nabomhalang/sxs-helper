@@ -171,7 +171,7 @@ public sealed class GatherRunner(GatherParts parts)
             // 못 캔 자리는 마지막으로 본 화면을 남긴다 (왜 못 캤는지 나중에 볼 수 있게 — 캔 자리는 재료를 찾은 장면이 이미 남았다)
             if (!_p.Tour && _lastFrame is { } last && visit.Kind switch
                 {
-                    Visit.Empty => "empty", Visit.Unread => "unread", Visit.Full => "full", Visit.NotGathered => "notgathered", Visit.Skipped => "skipped", Visit.Lost => "lost", _ => null,
+                    Visit.Empty => "empty", Visit.Unread => "unread", Visit.Full => "full", Visit.NotGathered => "notgathered", Visit.Skipped => "skipped", Visit.Lost => "lost", Visit.NoShot when !_shotStopped => "noshot", _ => null,
                 } is { } tag) _p.Keep?.Invoke(tag, last);
             if (visit.Kind != Visit.Skipped) skippedInRow = 0;
             string name = GatherNames.Item(spot.Item);
@@ -241,7 +241,10 @@ public sealed class GatherRunner(GatherParts parts)
                 case Visit.Stopped:
                     return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
                 case Visit.NoShot:
-                    return End(GatherEnd.NoShot, $"화면을 {MaxShotTries}번 이어서 못 찍어서 멈춰요 ({_shotProblem}) — {Korean.Josa(_emulator.Name, "이", "가")} 켜져 있는지 봐 주세요");
+                    if (_shotStopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
+                    return End(GatherEnd.NoShot, $"화면을 {MaxShotTries}번 이어서 못 찍어서 멈춰요 ({_shotProblem}) — " + (_shotOdd
+                        ? $"{_emulator.Name} 화면 설정을 1600 x 900 · 240 dpi 로 맞춰 주세요"
+                        : $"{Korean.Josa(_emulator.Name, "이", "가")} 켜져 있는지 봐 주세요"));
                 default:
                     // 초대 띠를 기다리다 끝난 것은 그 까닭으로 적는다 (그 뒤의 「다른 화면」 은 띠가 떠 있어서 본 것이다)
                     if (_inviteEnd == GatherEnd.Stopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
@@ -259,6 +262,7 @@ public sealed class GatherRunner(GatherParts parts)
 
         // 1) 큰 지도 열기
         var look = await LookAsync(ct);
+        if (look.Kind != Screen.NoShot && _p.StopRequested()) return new(Visit.Stopped);      // 찍는 사이(다시 찍기 포함)에 멈춰 달라고 했으면 미니맵을 누르지 않는다
         bool opened = false;
         if (look.Kind == Screen.World)
         {
@@ -631,8 +635,13 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>초대 띠를 기다리다 끝났으면 그 끝 (Lost = 끝까지 안 사라짐 · Stopped = 기다리는 중에 멈춰 달라고 함).</summary>
     private GatherEnd? _inviteEnd;
     private int _covered;
-    /// <summary>마지막으로 못 찍은 까닭 (멈출 때 적는다).</summary>
+    /// <summary>마지막으로 못 찍은 까닭 (멈출 때 적는다) · 그것이 크기가 다른 그림이었나.</summary>
     private string _shotProblem = "";
+    private bool _shotOdd;
+    /// <summary>다시 찍는 사이에 멈춰 달라고 해서 그만 찍었다 (못 찍은 것이 아니라 멈춘 것으로 끝낸다).</summary>
+    private bool _shotStopped;
+    /// <summary>방금 본 화면을 다시 찍어서 얻었다 (기다림의 기한을 그만큼 늦춘다 — <see cref="WaitAsync"/>).</summary>
+    private bool _shotRetried;
 
     /// <summary>큰 지도로 못 읽은 화면이 어디서 걸렸는지 (기록에 남기는 꼬리말 — 다음에 고칠 때 본다).</summary>
     private string WhyNotMap(Look look) => look.Frame is not { } frame || look.Kind != Screen.Other ? ""
@@ -649,12 +658,22 @@ public sealed class GatherRunner(GatherParts parts)
             var shot = await _emulator.CaptureAsync(ct);
             if (shot.Picture is { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame)
             {
-                if (tries > 1) _p.Say("  다시 찍었어요 — 이어서 해요");
+                if (tries > 1)
+                {
+                    _shotRetried = true;
+                    _p.Say("  다시 찍었어요 — 이어서 해요");
+                }
                 return frame;
             }
+            _shotOdd = shot.Picture is not null;
             _shotProblem = shot.Picture is { } odd ? $"화면 크기가 {odd.Width}x{odd.Height} 이에요"
                 : shot.Problem.Length > 0 ? shot.Problem : "까닭을 몰라요";
             if (tries >= MaxShotTries) return null;
+            if (_p.StopRequested())
+            {
+                _shotStopped = true;
+                return null;
+            }
             _p.Say($"  화면을 못 찍었어요 ({_shotProblem}) — 잠깐 뒤 다시 찍어요");
             await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1500)), ct);
         }
@@ -752,11 +771,12 @@ public sealed class GatherRunner(GatherParts parts)
         var start = _p.Clock.Now;
         while (true)
         {
-            _inviteWaited = false;
+            _inviteWaited = _shotRetried = false;
             var look = await LookAsync(ct);
             // 초대 띠를 기다린 시간은 이 기다림에서 뺀다 (띠가 걷힌 직후의 한 장만 보고 「다른 화면」 이라 하지 않게). 띠가 끝까지 안 사라졌으면 바로 돌아간다
             if (_inviteEnd is not null) return look;
-            if (_inviteWaited) start = _p.Clock.Now;
+            // 다시 찍느라 쓴 시간도 뺀다 (못 찍은 사이에 기한이 다 가서 한 장만 보고 정하지 않게)
+            if (_inviteWaited || _shotRetried) start = _p.Clock.Now;
             if (look.Kind == want || (_p.Clock.Now - start).TotalMilliseconds >= waitMs || _p.StopRequested()) return look;
             await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 400, 800)), ct);
         }
