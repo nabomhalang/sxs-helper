@@ -502,6 +502,57 @@ public sealed class GatherGuardTests
         Assert.Equal(0, game.InvitePresses);
     }
 
+    // ───── 12-22 시험판 11: 「<」 를 누른 뒤 화면을 한 번 못 찍었더니 판이 끝났다 (같은 날 수천 장은 잘 찍혔다) ─────
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(12)]
+    [InlineData(14)]
+    public async Task 화면을_두_번까지_못_찍어도_다시_찍어서_끝까지_캔다(int atShot)
+    {
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104)) { RefuseFirst = false, FailShots = [atShot, atShot + 1] };
+        game.Nodes[(60, 101)] = ("감자", 4);
+        game.Nodes[(70, 104)] = ("감자", 4);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Potato(60, 100), Potato(70, 104)], Room);
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Got.Count: 2 }, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+        Assert.True(game.Shots > atShot + 1, "못 찍는 장면 전에 판이 끝났다");
+        Assert.Contains(log, l => l.Contains("화면을 못 찍었어요 (에뮬레이터가 화면을 주지 않았어요) — 잠깐 뒤 다시 찍어요", StringComparison.Ordinal));
+        Assert.Contains(log, l => l.Contains("다시 찍었어요 — 이어서 해요", StringComparison.Ordinal));
+        Assert.Empty(game.Nodes);
+    }
+
+    [Fact]
+    public async Task 화면을_세_번_이어서_못_찍으면_더_안_누르고_까닭을_적고_멈춘다()
+    {
+        foreach (bool odd in new[] { false, true })
+        {
+            var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100)), hero: (57, 104)) { RefuseFirst = false };
+            if (odd) game.OddShots = [3, 4, 5];
+            else game.FailShots = [3, 4, 5];
+            game.Nodes[(60, 101)] = ("감자", 4);
+            var wrap = new Wrap(game);
+            var (runner, log) = Runner(game, wrap);
+            var result = await runner.RunAsync([Potato(60, 100)], Room);
+            Assert.True(result.End == GatherEnd.NoShot, $"{result.End} {result.Why}\n{string.Join("\n", log)}");
+            string why = odd ? "화면 크기가 900x1500 이에요" : "에뮬레이터가 화면을 주지 않았어요";
+            Assert.Equal($"화면을 {GatherRunner.MaxShotTries}번 이어서 못 찍어서 멈춰요 ({why}) — 지어낸 게임이 켜져 있는지 봐 주세요", result.Why);
+            Assert.Equal(GatherRunner.MaxShotTries - 1, log.Count(l => l.Contains("잠깐 뒤 다시 찍어요", StringComparison.Ordinal)));
+            Assert.Equal(5, game.Shots);                // 못 찍은 셋째 장면 뒤로는 더 찍지도 누르지도 않는다
+            Assert.Single(game.Nodes);
+        }
+    }
+
     [Fact]
     public void 초대_창은_수락_단추의_그림으로_알아본다_어느_높이에_떠도()
     {

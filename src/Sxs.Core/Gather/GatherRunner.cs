@@ -130,6 +130,12 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>초대 띠가 안 보이는 장면이 이만큼 이어져야 「사라졌다」 로 본다 (나가는 중의 한 장에 속지 않게).</summary>
     public const int InviteClearShots = 2;
 
+    /// <summary>
+    /// 화면을 이만큼 이어서 못 찍어야 멈춘다 (사이에 1 ~ 1.5초 쉰다). 12-22 실제 게임: 「<」 를 누른 뒤 한 번 못 찍은 것으로 판이 끝났다 —
+    /// 그 앞뒤로 같은 날 수천 장은 잘 찍혔다. 다시 찍는 동안에는 아무것도 누르지 않는다 (누를지는 찍힌 화면을 보고 정한다).
+    /// </summary>
+    public const int MaxShotTries = 3;
+
     private readonly GatherParts _p = parts;
 
     // 보기만 하는 판은 부른 쪽이 잊어도 여기서 막는다 (누르는 명령이 진짜 에뮬레이터로 가지 않게)
@@ -235,7 +241,7 @@ public sealed class GatherRunner(GatherParts parts)
                 case Visit.Stopped:
                     return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
                 case Visit.NoShot:
-                    return End(GatherEnd.NoShot, "화면을 못 찍어서 멈춰요");
+                    return End(GatherEnd.NoShot, $"화면을 {MaxShotTries}번 이어서 못 찍어서 멈춰요 ({_shotProblem}) — {Korean.Josa(_emulator.Name, "이", "가")} 켜져 있는지 봐 주세요");
                 default:
                     // 초대 띠를 기다리다 끝난 것은 그 까닭으로 적는다 (그 뒤의 「다른 화면」 은 띠가 떠 있어서 본 것이다)
                     if (_inviteEnd == GatherEnd.Stopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
@@ -625,11 +631,34 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>초대 띠를 기다리다 끝났으면 그 끝 (Lost = 끝까지 안 사라짐 · Stopped = 기다리는 중에 멈춰 달라고 함).</summary>
     private GatherEnd? _inviteEnd;
     private int _covered;
+    /// <summary>마지막으로 못 찍은 까닭 (멈출 때 적는다).</summary>
+    private string _shotProblem = "";
 
     /// <summary>큰 지도로 못 읽은 화면이 어디서 걸렸는지 (기록에 남기는 꼬리말 — 다음에 고칠 때 본다).</summary>
     private string WhyNotMap(Look look) => look.Frame is not { } frame || look.Kind != Screen.Other ? ""
         : _covered >= MaxCovered ? $" (큰 지도 위에 다른 창이 뜬 것 같아요 — 밝던 칸 {_covered}개가 어둡게 가려졌어요)"
         : $" (지도 읽기: {BigMap.Explain(frame, _p.Kingdom)})";
+
+    /// <summary>
+    /// 화면 한 장. 못 찍으면(에뮬레이터가 아무것도 안 줌 · 그림이 아님 · 크기가 다름) 조금 쉬고 다시 찍는다 — <see cref="MaxShotTries"/> 번 이어서 못 찍으면 null.
+    /// </summary>
+    private async Task<Picture?> ShootAsync(CancellationToken ct)
+    {
+        for (int tries = 1; ; tries++)
+        {
+            var shot = await _emulator.CaptureAsync(ct);
+            if (shot.Picture is { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame)
+            {
+                if (tries > 1) _p.Say("  다시 찍었어요 — 이어서 해요");
+                return frame;
+            }
+            _shotProblem = shot.Picture is { } odd ? $"화면 크기가 {odd.Width}x{odd.Height} 이에요"
+                : shot.Problem.Length > 0 ? shot.Problem : "까닭을 몰라요";
+            if (tries >= MaxShotTries) return null;
+            _p.Say($"  화면을 못 찍었어요 ({_shotProblem}) — 잠깐 뒤 다시 찍어요");
+            await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1500)), ct);
+        }
+    }
 
     /// <param name="hold">
     /// 초대 띠가 떠 있으면 사라질 때까지 여기서 기다린다 (누르기 앞의 살핌은 다 이렇게).
@@ -637,8 +666,7 @@ public sealed class GatherRunner(GatherParts parts)
     /// </param>
     private async Task<Look> LookAsync(CancellationToken ct, bool hold = true)
     {
-        var shot = await _emulator.CaptureAsync(ct);
-        if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame) return new Look(Screen.NoShot, null, null);
+        if (await ShootAsync(ct) is not { } frame) return new Look(Screen.NoShot, null, null);
         _lastFrame = frame;
         // 초대 띠(「파티 초대 … [X] / [✓]」)가 떠 있으면 아무것도 누르지 않고 사라지기를 기다린다 — 띠의 단추가 지도 · 재료를 누르는 곳 안에 있다.
         // 12-21 실제 게임: 미니맵을 누른 순간 큰 지도 위에 떴고, 어두운 머리띠 덕에 「밝던 칸 31개가 가려짐」 (문턱 30) 으로 겨우 알아채 멈췄다.
@@ -663,8 +691,7 @@ public sealed class GatherRunner(GatherParts parts)
                 }
                 // 띠가 보이는 동안은 1초쯤마다, 안 보이기 시작하면 반 초 뒤에 한 번 더 본다
                 await _p.Clock.Delay(_inviteClear == 0 ? Human.ToInt(Human.Uniform(_p.Random, 800, 1200)) : Human.ToInt(Human.Uniform(_p.Random, 400, 600)), ct);
-                shot = await _emulator.CaptureAsync(ct);
-                if (shot.Picture is not { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } next) return new Look(Screen.NoShot, null, null);
+                if (await ShootAsync(ct) is not { } next) return new Look(Screen.NoShot, null, null);
                 _lastFrame = frame = next;
                 invite = Banner(frame);
             }

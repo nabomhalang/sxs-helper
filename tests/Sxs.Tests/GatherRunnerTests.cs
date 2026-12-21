@@ -37,6 +37,11 @@ public sealed class GatherRunnerTests
         /// </summary>
         public int InviteAtShot = -1, InviteShots, InviteY = 1128, InviteSeen, InvitePresses;
         /// <summary>
+        /// 이 번째로 찍을 때 화면을 못 준다 (FailShots — 에뮬레이터가 아무것도 안 줌 · OddShots — 크기가 다른 그림). 게임은 그대로 흘러간다.
+        /// 12-22 실제 게임: 「<」 를 누른 뒤 한 번 못 찍어서 판이 끝났다.
+        /// </summary>
+        public HashSet<int> FailShots = [], OddShots = [];
+        /// <summary>
         /// InviteTail = 띠가 그려지지 않게 된 뒤에도 이만큼의 장면 동안은 아직 떠 있다 (나가는 중 — 그림으로는 못 알아보지만 누르면 눌린다).
         /// InviteBlink = 떠 있는 동안의 이 번째(0부터) 장면에서는 그려지지 않는다 (-1 = 없음). InviteDx = 띠가 가로로 이만큼 밀려 그려진다.
         /// </summary>
@@ -150,6 +155,8 @@ public sealed class GatherRunnerTests
         {
             Shots++;
             Step();
+            if (FailShots.Contains(Shots)) return Task.FromResult(new Shot(null, null, "에뮬레이터가 화면을 주지 않았어요"));
+            if (OddShots.Contains(Shots)) return Task.FromResult(new Shot(new Picture(900, 1500, new byte[900 * 1500 * 3]), null, ""));
             var rgb = new byte[900 * 1600 * 3];
             void Put(int x, int y, byte r, byte g, byte b)
             {
