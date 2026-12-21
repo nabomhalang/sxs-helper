@@ -854,10 +854,44 @@ public sealed class GatherGuardTests
                 at = at.AddSeconds(7);
             }
             Assert.Equal(5, shots.Saved);
-            Assert.Equal(["1219-191514-003-arrived.png", "1219-191521-004-lostx.png", "1219-191528-005-empty.png"],
+            // 빈 자리 장면과 그 밖은 따로 센다 — 빈 자리 둘 · 그 밖 셋이라 아직 하나도 안 지운다 (지우는 것은 아래 시험)
+            Assert.Equal(["1219-191500-001-empty.png", "1219-191507-002-node.png", "1219-191514-003-arrived.png", "1219-191521-004-lostx.png", "1219-191528-005-empty.png"],
                 Directory.GetFiles(dir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
             var back = Picture.Load(Path.Combine(dir, "1219-191528-005-empty.png"));
             Assert.Equal((4, 2), (back.Width, back.Height));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void 빈_자리_장면이_아무리_쌓여도_드문_장면은_밀려나지_않는다()
+    {
+        // 12-22: 문어 · 오아시스 별을 처음 눌러 「캔 것을 못 읽음」 이 났는데, 그 장면이 뒤 판들의 빈 자리 장면 수십 장에 밀려 지워졌다
+        string dir = Path.Combine(Path.GetTempPath(), "sxs-gather-shots-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var at = new DateTime(2026, 12, 22, 2, 36, 0);
+            var shots = new GatherShots(dir, () => at, max: 3);
+            var frame = new Picture(4, 2, new byte[4 * 2 * 3]);
+            void Keep(string tag)
+            {
+                shots.Keep(tag, frame);
+                at = at.AddSeconds(1);
+            }
+            Keep("before");
+            Keep("unread");
+            for (int i = 0; i < 50; i++) Keep("empty");
+            var names = Directory.GetFiles(dir).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
+            Assert.Equal(["1222-023600-001-before.png", "1222-023601-002-unread.png", "1222-023649-050-empty.png", "1222-023650-051-empty.png", "1222-023651-052-empty.png"], names);
+            // 드문 장면끼리는 그대로 가장 새것 몇 장만
+            for (int i = 0; i < 3; i++) Keep("lost");
+            names = Directory.GetFiles(dir).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
+            Assert.Equal(3, names.Count(n => !n.EndsWith("-empty.png", StringComparison.Ordinal)));
+            Assert.Equal(3, names.Count(n => n.EndsWith("-empty.png", StringComparison.Ordinal)));
+            Assert.DoesNotContain("1222-023600-001-before.png", names);
         }
         finally
         {
