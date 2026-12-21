@@ -645,7 +645,7 @@ internal static partial class Headless
             window?.Close();
             try { Directory.Delete(temp, recursive: true); } catch (IOException) { }
         }
-        Say(failed == 0 ? "ok" : $"failed {failed}");
+        Say(failed == 0 ? "result ok" : $"result failed {failed}");
         return failed == 0 ? 0 : 1;
     }
 
@@ -1291,7 +1291,7 @@ internal static partial class Headless
             chat.DeleteTestKey();
         }
         Want("cleaned", chat.ReadOldIme(), false);
-        Say(failed == 0 ? "result ok" : $"result failed {failed}");
+        Say(failed == 0 ? "ok" : $"failed {failed}");
         return failed == 0 ? 0 : 1;
     }
 
