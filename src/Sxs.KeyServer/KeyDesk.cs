@@ -86,7 +86,11 @@ public sealed partial class KeyDesk(IKeyStore store, LeaseSigner signer, TimePro
             var mine = held.Devices.FirstOrDefault(d => d.Device == device);
             bool counted = mine is not null && Counts(mine, now);
             int others = held.Devices.Count(d => d.Device != device && Counts(d, now));
-            if (!counted && others >= key.MaxDevices)
+            // 자리는 먼저 온 PC 부터 MaxDevices 대까지 — 관리 화면에서 PC 수를 줄이면 나중에 온 PC 부터 못 받는다
+            bool seated = counted && held.Devices.Where(d => Counts(d, now))
+                .OrderBy(d => d.FirstSeen).ThenBy(d => d.Device, StringComparer.Ordinal)
+                .Take(key.MaxDevices).Any(d => d.Device == device);
+            if (counted ? !seated : others >= key.MaxDevices)
             {
                 await held.AddAttemptAsync(new AttemptRecord { KeyId = key.Id, Device = device, At = now, Code = DenialCodes.TooManyDevices, Version = version, Platform = platform }, ct);
                 return new ActivateResult.Refused(Denial.TooManyDevices);

@@ -34,7 +34,7 @@ public sealed class KeyServerOptions
     public string Kid { get; set; } = "k1";
     /// <summary>IP 하나가 1분에 물을 수 있는 횟수.</summary>
     public int ActivatePerMinute { get; set; } = 20;
-    /// <summary>믿는 앞단 (101 nginx) — 그곳이 준 X-Forwarded-For 만 쓴다.</summary>
+    /// <summary>믿는 앞단 (리버스 프록시) — 그곳이 준 X-Forwarded-For 만 쓴다.</summary>
     public string Proxies { get; set; } = "";
 }
 
@@ -70,6 +70,7 @@ public static class KeyServerSetup
             ? LeaseSigner.FromPemFile(keys.SigningKey, keys.Kid)
             : throw new InvalidOperationException("Keys:SigningKey (서명 키 PEM 파일) 가 없어요"));
         services.TryAddSingleton<KeyDesk>();
+        services.AddHostedService<AttemptSweeper>();      // 오래된 거절 기록은 하루 한 번 지운다
         // 한글을 &#x…; 로 바꾸지 않고 그대로 쓴다 (HTML 특수 글자는 여전히 바꾼다)
         services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
             o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
@@ -182,7 +183,7 @@ public static class KeyServerSetup
 
         app.MapPost("/v1/activate", async (HttpRequest http, KeyDesk desk, CancellationToken ct) =>
         {
-            // 몸통은 4KB 까지만 읽는다 (앱이 보내는 것은 200바이트쯤 · 101 nginx 도 4k 로 막는다)
+            // 몸통은 4KB 까지만 읽는다 (앱이 보내는 것은 200바이트쯤 · 앞단 프록시도 막는다)
             if (http.ContentLength > MaxActivateBody) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
             var buffer = new byte[MaxActivateBody + 1];
             int read = 0, got;

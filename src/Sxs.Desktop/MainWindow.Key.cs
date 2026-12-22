@@ -65,6 +65,9 @@ public partial class MainWindow
     /// <summary>켤 때 · 「다시 확인」 과 같은 일 (창을 안 띄우면 Opened 가 안 온다).</summary>
     internal Task CheckKeyAsync() => StartKeyAsync();
 
+    /// <summary>켜 둔 채 몇 시간마다 다시 묻는 것과 같은 일.</summary>
+    internal Task RefreshKeyNowAsync() => RefreshKeyAsync();
+
     /// <summary>키 칸(설정 › 키 바꾸기 면 그 칸)에 적고 「확인」 을 누른 것처럼.</summary>
     internal Task TryKeyAsync(string typed, bool fromSettings = false)
     {
@@ -127,10 +130,27 @@ public partial class MainWindow
     private async Task RefreshKeyAsync()
     {
         if (_gate is null || _keyBusy || _locked) return;
-        _keyBusy = true;
-        try { _keyState = await _gate.RefreshAsync(); }
-        finally { _keyBusy = false; }
+        // 켤 때 이미 거절을 받아 둔 채면 (매크로가 돌던 중) 다시 묻지 않는다 — 적어 둔 알림을 지우지 않게
+        if (_gate.State.IsOpen)
+        {
+            _keyBusy = true;
+            try { _keyState = await _gate.RefreshAsync(); }
+            finally { _keyBusy = false; }
+        }
         RenderKeySettings();
+        KeyBlocks();
+    }
+
+    /// <summary>
+    /// 무엇을 켜기 전 · 매크로가 멈출 때 · 다시 물은 뒤: 키를 더 못 쓰면 (끊김 · 서버에 못 닿은 채 확인 기한이 지남)
+    /// 매크로가 안 도는 때에 키 화면으로 잠근다. 도는 매크로는 끊지 않는다. 잠겨 있으면 true.
+    /// </summary>
+    private bool KeyBlocks()
+    {
+        if (_locked) return true;
+        if (_gate is null || _host.Running || !KeyViews.ShouldClose(_keyState, KeyNow())) return false;
+        Lock(KeyViews.Closed(_keyState), savedTail: _gate.SavedTail);
+        return true;
     }
 
     private async Task EnterKeyAsync(TextBox box, TextBlock message, bool fromSettings)

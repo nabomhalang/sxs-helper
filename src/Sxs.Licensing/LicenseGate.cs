@@ -18,7 +18,7 @@ public enum Access
 /// <summary>지금 상태. <see cref="Offline"/> = 서버에 못 닿아 저장된 사용권으로 열었음.</summary>
 public sealed record LicenseState(Access Access, Lease? Lease = null, Denial? Denial = null, bool Offline = false)
 {
-    /// <summary>쓰는 중에 서버가 키를 안 받았음 — 지금 도는 것은 끊지 않고 다음에 켤 때 막힌다.</summary>
+    /// <summary>쓰는 중에 서버가 키를 안 받았음 — 지금 도는 것은 끊지 않고, 멈추면 (또는 다음에 켤 때) 막힌다.</summary>
     public Denial? RefusedLater { get; init; }
 
     public bool IsOpen => Access == Access.Open;
@@ -84,7 +84,7 @@ public sealed class LicenseGate
         var now = _now();
         if (answer is Activation.Granted granted && Fresh(granted.Lease) is { } lease)
         {
-            Remember(data with { Key = body, Lease = granted.Lease }, now);
+            Remember(data with { Key = body, Lease = granted.Lease }, now, lease);
             return State = new LicenseState(Access.Open, lease);
         }
         if (answer is Activation.Refused refused)
@@ -115,7 +115,7 @@ public sealed class LicenseGate
             var answer = await AskAsync(body, ct).ConfigureAwait(false);
             if (answer is Activation.Granted granted && Fresh(granted.Lease) is { } lease)
             {
-                Remember(_file.Load() with { Key = body, Lease = granted.Lease }, _now());
+                Remember(_file.Load() with { Key = body, Lease = granted.Lease }, _now(), lease);
                 attempt = new LicenseState(Access.Open, lease);
             }
             else if (answer is Activation.Refused refused) attempt = new LicenseState(Access.Refused, Denial: refused.Denial);
@@ -125,7 +125,7 @@ public sealed class LicenseGate
         return attempt;
     }
 
-    /// <summary>켜 둔 채로 다시 묻기. 열려 있을 때만 · 못 닿으면 아무것도 안 바꾼다 · 거절되면 다음에 켤 때 막히게만.</summary>
+    /// <summary>켜 둔 채로 다시 묻기. 열려 있을 때만 · 못 닿으면 아무것도 안 바꾼다 · 거절되면 적어 두기만 (닫는 것은 창이 매크로가 멈춘 뒤에).</summary>
     public async Task<LicenseState> RefreshAsync(CancellationToken ct = default)
     {
         if (!State.IsOpen) return State;
@@ -135,7 +135,7 @@ public sealed class LicenseGate
         var now = _now();
         if (answer is Activation.Granted granted && Fresh(granted.Lease) is { } lease)
         {
-            Remember(data with { Lease = granted.Lease }, now);
+            Remember(data with { Lease = granted.Lease }, now, lease);
             return State = new LicenseState(Access.Open, lease);
         }
         if (answer is Activation.Refused refused)
@@ -158,9 +158,14 @@ public sealed class LicenseGate
         catch (Exception e) { return new Activation.Unreachable(e.GetType().Name); }
     }
 
-    private void Remember(LicenseData data, DateTimeOffset now)
+    /// <summary>
+    /// 저장하면서 「마지막으로 본 시각」 을 올린다 (시계를 되돌려 오래된 확인으로 여는 것을 막으려고).
+    /// 서버가 방금 사용권을 줬으면 서버 시각(<paramref name="granted"/> 의 발급 시각)으로 다시 맞춘다 —
+    /// 이 PC 시계가 한때 앞서 있었어도, 시계를 고치고 한 번 서버에 닿은 뒤에는 서버에 못 닿을 때도 열리게.
+    /// </summary>
+    private void Remember(LicenseData data, DateTimeOffset now, Lease? granted = null)
     {
-        long seen = Math.Max(data.SeenSeconds ?? 0, now.ToUnixTimeSeconds());
+        long seen = granted is not null ? granted.IssuedSeconds : Math.Max(data.SeenSeconds ?? 0, now.ToUnixTimeSeconds());
         _file.Save(data with { SeenSeconds = seen });
     }
 }

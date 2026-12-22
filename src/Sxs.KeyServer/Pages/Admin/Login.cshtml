@@ -3,7 +3,7 @@
 @{ ViewData["Title"] = "로그인"; }
 <section class="card center">
   <h1>@(Model.SignedOut ? "로그아웃했어요" : "로그인이 필요해요")</h1>
-  <p class="muted">키를 만들고 끊는 곳이에요. 나봄하랑 계정으로만 들어올 수 있어요.</p>
+  <p class="muted">키를 만들고 끊는 곳이에요. 정해 둔 관리자 계정으로만 들어올 수 있어요.</p>
   @if (Model.CanSignIn)
   {
     <a class="btn primary" href="/admin/signin">Authentik 으로 로그인</a>

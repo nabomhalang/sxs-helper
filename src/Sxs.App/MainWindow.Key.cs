@@ -11,7 +11,8 @@ namespace Sxs.App;
 
 /// <summary>
 /// 사용 키: 키가 없거나 쓸 수 없으면 「키 넣기」 화면만 보이고 메뉴를 잠근다 (제목 줄 · 업데이트는 그대로 — 고친 판을 받을 길은 늘 열려 있게).
-/// 저장된 확인이 아직 맞으면 창을 바로 열고 서버에는 뒤에서 묻는다. 도는 매크로는 키 때문에 끊지 않는다.
+/// 저장된 확인이 아직 맞으면 창을 바로 열고 서버에는 뒤에서 묻는다. 도는 매크로는 키 때문에 끊지 않는다 —
+/// 쓰는 중에 키가 끊기면 매크로가 멈춘 뒤에 키 화면으로 바꾼다 (<see cref="KeyBlocks"/>).
 /// </summary>
 public partial class MainWindow
 {
@@ -70,6 +71,9 @@ public partial class MainWindow
     /// <summary>켤 때 · 「다시 확인」 과 같은 일 (창을 안 띄우면 Loaded 가 안 온다).</summary>
     internal Task CheckKeyAsync() => StartKeyAsync();
 
+    /// <summary>켜 둔 채 몇 시간마다 다시 묻는 것과 같은 일.</summary>
+    internal Task RefreshKeyNowAsync() => RefreshKeyAsync();
+
     /// <summary>키 칸(설정 › 키 바꾸기 면 그 칸)에 적고 「확인」 을 누른 것처럼.</summary>
     internal Task TryKeyAsync(string typed, bool fromSettings = false)
     {
@@ -124,7 +128,7 @@ public partial class MainWindow
         if (state.IsOpen) OpenWith(state);
         else if (!_locked && _host.Running)
         {
-            // 창을 바로 연 사이에 매크로를 켰다: 끊지 않고 다음에 켤 때 막힌다 (저장된 확인은 서버가 거절하면 이미 지웠다)
+            // 창을 바로 연 사이에 매크로를 켰다: 끊지 않고 멈춘 뒤에 막힌다 (저장된 확인은 서버가 거절하면 이미 지웠다)
             _keyState = _keyState with { RefusedLater = state.Denial ?? Denial.Unknown };
             RenderKeySettings();
         }
@@ -134,10 +138,27 @@ public partial class MainWindow
     private async Task RefreshKeyAsync()
     {
         if (_gate is null || _keyBusy || _locked) return;
-        _keyBusy = true;
-        try { _keyState = await _gate.RefreshAsync(); }
-        finally { _keyBusy = false; }
+        // 켤 때 이미 거절을 받아 둔 채면 (매크로가 돌던 중) 다시 묻지 않는다 — 적어 둔 알림을 지우지 않게
+        if (_gate.State.IsOpen)
+        {
+            _keyBusy = true;
+            try { _keyState = await _gate.RefreshAsync(); }
+            finally { _keyBusy = false; }
+        }
         RenderKeySettings();
+        KeyBlocks();
+    }
+
+    /// <summary>
+    /// 무엇을 켜기 전 · 매크로가 멈출 때 · 다시 물은 뒤: 키를 더 못 쓰면 (끊김 · 서버에 못 닿은 채 확인 기한이 지남)
+    /// 매크로가 안 도는 때에 키 화면으로 잠근다. 도는 매크로는 끊지 않는다. 잠겨 있으면 true.
+    /// </summary>
+    private bool KeyBlocks()
+    {
+        if (_locked) return true;
+        if (_gate is null || _host.Running || !KeyViews.ShouldClose(_keyState, KeyNow())) return false;
+        Lock(KeyViews.Closed(_keyState), savedTail: _gate.SavedTail);
+        return true;
     }
 
     /// <summary>키 화면 · 설정 › 키 바꾸기 에서 넣은 키.</summary>

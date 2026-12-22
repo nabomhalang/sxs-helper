@@ -473,7 +473,7 @@ public partial class MainWindow
 
     private void StartHomework(IReadOnlyList<BuyRequest> items)
     {
-        if (_locked) return;      // 키 화면으로 잠겨 있으면 아무것도 켜지 않는다
+        if (KeyBlocks()) return;      // 키 화면으로 잠겨 있으면 (또는 키가 끊겨 지금 잠그면) 아무것도 켜지 않는다
         _hwConfirm = null;
         _hwLastFresh = false;
         _notice = null;

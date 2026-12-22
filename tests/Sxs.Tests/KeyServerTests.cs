@@ -180,6 +180,55 @@ public sealed partial class KeyServerTests : IDisposable
     }
 
     [Fact]
+    public async Task Lowering_the_pc_count_keeps_the_pcs_that_came_first()
+    {
+        var s = Server();
+        var (key, body) = await s.Desk.CreateAsync("a", null, null, 3, default);
+        for (int i = 1; i <= 3; i++)
+        {
+            s.Time.Now = T0.AddMinutes(i);
+            Assert.Equal(HttpStatusCode.OK, (await s.Activate(body, Pc(i))).Status);
+        }
+        Assert.True(await s.Desk.SetMaxDevicesAsync(key.Id, 1, default));
+        s.Time.Now = T0.AddHours(6);
+        // 나중에 온 PC 2 · 3 은 이미 자리가 있었어도 더 못 받는다 · 먼저 온 PC 1 만
+        Assert.Equal((HttpStatusCode.Forbidden, "too_many_devices"), Short(await s.Activate(body, Pc(3))));
+        Assert.Equal((HttpStatusCode.Forbidden, "too_many_devices"), Short(await s.Activate(body, Pc(2))));
+        Assert.Equal(HttpStatusCode.OK, (await s.Activate(body, Pc(1))).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await s.Activate(body, Pc(4))).Status);
+        // PC 1 자리를 풀면 그다음 먼저 온 PC 2 차례
+        Assert.True(await s.Desk.ReleaseAsync(key.Id, Pc(1), default));
+        Assert.Equal(HttpStatusCode.Forbidden, (await s.Activate(body, Pc(3))).Status);
+        Assert.Equal(HttpStatusCode.OK, (await s.Activate(body, Pc(2))).Status);
+        // 다시 늘리면 PC 3 도 그대로 돌아온다
+        Assert.True(await s.Desk.SetMaxDevicesAsync(key.Id, 2, default));
+        Assert.Equal(HttpStatusCode.OK, (await s.Activate(body, Pc(3))).Status);
+    }
+
+    [Fact]
+    public async Task Old_refusal_records_are_swept_when_the_server_starts()
+    {
+        var store = new MemoryKeyStore();
+        var key = await store.AddKeyAsync(new KeyRecord { Hash = Hex(5), Tail = "AAAAA", Who = "a", Created = T0, MaxDevices = 1 }, default);
+        var now = T0.AddDays(40);
+        foreach (var at in new[] { T0, now.AddDays(-31), now.AddDays(-29), now.AddHours(-1) })
+            await store.WithKeyAsync(Hex(5), async held =>
+            {
+                await held!.AddAttemptAsync(new AttemptRecord { KeyId = key.Id, Device = Pc(2), At = at, Code = DenialCodes.TooManyDevices }, default);
+                return 0;
+            }, default);
+
+        using var sweeper = new AttemptSweeper(store, new SettableTime { Now = now }, Microsoft.Extensions.Logging.Abstractions.NullLogger<AttemptSweeper>.Instance);
+        await sweeper.StartAsync(default);
+        var left = await store.AttemptsAsync(key.Id, T0.AddDays(-1), 10, default);
+        for (var until = DateTime.UtcNow.AddSeconds(5); left.Count != 2 && DateTime.UtcNow < until; left = await store.AttemptsAsync(key.Id, T0.AddDays(-1), 10, default))
+            await Task.Delay(20);
+        await sweeper.StopAsync(default);
+        // 30일이 지난 둘만 지운다
+        Assert.Equal(new[] { now.AddHours(-1), now.AddDays(-29) }, left.Select(a => a.At).ToArray());
+    }
+
+    [Fact]
     public async Task Many_pcs_at_once_still_get_only_the_pc_count()
     {
         var s = Server();

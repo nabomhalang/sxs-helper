@@ -69,6 +69,9 @@ internal static partial class Headless
                 case "--click-key": code = ClickKey(); return true;
                 case "--map-check": code = MapCheck(args); return true;
                 case "--window-check": code = WindowCheck(args); return true;
+#if SXS_TEST_HOST
+                case "--keyed-demo": code = KeyedDemo(); return true;
+#endif
                 default: return false;
             }
         }
@@ -579,7 +582,7 @@ internal static partial class Headless
         MainWindow Open()
         {
             window?.Close();
-            host = new MacroHost { OnLine = Say };
+            host = new MacroHost(Hold) { OnLine = Say };
             var flow = new UpdateFlow(new NoUpdater()) { IsBusy = () => host.Running };
             var gate = new LicenseGate(license, server, server.Trust, KeyDemo.Device, AppInfo.Version, "win");
             window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, flow, host, files, new PeopleStore(Path.Combine(temp, "people")),
@@ -605,6 +608,13 @@ internal static partial class Headless
             if (missing.Count > 0) failed++;
             Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
         }
+
+        // 매크로 대신: 멈춰 달라고 할 때까지 그냥 기다린다 (게임에는 아무것도 안 보낸다)
+        static Task<LiveOutcome> Hold(LiveRequest request, CancellationToken ct) => Task.Run(async () =>
+        {
+            while (!request.StopRequested() && !ct.IsCancellationRequested) await Task.Delay(20, CancellationToken.None);
+            return new LiveOutcome(LiveResult.Ran, 0, []);
+        });
 
         string good = KeyCode.Format(KeyCode.New()), revoked = KeyCode.Format(KeyCode.New());
         server.Refuse[revoked] = Denial.Revoked;
@@ -639,15 +649,67 @@ internal static partial class Headless
             Step("reopen-after-refusal", () => { }, "locked=True", "heading=[키를 확인하고 있어요]", "go=False", "calls=5");
             server.Refuse.Remove(good);
             Step("retry-ok", () => Wait(window!.CheckKeyAsync()), "locked=False", "page=dungeon", "calls=6");
+
+            // 쓰는 중에 끊김 (6시간마다 다시 묻기): 매크로가 안 돌면 바로 키 화면
+            string tail = "msg=[저장된 키(끝 " + good[^5..] + ")는 ";
+            server.Refuse[good] = Denial.Revoked;
+            Step("refresh-refused-idle", () => Wait(window!.RefreshKeyNowAsync()), "locked=True", "page=key", tail + "쓸 수 없게 된 키예요", "retry=True", "calls=7");
+            server.Refuse.Remove(good);
+            Step("retry-ok-2", () => Wait(window!.CheckKeyAsync()), "locked=False", "page=dungeon", "calls=8");
+
+            // 매크로가 도는 중에 끊김: 끊지 않고 알림만 · 멈추면 그때 키 화면
+            Step("start", () => window!.ClickStart(), "running=True", "locked=False");
+            server.Refuse[good] = Denial.Revoked;
+            Step("refresh-refused-running", () => Wait(window!.RefreshKeyNowAsync()), "locked=False", "running=True", "notice=[이 키가 끊겼어요", "calls=9");
+            Step("stopped-locks", () => { window!.ClickStart(); Pump(TimeSpan.FromSeconds(5), () => window.Locked); }, "running=False", "locked=True", "page=key", tail + "쓸 수 없게 된 키예요", "retry=True", "calls=9");
+
+            // 다시 켬 · 저장된 확인으로 바로 열린 사이에 매크로를 켰고, 켤 때 물은 답이 거절: 다음 다시 묻기가 그 알림을 지우지 않는다
+            server.Refuse.Remove(good);
+            Step("retry-ok-3", () => Wait(window!.CheckKeyAsync()), "locked=False", "calls=10");
+            Open();
+            Step("reopen-peek-2", () => { }, "locked=False", "page=dungeon", "calls=10");
+            Step("start-before-check", () => window!.ClickStart(), "running=True");
+            server.Refuse[good] = Denial.Expired;
+            Step("check-refused-running", () => Wait(window!.CheckKeyAsync()), "locked=False", "running=True", "notice=[이 키의 기한이 지났어요", "calls=11");
+            Step("refresh-keeps-notice", () => Wait(window!.RefreshKeyNowAsync()), "locked=False", "notice=[이 키의 기한이 지났어요", "calls=11");
+            Step("stop-locks", () => { window!.ClickStart(); Pump(TimeSpan.FromSeconds(5), () => window.Locked); }, "locked=True", "running=False", tail + "기한이 지난 키예요");
+            Step("start-after-lock", () => window!.ClickStart(), "running=False", "page=key");
         }
         finally
         {
+            host?.Stop();
             window?.Close();
             try { Directory.Delete(temp, recursive: true); } catch (IOException) { }
         }
         Say(failed == 0 ? "result ok" : $"result failed {failed}");
         return failed == 0 ? 0 : 1;
     }
+
+#if SXS_TEST_HOST
+    /// <summary>
+    /// CI 의 진짜 키보드 점검(tests/Sxs.BarCheck)이 띄우는 창: 진짜 창 · 진짜 채팅(한글 입력칸 · 엔터로 보내기)인데
+    /// 키는 가짜 키 서버로 열고 매크로는 가짜다 (게임에 누르기를 안 보낸다).
+    /// <c>-p:SxsTestHost=true</c> 로 만든 판에만 있다 — 내보내는 판에는 이 길이 없어서 키 없이 열 수 없다.
+    /// </summary>
+    private static int KeyedDemo()
+    {
+        var app = Program.CreateApp();
+        using var server = new DemoKeyServer();
+        var gate = new LicenseGate(new LicenseFile(KeyRuntime.LicenseFile), server, server.Trust, KeyDemo.Device, AppInfo.Version, "win");
+        var opened = gate.EnterAsync(KeyCode.Format(KeyCode.New())).GetAwaiter().GetResult();
+        if (!opened.IsOpen)
+        {
+            Say("FAIL 가짜 키로 못 열었어요: " + opened.Access);
+            return 1;
+        }
+        var store = new SettingsStore(AppPaths.SettingsFile);
+        var files = GameFiles.Load();
+        using var chat = new WindowsChat();
+        var window = new MainWindow(store, store.Load(), new UpdateFlow(new NoUpdater()), DemoHost("idle", files, new ManualResetEventSlim()), files,
+            new PeopleStore(AppPaths.PeopleDir), animate: true, chat: chat, gate: gate);
+        return app.Run(window);
+    }
+#endif
 
     private static int ClickBlack()
     {
@@ -1520,8 +1582,10 @@ internal static partial class Headless
         int icons = 0;
         source.IconArrived += _ => icons++;
         var settings = new AppSettings { LastRunVersion = AppInfo.Version, CheckUpdatesOnStart = false };
-        var window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, new UpdateFlow(new NoUpdater()), new MacroHost(), GameFiles.Load(), new PeopleStore(Path.Combine(temp, "people")), animate: false,
-            gather: source) { Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+        // 매크로는 가짜 (키 없이 뜨는 창이라 진짜 누르기 길을 안 넘긴다) · 누르기도 안 보낸다
+        var files = GameFiles.Load();
+        var window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, new UpdateFlow(new NoUpdater()), DemoHost("idle", files, new ManualResetEventSlim()), files, new PeopleStore(Path.Combine(temp, "people")), animate: false,
+            gather: source) { Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0, LookOnly = true };
         window.Show();
         window.Activate();
         window.Press("map");

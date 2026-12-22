@@ -277,12 +277,33 @@ jobs:
           Get-WinDefaultInputMethodOverride
           Get-ChildItem C:\Windows\System32\InputMethod -ErrorAction SilentlyContinue | Select-Object Name
 
-      - name: 한글 입력칸을 진짜 키보드로 끝까지 (가짜 게임 창 · 창 크기 셋)
+      - name: 키 없이 켠 진짜 판은 잠겨 있는지 (키 화면 · 메뉴 잠김 · 켜 둔 한글 입력칸도 안 뜸 · 진짜 키보드)
         shell: pwsh
         run: |
           dotnet build tests/Sxs.BarCheck -c Release -o barcheck -v q
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          barcheck/HD-Player.exe "$PWD/publish/SxsHelper.exe" "$PWD/shot"
+          barcheck/HD-Player.exe "$PWD/publish/SxsHelper.exe" "$PWD/shot/locked" --expect-locked
+          exit $LASTEXITCODE
+
+      - name: 진짜 키보드 점검용 판 (가짜 키 서버로 열리는 「--keyed-demo」 — CI 에서만 · 내보내는 판에는 없음)
+        run: dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained -p:SxsTestHost=true -o publish-keyed
+
+      - name: 「--keyed-demo」 는 점검용 판에만 (릴리스가 쓰는 같은 검사가 둘을 가려내는지)
+        shell: pwsh
+        run: |
+          function Has($dir) {
+            $needle = [System.BitConverter]::ToString([System.Text.Encoding]::Unicode.GetBytes('--keyed-demo')).Replace('-', '')
+            $hex = [System.BitConverter]::ToString([System.IO.File]::ReadAllBytes((Join-Path $PWD "$dir/SxsHelper.dll"))).Replace('-', '')
+            return $hex.Contains($needle)
+          }
+          if (Has 'publish') { throw '보통 판에 --keyed-demo 가 들어 있어요' }
+          if (-not (Has 'publish-keyed')) { throw '점검용 판에 --keyed-demo 가 없어요 (검사가 못 가려내요)' }
+          '보통 판: 없음 · 점검용 판: 있음'
+
+      - name: 한글 입력칸을 진짜 키보드로 끝까지 (가짜 게임 창 · 창 크기 셋)
+        shell: pwsh
+        run: |
+          barcheck/HD-Player.exe "$PWD/publish-keyed/SxsHelper.exe" "$PWD/shot"
           exit $LASTEXITCODE
 
       - name: 이전 버전 입력기로도 (채팅 화면의 스위치를 켠 컴퓨터처럼 · 다시 시작은 못 하니 새로 켠 프로그램에서)
@@ -291,7 +312,7 @@ jobs:
           $key = 'HKCU:\Software\Microsoft\Input\TSF\Tsf3Override\{A028AE76-01B1-46C2-99C4-ACD9858AE02F}'
           New-Item -Path $key -Force | Out-Null
           Set-ItemProperty -Path $key -Name NoTsf3Override5 -Value 1 -Type DWord
-          barcheck/HD-Player.exe "$PWD/publish/SxsHelper.exe" "$PWD/shot/old-ime"
+          barcheck/HD-Player.exe "$PWD/publish-keyed/SxsHelper.exe" "$PWD/shot/old-ime"
           exit $LASTEXITCODE
 
       - name: 창 크기 바꾸기 · 최대화 · 작은 창 (진짜 창 · 진짜 마우스 · 매크로는 가짜)

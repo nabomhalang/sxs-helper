@@ -558,7 +558,7 @@ internal static class Headless
         void Open()
         {
             window?.Close();
-            host = new MacroHost { OnLine = Say };
+            host = new MacroHost(Hold) { OnLine = Say };
             var flow = new UpdateFlow(new DemoUpdater("start")) { IsBusy = () => host.Running };
             var gate = new LicenseGate(license, server, server.Trust, KeyDemo.Device, AppInfo.Version, "mac");
             window = new MainWindow(new SettingsStore(Path.Combine(temp, "settings.json")), settings, flow, host, files, new PeopleStore(Path.Combine(temp, "people")),
@@ -574,6 +574,13 @@ internal static class Headless
             if (missing.Count > 0) failed++;
             Say($"{(missing.Count > 0 ? "FAIL " : "")}{what}: {now}" + (missing.Count > 0 ? " · 기대: " + string.Join(" · ", missing) : ""));
         }
+
+        // 매크로 대신: 멈춰 달라고 할 때까지 그냥 기다린다 (게임에는 아무것도 안 보낸다)
+        static Task<LiveOutcome> Hold(LiveRequest request, CancellationToken ct) => Task.Run(async () =>
+        {
+            while (!request.StopRequested() && !ct.IsCancellationRequested) await Task.Delay(20, CancellationToken.None);
+            return new LiveOutcome(LiveResult.Ran, 0, []);
+        });
 
         string good = KeyCode.Format(KeyCode.New()), revoked = KeyCode.Format(KeyCode.New());
         server.Refuse[revoked] = Denial.Revoked;
@@ -605,9 +612,35 @@ internal static class Headless
             Step("reopen-after-refusal", () => { }, "locked=True", "heading=[키를 확인하고 있어요]", "go=False", "chat=asleep", "calls=5");
             server.Refuse.Remove(good);
             Step("retry-ok", () => Wait(window!.CheckKeyAsync()), "locked=False", "page=dungeon", "chat=awake", "calls=6");
+
+            // 쓰는 중에 끊김 (6시간마다 다시 묻기): 매크로가 안 돌면 바로 키 화면
+            string tail = "msg=[저장된 키(끝 " + good[^5..] + ")는 ";
+            server.Refuse[good] = Denial.Revoked;
+            Step("refresh-refused-idle", () => Wait(window!.RefreshKeyNowAsync()), "locked=True", "page=key", tail + "쓸 수 없게 된 키예요", "retry=True", "chat=asleep", "calls=7");
+            server.Refuse.Remove(good);
+            Step("retry-ok-2", () => Wait(window!.CheckKeyAsync()), "locked=False", "page=dungeon", "calls=8");
+
+            // 매크로가 도는 중에 끊김: 끊지 않고 알림만 · 멈추면 그때 키 화면
+            Step("start", () => window!.ClickStart(), "running=True", "locked=False");
+            server.Refuse[good] = Denial.Revoked;
+            Step("refresh-refused-running", () => Wait(window!.RefreshKeyNowAsync()), "locked=False", "running=True", "notice=[이 키가 끊겼어요", "calls=9");
+            Step("stopped-locks", () => { window!.ClickStart(); Pump(TimeSpan.FromSeconds(5), () => window.Locked); }, "running=False", "locked=True", "page=key", tail + "쓸 수 없게 된 키예요", "retry=True", "chat=asleep", "calls=9");
+
+            // 다시 켬 · 저장된 확인으로 바로 열린 사이에 매크로를 켰고, 켤 때 물은 답이 거절: 다음 다시 묻기가 그 알림을 지우지 않는다
+            server.Refuse.Remove(good);
+            Step("retry-ok-3", () => Wait(window!.CheckKeyAsync()), "locked=False", "calls=10");
+            Open();
+            Step("reopen-peek-2", () => { }, "locked=False", "page=dungeon", "calls=10");
+            Step("start-before-check", () => window!.ClickStart(), "running=True");
+            server.Refuse[good] = Denial.Expired;
+            Step("check-refused-running", () => Wait(window!.CheckKeyAsync()), "locked=False", "running=True", "notice=[이 키의 기한이 지났어요", "calls=11");
+            Step("refresh-keeps-notice", () => Wait(window!.RefreshKeyNowAsync()), "locked=False", "notice=[이 키의 기한이 지났어요", "calls=11");
+            Step("stop-locks", () => { window!.ClickStart(); Pump(TimeSpan.FromSeconds(5), () => window.Locked); }, "locked=True", "running=False", tail + "기한이 지난 키예요");
+            Step("start-after-lock", () => window!.ClickStart(), "running=False", "page=key");
         }
         finally
         {
+            host?.Stop();
             window?.Close();
             try { Directory.Delete(temp, recursive: true); } catch (IOException) { }
         }

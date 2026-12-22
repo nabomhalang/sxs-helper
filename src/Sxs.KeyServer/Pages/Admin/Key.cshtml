@@ -58,6 +58,7 @@
     </select>
     <button type="submit" class="btn">바꾸기</button>
   </form>
+  <p class="small muted">줄이면 먼저 쓰기 시작한 PC 부터 남고, 나머지는 다음에 물을 때(켤 때 · 6시간마다)부터 못 받아요. 그 PC 의 앱은 돌던 매크로가 멈추면 키 화면으로 바뀌어요.</p>
 </section>
 
 <section class="card">
@@ -133,7 +134,7 @@
   {
     <details class="danger">
       <summary>키 끊기</summary>
-      <p>끊으면 이 키로는 더 못 열어요. 지금 켜 둔 앱은 하던 것을 끝까지 하고, 다음에 켤 때 막혀요.</p>
+      <p>끊으면 이 키로는 더 못 열어요. 지금 켜 둔 앱은 다음에 물을 때(6시간 안) 알게 되고, 돌던 매크로가 끝나면 막혀요.</p>
       <form method="post" asp-page-handler="Revoke" asp-route-id="@k.Id">
         <button type="submit" class="btn danger">끊기</button>
       </form>

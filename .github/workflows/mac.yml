@@ -203,6 +203,11 @@ jobs:
           if (-not $velopack) { throw 'Sxs.App.csproj 에서 Velopack 버전을 못 찾았어요' }
           dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained "-p:Version=$version" -o publish
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # 내보내는 판에 CI 점검용 「--keyed-demo」(가짜 키 서버로 여는 길)가 들어가지 않았는지
+          $needle = [System.Text.Encoding]::Unicode.GetBytes('--keyed-demo')
+          $dll = [System.IO.File]::ReadAllBytes((Join-Path $PWD 'publish/SxsHelper.dll'))
+          $hex = [System.BitConverter]::ToString($dll).Replace('-', '')
+          if ($hex.Contains([System.BitConverter]::ToString($needle).Replace('-', ''))) { throw '내보내는 판에 --keyed-demo 가 들어 있어요 (SxsTestHost 로 만든 판)' }
           dotnet tool install -g vpk --version $velopack
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           vpk pack --packVersion $version --packDir publish --icon assets/app.ico --releaseNotes "release-notes/$version.md"

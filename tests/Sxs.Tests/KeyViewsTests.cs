@@ -7,6 +7,25 @@ namespace Sxs.Tests;
 /// <summary>키 화면 · 설정 › 키 에 보이는 말 (윈도우 · 맥이 같이 쓴다).</summary>
 public class KeyViewsTests
 {
+    [Fact]
+    public void An_open_window_closes_once_the_key_is_refused_or_the_saved_check_runs_out()
+    {
+        var now = new DateTimeOffset(2026, 10, 5, 12, 0, 0, TimeSpan.Zero);
+        var open = KeyDemo.State("ok", now);
+        Assert.False(KeyViews.ShouldClose(open, now));
+        // 서버가 거절함 (쓰는 중)
+        var refused = open with { RefusedLater = Denial.Revoked };
+        Assert.True(KeyViews.ShouldClose(refused, now));
+        Assert.Equal((Access.Refused, (Denial?)Denial.Revoked), (KeyViews.Closed(refused).Access, KeyViews.Closed(refused).Denial));
+        // 서버에 못 닿은 채 저장된 확인(사흘)이 다 됨
+        var until = open.Lease!.Until;
+        Assert.False(KeyViews.ShouldClose(open, until.AddSeconds(-1)));
+        Assert.True(KeyViews.ShouldClose(open, until));
+        Assert.Equal(Access.Unreachable, KeyViews.Closed(open).Access);
+        // 잠긴 상태 · 키 없음은 「열린 채 닫기」 가 아니다
+        Assert.False(KeyViews.ShouldClose(new LicenseState(Access.NoKey), now));
+    }
+
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 7, 20, 0, TimeSpan.Zero);      // 한국 16:20
 
     [Theory]

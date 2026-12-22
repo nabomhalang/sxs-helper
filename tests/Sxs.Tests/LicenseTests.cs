@@ -391,6 +391,27 @@ public sealed class LicenseTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pc_whose_clock_ran_ahead_opens_offline_again_once_the_server_has_answered()
+    {
+        var (gate, server, file, clock) = Gate();
+        server.Answer = server.Grant(Me);
+        server.ServerNow = T0;
+        clock.Now = T0.AddDays(10);              // 이 PC 시계가 열흘 앞서 있었다 (서버는 바른 시각)
+        Assert.Equal(Access.Open, (await gate.EnterAsync(KeyCode.New())).Access);
+        Assert.Equal(T0, file.Load().Seen);      // 「마지막으로 본 시각」 은 서버 시각으로
+
+        // 시계를 고친 뒤 서버에 못 닿아도 저장된 확인으로 열린다 (앞선 시각이 남아 있으면 「시계를 되돌렸다」 로 막혔다)
+        clock.Now = T0.AddHours(2);
+        server.Answer = _ => new Activation.Unreachable("timeout");
+        var state = await Gate(file, server, clock).Gate.StartAsync();
+        Assert.Equal((Access.Open, true), (state.Access, state.Offline));
+
+        // 되돌리기는 여전히 막는다: 서버가 준 시각보다 한 시간 넘게 이르면 안 열린다
+        clock.Now = T0.AddHours(-2);
+        Assert.Equal(Access.Unreachable, (await Gate(file, server, clock).Gate.StartAsync()).Access);
+    }
+
+    [Fact]
     public async Task When_the_server_is_down_a_valid_saved_lease_still_opens()
     {
         var (gate, server, file, clock) = Gate();
@@ -749,10 +770,13 @@ public sealed class LicenseTests : IDisposable
         public List<ActivateRequest> Calls { get; } = [];
         public Func<ActivateRequest, Activation> Answer { get; set; } = _ => new Activation.Unreachable("off");
 
+        /// <summary>서버 시계를 이 PC 시계와 따로 둘 때 (이 PC 시계가 앞서 있는 경우).</summary>
+        public DateTimeOffset? ServerNow { get; set; }
+
         public Func<ActivateRequest, Activation> Grant(string device, string who = "자기야 친구") => _ =>
         {
             // 서버 시계는 언제나 바른 시각 (이 PC 시계가 T0 보다 늦게 맞춰져 있어도 서버는 T0 이후)
-            var now = _clock.Now < T0 ? T0 : _clock.Now;
+            var now = ServerNow ?? (_clock.Now < T0 ? T0 : _clock.Now);
             return new Activation.Granted(LeaseToken.Sign(new Lease
             {
                 Kid = "k1",

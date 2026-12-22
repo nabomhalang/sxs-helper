@@ -184,6 +184,7 @@ public partial class MainWindow : Window
             {
                 Interlocked.Exchange(ref _macroQueued, 0);
                 RenderMacro();
+                KeyBlocks();        // 쓰는 중에 키가 끊겼으면 멈춘 지금 키 화면으로
             });
         };
 
@@ -752,7 +753,7 @@ public partial class MainWindow : Window
             _host.Stop();
             return;
         }
-        if (_locked) return;      // 키 화면으로 잠겨 있으면 켜지 않는다 (작은 창 단추로도)
+        if (KeyBlocks()) return;      // 키 화면으로 잠겨 있으면 (또는 키가 끊겨 지금 잠그면) 켜지 않는다 (작은 창 단추로도)
         if (_checking || _files.Data is null) return;
         if (Picked(DungeonGrid) is null || Picked(DiffGrid) is null)
         {

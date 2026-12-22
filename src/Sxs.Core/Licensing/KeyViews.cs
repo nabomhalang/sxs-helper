@@ -59,16 +59,27 @@ public static class KeyViews
         return string.Join(" · ", parts);
     }
 
+    /// <summary>
+    /// 열린 채 쓰다가 닫아야 하나: 서버가 거절했거나 (<see cref="LicenseState.RefusedLater"/>),
+    /// 서버에 못 닿은 채 저장된 확인의 기한이 지났으면. 창은 매크로가 안 돌 때만 닫는다 (도는 것은 끊지 않는다).
+    /// </summary>
+    public static bool ShouldClose(LicenseState state, DateTimeOffset now) =>
+        state.RefusedLater is not null || (state.IsOpen && state.Lease is { } lease && now >= lease.Until);
+
+    /// <summary><see cref="ShouldClose"/> 일 때 키 화면에 보일 상태.</summary>
+    public static LicenseState Closed(LicenseState state) =>
+        state.RefusedLater is { } denial ? new LicenseState(Access.Refused, Denial: denial) : new LicenseState(Access.Unreachable);
+
     /// <summary>설정 › 키 알림 (쓰는 중에 거절됨 · 기한이 곧 끝남 · 서버에 못 닿음). 없으면 빈 글.</summary>
     public static string Notice(LicenseState state, DateTimeOffset now)
     {
         if (state.RefusedLater is { } later)
             return later switch
             {
-                Denial.Revoked => "이 키가 끊겼어요. 지금 하는 것은 그대로 되지만, 다음에 켤 때는 새 키가 필요해요.",
-                Denial.Expired => "이 키의 기한이 지났어요. 다음에 켤 때는 기한을 늘린 키가 필요해요.",
-                Denial.TooManyDevices => "이 PC 의 자리가 풀렸어요. 다음에 켤 때는 다시 확인이 필요해요.",
-                _ => "이 키를 서버가 더 받지 않아요. 다음에 켤 때는 새 키가 필요해요.",
+                Denial.Revoked => "이 키가 끊겼어요. 도는 매크로는 끝까지 하고, 멈추면 키 화면으로 바뀌어요.",
+                Denial.Expired => "이 키의 기한이 지났어요. 도는 매크로는 끝까지 하고, 멈추면 키 화면으로 바뀌어요.",
+                Denial.TooManyDevices => "이 PC 의 자리가 풀렸어요. 도는 매크로는 끝까지 하고, 멈추면 키 화면으로 바뀌어요.",
+                _ => "이 키를 서버가 더 받지 않아요. 도는 매크로는 끝까지 하고, 멈추면 키 화면으로 바뀌어요.",
             };
         if (state.Lease is { } lease && lease.KeyUntil is { } until && until - now < TimeSpan.FromDays(3) && until > now)
             return $"키 기한이 {Until(until, now)}예요. 계속 쓰려면 키를 준 사람에게 늘려 달라고 해 주세요.";

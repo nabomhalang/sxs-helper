@@ -19,7 +19,7 @@ public sealed class KeyModel(KeyDesk desk, TimeProvider time) : PageModel
 
     public async Task<IActionResult> OnGetAsync(long id, CancellationToken ct) => await LoadAsync(id, ct) ? Page() : NotFound();
 
-    public Task<IActionResult> OnPostRevokeAsync(long id, CancellationToken ct) => After(desk.RevokeAsync(id, ct), id, "키를 끊었어요 · 켜 둔 앱은 다음에 켤 때 막혀요");
+    public Task<IActionResult> OnPostRevokeAsync(long id, CancellationToken ct) => After(desk.RevokeAsync(id, ct), id, "키를 끊었어요 · 켜 둔 앱은 돌던 매크로가 멈추면 막혀요");
 
     public Task<IActionResult> OnPostRestoreAsync(long id, CancellationToken ct) => After(desk.RestoreAsync(id, ct), id, "키를 되살렸어요");
 

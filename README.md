@@ -76,7 +76,7 @@
 - 처음 켜면 「키를 넣어 주세요」 화면만 보여요. 키를 넣고 「확인」 을 누르면 키 서버에 한 번 물어보고 바로 열려요. 업데이트는 키 화면에서도 돼요.
 - 키 하나로 쓸 수 있는 **PC 수**가 정해져 있어요. 자리가 다 찼다고 나오면 키를 준 사람에게 자리를 풀어 달라고 해 주세요 (키 화면 아래의 「이 PC: 3f2a · 91c0」 을 같이 알려 주면 돼요).
 - 켤 때와 쓰는 동안 몇 시간마다 키 서버에 다시 물어요. **인터넷이 잠깐 끊겨도** 마지막으로 확인한 때부터 사흘까지는 그대로 열려요.
-- 쓰는 중에 키가 끊기거나 기한이 지나도 **돌던 매크로는 멈추지 않아요.** 설정 › 키 에 알림이 뜨고, 다음에 켤 때 키 화면이 나와요.
+- 쓰는 중에 키가 끊기거나 기한이 지나도 **돌던 매크로는 끝까지 돌아요.** 설정 › 키 에 알림이 뜨고, 매크로가 멈추면 키 화면으로 바뀌어요. 서버에 못 닿은 채 사흘이 지나도 같아요.
 - 설정 › 키 에서 누구 키인지 · 끝 5자 · 기한 · 마지막으로 확인한 때를 보고, 「키 바꾸기」 로 다른 키를 넣어요 (새 키가 안 되면 쓰던 키 그대로예요).
 - 키 서버에는 키와 「이 PC 값」(기기 고유 값을 한 번 더 섞은 것 · 원래 값은 안 보내요) · 앱 버전 · 윈도우/맥 만 보내요. 게임 화면 · 계정 · 설정은 안 보내요.
 
@@ -864,9 +864,11 @@ sxs-keys keys revoke|restore <id|끝5자>      # 끊기 · 되살리기
 sxs-keys keys extend <id|끝5자> 30|forever   # 기한 늘리기 (남은 기한에서 · 지났으면 오늘부터)
 ```
 
+- PC 수: 쓰는 PC 는 먼저 쓰기 시작한 순서로 자리를 받아요. 관리 화면에서 줄이면 나중에 온 PC 부터 다음 확인(켤 때 · 6시간마다)에서 못 받아요. 14일 동안 안 물은 PC 는 자리를 내놓아요.
+- 거절 기록(PC 수 초과 등)은 관리 화면에 14일치를 보이고, 30일이 지난 것은 서버가 하루 한 번 지워요.
 - 서버 설정은 `Keys__Db`(MariaDB 연결) · `Keys__SigningKey`(비밀키 pem 경로) · `Admin__Authority` · `Admin__ClientId` · `Admin__ClientSecret` · `Admin__Allowed`(관리 화면에 들어올 sub) 환경 변수로 줘요. `Keys__Store=memory` 면 DB 없이 떠요 (시험용).
 - 앱이 물을 서버는 `SXS_KEY_SERVER` 환경 변수로 바꿀 수 있어요 (시험용). 서버를 바꿔도 사용권은 앱에 든 공개키로만 맞춰 봐요.
-- 시험: `dotnet test tests/Sxs.Tests --filter "FullyQualifiedName~License|FullyQualifiedName~KeyServer|FullyQualifiedName~KeyViews"`. `SXS_KEYS_TEST_DB` 에 이름이 `_test` 로 끝나는 DB 의 연결을 주면 저장소 시험을 MariaDB 로도 돌려요 (표를 지우고 다시 만들어요).
+- 시험: `dotnet test tests/Sxs.Tests --filter "FullyQualifiedName~License|FullyQualifiedName~KeyServer|FullyQualifiedName~KeyViews"`. 윈도우 CI 는 키 없이 켠 진짜 판이 잠겨 있는지(키 화면 · 메뉴 · 한글 입력칸)를 진짜 키보드로 보고, 한글 입력칸 점검은 CI 에서만 만드는 판(`-p:SxsTestHost=true` · `--keyed-demo` 로 가짜 키 서버를 써서 열림)으로 해요. 릴리스는 그 길이 들어 있지 않은지 확인하고 올려요. `SXS_KEYS_TEST_DB` 에 이름이 `_test` 로 끝나는 DB 의 연결을 주면 저장소 시험을 MariaDB 로도 돌려요 (표를 지우고 다시 만들어요).
 
 ### 새 버전 내는 법
 
