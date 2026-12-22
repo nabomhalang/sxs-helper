@@ -49,7 +49,7 @@ public static class GatherTrip
         if (held is null) return NotStarted("다른 매크로가 이미 돌고 있어서 시작하지 않아요");
         if ((await GatherSession.ProbeAsync(r, ct).ConfigureAwait(false)).Problem is { } off) return NotStarted(off.Why);
 
-        var mover = new GatherMover(GatherSession.Parts(r), [.. stops.Select(s => s.Kingdom)], r.NationLabels);
+        var mover = new GatherMover(GatherSession.Parts(r), [.. stops.Select(s => s.Kingdom)], r.NationLabels, r.GateMark);
         var place = await mover.WhereAsync(ct).ConfigureAwait(false);
         if (Unknown(place))
         {

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Sxs.Tests;
 
-/// <summary>여러 나라를 이어서 도는 몸통 — 나라는 손으로 옮긴다 (지어낸 게임).</summary>
+/// <summary>여러 나라를 이어서 도는 몸통 (지어낸 게임).</summary>
 public sealed class GatherTripTests
 {
     private static readonly (int X, int Y) A = (60, 100), B = (66, 104), C = (72, 108);
@@ -26,6 +26,18 @@ public sealed class GatherTripTests
         // 카드에 보일 걸음: 몇 째 나라인가 · 손으로 옮기기를 기다리는 동안에는 언제까지인지
         Assert.Equal([(1, false), (2, false), (2, true), (2, false), (3, false), (3, true), (3, false)], trip.Steps.Select(s => (s.Index, s.WaitUntil is not null)));
         Assert.All(trip.Steps, s => Assert.Equal(3, s.Count));
+    }
+
+    [Fact]
+    public async Task 스스로_옮기며_세_나라를_손_안_대고_돈다()
+    {
+        var game = Journey.Game();
+        var trip = Journey.NewTrip(game);
+        var run = await trip.Run(Journey.Stop(game, 11, A), Journey.Stop(game, 12, A), Journey.Stop(game, 13, A));
+        Assert.True(run.End == TripEnd.Done, trip.Text);
+        Assert.All(run.Legs, l => Assert.Equal(1, Got(l)));
+        Assert.All(trip.Steps, s => Assert.Null(s.WaitUntil));
+        Assert.Equal("고른 나라를 다 돌았어요 — 캔 것: 새알 1개 · 오아시스별 1개 · 문어 1개 · 숲 1/1곳 · 바위 1/1곳 · 안개 1/1곳", trip.Log[^1]);
     }
 
     [Fact]
@@ -145,7 +157,7 @@ public sealed class GatherTripTests
     public async Task 옮기기를_기다리는_동안_멈추면_바로_끝난다()
     {
         var game = Journey.Game();
-        var trip = Journey.NewTrip(game);
+        var trip = Journey.NewTrip(game, auto: false);
         DateTime asked = default;
         int presses = 0;
         trip.OnLine = line =>
@@ -164,7 +176,7 @@ public sealed class GatherTripTests
     public async Task 삼_분_동안_안_옮기면_끝내고_캔_것은_남는다()
     {
         var game = Journey.Game();
-        var trip = Journey.NewTrip(game);
+        var trip = Journey.NewTrip(game, auto: false);
         var run = await trip.Run(Journey.Stop(game, 11, A), Journey.Stop(game, 12, A));
         Assert.True(run.End == TripEnd.Lost, trip.Text);
         Assert.Equal(1, Got(run.Legs[0]));

@@ -174,7 +174,10 @@ public sealed class GatherEyes(GatherParts parts, IReadOnlyList<GatherKingdom> k
         return _inviteClear < GatherRunner.InviteClearShots;
     }
 
-    public async Task<GatherLook> WaitAsync(GatherScreen want, int waitMs, CancellationToken ct)
+    public Task<GatherLook> WaitAsync(GatherScreen want, int waitMs, CancellationToken ct) => WaitAsync(look => look.Kind == want, waitMs, ct);
+
+    /// <summary>바라던 화면이 보일 때까지 · 길어도 waitMs. 마지막으로 본 화면을 돌려준다.</summary>
+    public async Task<GatherLook> WaitAsync(Func<GatherLook, bool> want, int waitMs, CancellationToken ct)
     {
         var start = _p.Clock.Now;
         while (true)
@@ -185,9 +188,22 @@ public sealed class GatherEyes(GatherParts parts, IReadOnlyList<GatherKingdom> k
             if (InviteEnd is not null) return look;
             // 다시 찍느라 쓴 시간도 뺀다 (못 찍은 사이에 기한이 다 가서 한 장만 보고 정하지 않게)
             if (_inviteWaited || _shotRetried) start = _p.Clock.Now;
-            if (look.Kind == want || (_p.Clock.Now - start).TotalMilliseconds >= waitMs || _p.StopRequested()) return look;
+            if (want(look) || (_p.Clock.Now - start).TotalMilliseconds >= waitMs || _p.StopRequested()) return look;
             await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 400, 800)), ct);
         }
+    }
+
+    /// <summary>
+    /// 큰 지도의 그 점이 화면 가운데로 오게 지도를 끈다 (한 번에 많아야 560 · 760점 — 손가락이 범례 · 확대 막대 · 아래 단추에 안 닿는 만큼).
+    /// 손을 떼도 지도가 더 미끄러지므로 (<see cref="GatherRunner.MapGlide"/>) 그만큼 덜 끈다.
+    /// </summary>
+    public async Task DragMapAsync((int X, int Y) at, CancellationToken ct)
+    {
+        int dx = Math.Clamp((int)Math.Round((WorldView.MidX - at.X) / GatherRunner.MapGlide), -560, 560), dy = Math.Clamp((int)Math.Round((WorldView.MidY - at.Y) / GatherRunner.MapGlide), -760, 760);
+        int x0 = WorldView.MidX - dx / 2, y0 = 820 - dy / 2;
+        int ms = Human.ToInt(Human.Uniform(_p.Random, 600, 800));
+        _p.Say($"  지도 끌기 ({x0},{y0} → {x0 + dx},{y0 + dy} · {ms}ms)");
+        await Emulator.PressAsync(x0, y0, x0 + dx, y0 + dy, ms, ct);
     }
 
     /// <summary>쉰다. 쉬는 동안 멈춰 달라고 하면 바로 그만두고 false.</summary>

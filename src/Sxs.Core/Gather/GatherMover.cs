@@ -1,5 +1,6 @@
 using Sxs.Core.Emulators;
 using Sxs.Core.Maps;
+using Sxs.Core.Run;
 using Sxs.Core.Vision;
 
 namespace Sxs.Core.Gather;
@@ -22,13 +23,20 @@ public enum MoveEnd
 /// <summary>지금 어느 나라에 있는지 보고, 다른 나라로 옮긴다.</summary>
 /// <param name="kingdoms">이어서 도는 나라들 (큰 지도를 이 나라들에 대 본다).</param>
 /// <param name="labels">나라 단추의 글자 (<see cref="NationRow.Load"/>).</param>
-public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> kingdoms, IReadOnlyDictionary<int, Picture> labels)
+/// <param name="gate">「차원문」 창의 제목 (<see cref="GateWindow.Load"/> · 없으면 스스로 안 옮기고 손으로 옮기기를 기다린다).</param>
+public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> kingdoms, IReadOnlyDictionary<int, Picture> labels, Picture? gate)
 {
     /// <summary>손으로 옮기기를 기다리는 가장 긴 시간 · 그동안 화면을 보는 사이.</summary>
     public const int HandWaitMs = 180_000, HandLookMs = 2_000;
 
     /// <summary>나라 이름이 없는 곳에 이만큼(장면) 가만히 서 있으면 큰 지도를 열어 본다 · 그것도 이 시간에 한 번까지 (옮기는 중인 손을 방해하지 않게).</summary>
     public const int StillLooks = 5, PeekMs = 15_000;
+
+    /// <summary>「전송」 뒤 불러오는 화면을 기다리는 끝 (12-23 실제로는 3 ~ 4초) · 표시를 누른 뒤 「차원문」 창을 기다리는 시간.</summary>
+    public const int LoadWaitMs = 60_000, WindowWaitMs = 3_000;
+
+    /// <summary>누를 수 있는 곳에 차원문 표시가 안 보일 때 지도를 끌어 보는 횟수의 끝.</summary>
+    public const int MaxPan = 4;
 
     private readonly GatherParts _p = parts;
     private readonly GatherEyes _eyes = new(parts, kingdoms);
@@ -58,13 +66,104 @@ public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> 
     /// <summary>쉰다 (<see cref="GatherEyes.PauseAsync"/>).</summary>
     public Task<bool> PauseAsync(int ms, CancellationToken ct) => _eyes.PauseAsync(ms, ct);
 
-    /// <summary>그 나라로 옮긴다. waiting = 손으로 옮기기를 기다리기 시작했다 (언제까지).</summary>
+    /// <summary>그 나라로 옮긴다: 스스로 옮겨 보고, 생각과 다른 화면이 나오면 더 누르지 않고 손으로 옮기기를 기다린다. waiting = 손으로 옮기기를 기다리기 시작했다 (언제까지).</summary>
     public async Task<(MoveEnd End, string Why)> GoAsync(GatherKingdom to, Action<DateTime> waiting, CancellationToken ct)
     {
         string name = GatherNames.Kingdom(to).Full;
         if (_p.StopRequested()) return (MoveEnd.Stopped, "");
         if (!_p.Press) return (MoveEnd.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = {name}로 옮기기)");
+        if (gate is not null)
+        {
+            _p.Say($"{name}로 옮겨요");
+            var (end, why) = await ByGateAsync(to, name, gate, ct);
+            if (end is { } known) return (known, why);
+            if (_eyes.LastFrame is { } frame) _p.Keep?.Invoke("travel", frame);
+            _p.Say($"  스스로 못 옮겼어요 — {why}");
+        }
         return await ByHandAsync(to, name, waiting, ct);
+    }
+
+    /// <summary>
+    /// 스스로 옮기기 (12-23 에 손으로 옮긴 것을 찍어 그대로): 큰 지도 → 맨 아래 나라 단추 (지도만 바뀐다) → 그 지도의 차원문 표시 → 「차원문」 창의 「전송」 → 불러오기 3 ~ 4초 → 그 차원문 앞.
+    /// 드는 재화는 없다. 걸음마다 화면을 확인하고 누른다 · 안 먹었으면 누르기 전과 같은 화면일 때만 다시 (<see cref="GatherRunner.MaxDoorTaps"/> 번까지).
+    /// End 가 null 이면 생각과 다른 화면이 나와 그만뒀다 (Why = 까닭) — 그 뒤로는 아무것도 누르지 않았다.
+    /// </summary>
+    private async Task<(MoveEnd? End, string Why)> ByGateAsync(GatherKingdom to, string name, Picture gate, CancellationToken ct)
+    {
+        if (!labels.TryGetValue(to.Id, out var label)) return (null, "나라 단추의 그림이 없어요");
+        // 화면을 보고 나서 이어 갈 수 없는 까닭: 못 찍음 · 멈춰 달라고 함 · 초대 창이 안 사라짐
+        (MoveEnd? End, string Why)? Halt(GatherLook look) =>
+            _p.StopRequested() || _eyes.ShotStopped || _eyes.InviteEnd == GatherEnd.Stopped ? (MoveEnd.Stopped, "")
+            : look.Kind == GatherScreen.NoShot ? (MoveEnd.Lost, $"화면을 못 찍어서 멈춰요 ({_eyes.ShotProblem})")
+            : _eyes.InviteEnd is not null ? (MoveEnd.Lost, "초대 창이 끝까지 안 사라져서 멈춰요 — 받거나 거절한 뒤 다시 시작해 주세요")
+            : null;
+        bool There(GatherLook look) => look.Kind == GatherScreen.Map && look.Kingdom!.Id == to.Id;
+
+        // 1) 큰 지도
+        var look = await _eyes.LookAsync(ct);
+        if (Halt(look) is { } off) return off;
+        if (look.Kind == GatherScreen.World)
+        {
+            look = (await _eyes.OpenMapAsync(look, ct))!;
+            if (Halt(look) is { } off1) return off1;
+        }
+        if (look.Kind != GatherScreen.Map && !OtherMap(look)) return (null, "큰 지도를 못 열었어요");
+        if (There(look) && BigMap.ViewBox(look.Frame!) is not null) return (MoveEnd.There, "");
+
+        // 2) 나라 단추 → 지도가 그 나라로
+        for (int n = 0; n < GatherRunner.MaxDoorTaps && !There(look); n++)
+        {
+            if (look.Kind != GatherScreen.Map && !OtherMap(look)) return (null, "나라 단추를 눌렀더니 다른 화면이 나왔어요");
+            if (NationRow.Find(look.Frame!, label) is not var (x, y)) return (null, $"큰 지도에서 {name} 단추를 못 찾았어요");
+            await _eyes.TapAsync(x, y, 9, $"{name} 단추", ct);
+            look = await _eyes.WaitAsync(There, GatherRunner.DoorWaitMs, ct);
+            if (Halt(look) is { } off2) return off2;
+        }
+        if (!There(look)) return (null, $"{name} 단추를 눌렀는데 지도가 안 바뀌었어요");
+
+        // 3) 차원문 표시 → 「차원문」 창
+        bool Open(GatherLook at) => at.Frame is { } frame && GateWindow.Shown(frame, gate);
+        for (int pans = 0, taps = 0; !Open(look);)
+        {
+            if (!There(look)) return (null, "차원문을 눌렀더니 모르는 창이 떴어요");
+            var portals = BigMap.Portals(look.Frame!);
+            var near = portals.OrderBy(p => Math.Abs(p.X - WorldView.MidX) + Math.Abs(p.Y - WorldView.MidY)).ToList();
+            if (near.FindIndex(p => GatherRunner.MapTappable(p.X, p.Y)) is >= 0 and var first)
+            {
+                if (taps++ >= GatherRunner.MaxDoorTaps) return (null, "차원문을 눌렀는데 창이 안 떴어요");
+                await _eyes.TapAsync(near[first].X, near[first].Y, 4, "차원문", ct);
+                look = await _eyes.WaitAsync(Open, WindowWaitMs, ct);
+            }
+            else
+            {
+                // 누를 수 있는 곳에 없다 → 가장자리에 보이는 표시(없으면 나라 가운데)가 화면 가운데로 오게 끈다
+                if (pans++ >= MaxPan) return (null, "지도에서 차원문을 못 찾았어요");
+                await _eyes.DragMapAsync(near.Count > 0 ? near[0] : look.Fix!.PixelOf(to.Width / 2, to.Height / 2), ct);
+                await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1400)), ct);
+                look = await _eyes.WaitAsync(There, GatherRunner.MapSettleMs, ct);
+            }
+            if (Halt(look) is { } off3) return off3;
+        }
+
+        // 4) 「전송」 → 불러오기 → 도착
+        for (int n = 0; n < GatherRunner.MaxDoorTaps && Open(look); n++)
+        {
+            await _eyes.TapAsync(GateWindow.Send.X, GateWindow.Send.Y, 14, "「전송」", ct);
+            look = await _eyes.WaitAsync(at => !Open(at), GatherRunner.DoorWaitMs, ct);
+            if (Halt(look) is { } off4) return off4;
+        }
+        if (Open(look)) return (null, "「전송」 을 눌렀는데 창이 그대로예요");
+        look = await _eyes.WaitAsync(GatherScreen.World, LoadWaitMs, ct);
+        if (Halt(look) is { } off5) return off5;
+        if (look.Kind != GatherScreen.World) return (null, $"「전송」 뒤 {LoadWaitMs / 1000}초가 지나도 맵 탐색 화면이 안 나왔어요");
+        // 막 도착한 화면은 밝아지는 중이라 글이 안 읽힐 수 있다 → 잠깐 더 본다 (그래도 나라 이름이 없으면 큰 지도로)
+        look = await _eyes.WaitAsync(at => at.Kind == GatherScreen.World && Named(at) is not null, GatherRunner.DoorWaitMs, ct);
+        if (Halt(look) is { } off6) return off6;
+        var place = await WhereAsync(ct);
+        if (Halt(place.Look) is { } off7) return off7;
+        if (place.Nation != to.Id) return (null, "전송했는데 다른 나라예요");
+        _p.Say($"  {name}에 왔어요");
+        return (MoveEnd.There, "");
     }
 
     /// <summary>

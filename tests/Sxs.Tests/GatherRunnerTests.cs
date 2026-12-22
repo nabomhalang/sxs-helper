@@ -253,9 +253,10 @@ public sealed class GatherRunnerTests
                 foreach (var portal in Map.Portals)
                 {
                     var at = MapPixel((portal.X + 0.5, portal.Y + 0.5));
-                    for (int dy = -15; dy <= 15; dy++)
-                        for (int dx = -15; dx <= 15; dx++)
-                            if (dx * dx + dy * dy <= 15 * 15) Put((int)at.X + dx, (int)at.Y + dy, 38, 130, 180);
+                    int r = Row.Count > 0 ? 10 : 15;        // 나라가 여럿인 게임에서는 실제 표시의 크기(17 ~ 24점)로
+                    for (int dy = -r; dy <= r; dy++)
+                        for (int dx = -r; dx <= r; dx++)
+                            if (dx * dx + dy * dy <= r * r) Put((int)at.X + dx, (int)at.Y + dy, 38, 130, 180);
                 }
                 for (int n = 0; n <= Row.Count && Row.Count > 0; n++)
                 {

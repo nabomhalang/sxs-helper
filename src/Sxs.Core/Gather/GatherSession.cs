@@ -82,6 +82,9 @@ public sealed record GatherRequest
     /// <summary>큰 지도 아래 나라 단추의 글자 (<see cref="NationRow.Load"/> · 여러 나라를 이어서 돌 때만 쓴다).</summary>
     public IReadOnlyDictionary<int, Picture> NationLabels { get; init; } = new Dictionary<int, Picture>();
 
+    /// <summary>「차원문」 창의 제목 (<see cref="GateWindow.Load"/>). 없으면 나라를 스스로 못 옮기고 손으로 옮기기를 기다린다.</summary>
+    public Picture? GateMark { get; init; }
+
     /// <summary>여러 나라를 이어서 돌 때 걸음이 바뀔 때마다 불린다 (<see cref="GatherTrip"/> — 창의 카드에 보인다).</summary>
     public Action<GatherTripStep>? OnStep { get; init; }
 }

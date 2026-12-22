@@ -334,13 +334,7 @@ public sealed class GatherRunner(GatherParts parts)
             else
             {
                 if (stuck >= 2) break;      // 더 안 끌리는데 누를 수 있는 곳도 아니다
-                // 자리가 화면 가운데로 오게 지도를 끈다 (한 번에 많아야 560 · 760점 — 손가락이 범례 · 확대 막대 · 아래 단추에 안 닿는 만큼).
-                // 손을 떼도 지도가 더 미끄러지므로 (MapGlide) 그만큼 덜 끈다
-                int dx = Math.Clamp((int)Math.Round((WorldView.MidX - at.X) / MapGlide), -560, 560), dy = Math.Clamp((int)Math.Round((WorldView.MidY - at.Y) / MapGlide), -760, 760);
-                int x0 = WorldView.MidX - dx / 2, y0 = 820 - dy / 2;
-                int ms = Human.ToInt(Human.Uniform(_p.Random, 600, 800));
-                _p.Say($"  지도 끌기 ({x0},{y0} → {x0 + dx},{y0 + dy} · {ms}ms)");
-                await _eyes.Emulator.PressAsync(x0, y0, x0 + dx, y0 + dy, ms, ct);
+                await _eyes.DragMapAsync(at, ct);
                 if (!_p.Press) return new(Visit.LookOnly, "보기만 하는 판이라 여기까지예요 (다음 = 자리가 보이게 큰 지도 끌기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1400)), ct);
                 look = await _eyes.WaitAsync(GatherScreen.Map, MapSettleMs, ct);

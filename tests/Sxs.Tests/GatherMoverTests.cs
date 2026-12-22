@@ -116,6 +116,137 @@ public sealed class GatherPlaceTests
     }
 }
 
+/// <summary>다른 나라로 스스로 옮기기: 큰 지도 → 나라 단추 → 차원문 표시 → 「전송」. 생각과 다르면 더 안 누르고 손으로 옮기기를 기다린다.</summary>
+public sealed class GatherMoverTests
+{
+    /// <summary>GoAsync 를 돌린다. 손으로 옮기기를 기다리기 시작하면 (asked) 그때까지 누른 수를 적어 두고 멈춘다.</summary>
+    private static async Task<(MoveEnd End, bool Asked, int After, List<string> Log)> Go(FakeGame game, int to, int? only = null)
+    {
+        bool asked = false;
+        int before = 0;
+        var (mover, log, _) = Journey.Mover(game, stop: () => asked, only: only);
+        var (end, _) = await mover.GoAsync(game.Row.Single(n => n.Kingdom.Id == to).Kingdom, _ => (asked, before) = (true, game.Presses.Count), default);
+        return (end, asked, game.Presses.Count - before, log);
+    }
+
+    private static string[] Taps(FakeGame game) => [.. game.Presses.Select(p => p[..p.LastIndexOf(':')])];
+    private static (int X, int Y) At(string press) => press[(press.LastIndexOf(':') + 1)..].Split(',') is var p ? (int.Parse(p[0]), int.Parse(p[1])) : default;
+
+    [Fact]
+    public async Task 나라_단추_차원문_전송_차례로_눌러_옮긴다()
+    {
+        var game = Journey.Game();
+        var (end, asked, _, log) = await Go(game, 12);
+        Assert.True(end == MoveEnd.There && !asked, string.Join("\n", log));
+        Assert.Equal((12, "world"), (game.Here.Kingdom.Id, game.Screen));
+        Assert.Equal(["world:tap", "map:tap", "map:tap", "gate:tap"], Taps(game));
+        var (button, send) = (At(game.Presses[1]), At(game.Presses[3]));
+        Assert.True(Math.Abs(button.X - 672) <= 15 && Math.Abs(button.Y - 1515) <= 10, game.Presses[1]);
+        Assert.True(Math.Abs(send.X - 450) <= 20 && Math.Abs(send.Y - 1142) <= 20, game.Presses[3]);
+    }
+
+    [Fact]
+    public async Task 고르지_않은_나라에서도_옮겨_간다()
+    {
+        var game = Journey.Game();
+        var (end, asked, _, log) = await Go(game, 13, only: 13);        // 숲에 서 있는데 숲은 안 골랐다 (숲의 지도는 못 읽는다)
+        Assert.True(end == MoveEnd.There && !asked, string.Join("\n", log));
+        Assert.Equal(13, game.Here.Kingdom.Id);
+    }
+
+    [Fact]
+    public async Task 전송이_한_번_안_먹으면_창이_그대로일_때만_다시_누른다()
+    {
+        var game = Journey.Game();
+        game.GateStuck = 1;
+        var (end, _, _, log) = await Go(game, 12);
+        Assert.True(end == MoveEnd.There, string.Join("\n", log));
+        Assert.Equal(2, Taps(game).Count(t => t == "gate:tap"));
+    }
+
+    [Fact]
+    public async Task 차원문이_화면_밖이면_지도를_끌어서_찾는다()
+    {
+        var game = Journey.Game();
+        game.Row[1].Portals.Clear();
+        game.Row[1].Portals.Add((120, 120));        // 나라 가운데 — 지도는 (60, 100) 에서 열린다
+        var (end, asked, _, log) = await Go(game, 12);
+        Assert.True(end == MoveEnd.There && !asked, string.Join("\n", log));
+        Assert.Contains("map:drag", Taps(game));
+    }
+
+    [Theory]
+    [InlineData("단추가 없다")]
+    [InlineData("지도가 안 바뀐다")]
+    [InlineData("다른 창이 뜬다")]
+    [InlineData("차원문이 하나도 없다")]
+    [InlineData("불러오기가 안 끝난다")]
+    public async Task 생각과_다르면_더_안_누르고_손으로_옮기기를_기다린다(string how)
+    {
+        var game = Journey.Game();
+        var to = game.Row[1];
+        if (how == "단추가 없다") game.Row.RemoveAt(1);
+        else if (how == "지도가 안 바뀐다") game.RowStuck = true;
+        else if (how == "다른 창이 뜬다") game.GateOdd = true;
+        else if (how == "차원문이 하나도 없다") to.Portals.Clear();
+        else game.LoadShots = 100_000;
+
+        bool asked = false;
+        int before = 0;
+        var (mover, log, _) = Journey.Mover(game, stop: () => asked);
+        await mover.GoAsync(to.Kingdom, _ => (asked, before) = (true, game.Presses.Count), default);
+        Assert.True(asked, string.Join("\n", log));
+        Assert.Equal(before, game.Presses.Count);
+        Assert.Equal(how == "불러오기가 안 끝난다" ? 1 : 0, Taps(game).Count(t => t == "gate:tap"));
+        Assert.DoesNotContain("portal:tap", Taps(game));        // 모르는 창에서는 하나도 안 누른다
+        Assert.InRange(game.Presses.Count, 1, 12);
+        Assert.Contains(log, l => l.Contains("스스로 못 옮겼어요", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 전송을_누르기_전에_멈추면_안_누른다()
+    {
+        var game = Journey.Game();
+        bool stop = false;
+        game.OnPress = (_, _) => stop |= Taps(game).Length == 3;        // 차원문 표시를 누른 순간
+        var (mover, log, _) = Journey.Mover(game, stop: () => stop);
+        var (end, _) = await mover.GoAsync(game.Row[1].Kingdom, _ => Assert.Fail("기다리면 안 돼요"), default);
+        Assert.True(end == MoveEnd.Stopped, string.Join("\n", log));
+        Assert.DoesNotContain("gate:tap", Taps(game));
+        Assert.Equal(11, game.Here.Kingdom.Id);
+    }
+
+    [Fact]
+    public async Task 초대_창이_떠_있으면_사라진_뒤에_누른다()
+    {
+        var game = Journey.Game();
+        (game.InviteAtShot, game.InviteShots) = (3, 6);
+        var (end, _, _, log) = await Go(game, 12);
+        Assert.True(end == MoveEnd.There && game.InviteSeen > 0, string.Join("\n", log));
+        Assert.Equal(0, game.InvitePresses);
+    }
+
+    [Fact]
+    public void 차원문_창은_제목과_단추가_다_있을_때만()
+    {
+        var mark = GateWindow.Load(Paint.DataDir)!;
+        Assert.Equal((100, 55), (mark.Width, mark.Height));
+        Picture Window(bool title, bool button)
+        {
+            var rgb = new byte[900 * 1600 * 3];
+            Array.Fill(rgb, (byte)226);
+            for (int y = 0; title && y < 55; y++) Array.Copy(mark.Rgb, y * 300, rgb, ((GateWindow.MarkY + y) * 900 + GateWindow.MarkX) * 3, 300);
+            for (int y = 1109; button && y <= 1175; y++)
+                for (int x = 238; x <= 662; x++) (rgb[(y * 900 + x) * 3], rgb[(y * 900 + x) * 3 + 1], rgb[(y * 900 + x) * 3 + 2]) = (204, 207, 102);
+            return new Picture(900, 1600, rgb);
+        }
+        Assert.True(GateWindow.Shown(Window(true, true), mark));
+        Assert.False(GateWindow.Shown(Window(true, false), mark));        // 활성화하지 않은 차원문이면 단추가 없을 수 있다
+        Assert.False(GateWindow.Shown(Window(false, true), mark));
+        Assert.False(GateWindow.Shown(Window(true, true), null));
+    }
+}
+
 /// <summary>세 나라가 있는 지어낸 게임과 거기서 도는 부품들.</summary>
 internal static class Journey
 {
@@ -154,6 +285,7 @@ internal static class Journey
         /// <summary>「○○의 나라로 옮겨 주세요」 라고 하면 그 나라로 손으로 옮긴다 (찍는 화면 두 장 뒤).</summary>
         public Trip MovedByHand()
         {
+            Request = Request with { GateMark = null };
             OnLine += line =>
             {
                 if (!line.Contains("옮겨 주세요", StringComparison.Ordinal)) return;
@@ -164,7 +296,7 @@ internal static class Journey
         }
     }
 
-    public static Trip NewTrip(FakeGame game, bool press = true)
+    public static Trip NewTrip(FakeGame game, bool press = true, bool auto = true)
     {
         Trip trip = null!;
         trip = new Trip
@@ -175,7 +307,7 @@ internal static class Journey
                 Kingdom = game.Kingdom, Spots = [], Room = new Dictionary<GatherKind, int>(),
                 WorldMark = game.Mark, WorldMark2 = game.Mark2, WorldMark3 = game.Mark3, InviteMark = game.InviteMark, Sprites = FakeGame.Sprites,
                 Emulator = game, Reader = game, Clock = new VirtualClock(default), Random = new SystemRandom(1), Say = _ => { }, Press = press,
-                TakeLock = () => null, NationLabels = FakeGame.Labels,
+                TakeLock = () => null, NationLabels = FakeGame.Labels, GateMark = auto ? game.GateMark : null,
             },
         };
         trip.Request = trip.Request with
@@ -206,7 +338,9 @@ internal static class Journey
         return new GatherStop(n.Kingdom, [.. at.Select(s => new GatherTarget(GatherKind.Legendary, english, s.X, s.Y))], new Dictionary<GatherKind, int> { [GatherKind.Legendary] = 5 });
     }
 
-    public static (GatherMover Mover, List<string> Log, VirtualClock Clock) Mover(FakeGame game, bool press = true, Func<bool>? stop = null)
+    /// <param name="auto">스스로 옮길 수 있나 (false = 「차원문」 창의 그림이 없어 손으로만).</param>
+    /// <param name="only">이 나라만 안다 (고르지 않은 나라에 서 있을 때).</param>
+    public static (GatherMover Mover, List<string> Log, VirtualClock Clock) Mover(FakeGame game, bool press = true, Func<bool>? stop = null, bool auto = true, int? only = null)
     {
         var log = new List<string>();
         var clock = new VirtualClock(new DateTime(2026, 12, 23, 9, 0, 0));
@@ -216,6 +350,6 @@ internal static class Journey
             WorldMark = game.Mark, WorldMark2 = game.Mark2, WorldMark3 = game.Mark3, InviteMark = game.InviteMark,
             Press = press, StopRequested = stop ?? (() => false), Sprites = FakeGame.Sprites,
         };
-        return (new GatherMover(parts, [.. game.Row.Select(n => n.Kingdom)], FakeGame.Labels), log, clock);
+        return (new GatherMover(parts, [.. game.Row.Select(n => n.Kingdom).Where(k => only is null || k.Id == only)], FakeGame.Labels, auto ? game.GateMark : null), log, clock);
     }
 }
