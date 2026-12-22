@@ -179,6 +179,7 @@ public sealed class GatherMoverTests
     [InlineData("단추가 없다")]
     [InlineData("지도가 안 바뀐다")]
     [InlineData("다른 창이 뜬다")]
+    [InlineData("단추에 다른 글자가 적혀 있다")]
     [InlineData("차원문이 하나도 없다")]
     [InlineData("불러오기가 안 끝난다")]
     public async Task 생각과_다르면_더_안_누르고_손으로_옮기기를_기다린다(string how)
@@ -188,6 +189,7 @@ public sealed class GatherMoverTests
         if (how == "단추가 없다") game.Row.RemoveAt(1);
         else if (how == "지도가 안 바뀐다") game.RowStuck = true;
         else if (how == "다른 창이 뜬다") game.GateOdd = true;
+        else if (how == "단추에 다른 글자가 적혀 있다") game.GateOther = true;
         else if (how == "차원문이 하나도 없다") to.Portals.Clear();
         else game.LoadShots = 100_000;
 
@@ -227,21 +229,52 @@ public sealed class GatherMoverTests
     }
 
     [Fact]
+    public async Task 끌어도_새로_보일_것이_없으면_지도를_더_안_만진다()
+    {
+        var game = Journey.Game();
+        game.Row[1].Portals.Clear();
+        var (_, asked, _, log) = await Go(game, 12);
+        Assert.True(asked, string.Join("\n", log));
+        var drags = log.Where(l => l.Contains("지도 끌기", StringComparison.Ordinal)).Select(l => System.Text.RegularExpressions.Regex.Matches(l, @"-?\d+").Select(m => int.Parse(m.Value)).ToArray()).ToList();
+        // 거의 제자리인 끌기는 누르기와 같다 — 거기에 무엇이 있는지 안 보고 누르는 셈이 된다
+        Assert.All(drags, d => Assert.True(Math.Abs(d[2] - d[0]) + Math.Abs(d[3] - d[1]) >= 60, string.Join("\n", log)));
+    }
+
+    [Fact]
+    public async Task 화면을_찍는_사이에_멈추면_큰_지도도_안_연다()
+    {
+        var game = Journey.Game();
+        game.Place = "해변 부락";
+        await Journey.Mover(game, stop: () => game.Shots >= 1).Mover.WhereAsync(default);
+        Assert.Empty(game.Presses);
+
+        // 손으로 옮기기를 기다리며 가만히 서 있는지 보는 여섯째 장에서 멈췄다
+        game = Journey.Game();
+        game.Place = "해변 부락";
+        var (mover, log, _) = Journey.Mover(game, stop: () => game.Shots >= GatherMover.StillLooks + 1, auto: false);
+        var (end, _) = await mover.GoAsync(game.Row[1].Kingdom, _ => { }, default);
+        Assert.True(end == MoveEnd.Stopped, string.Join("\n", log));
+        Assert.Empty(game.Presses);
+    }
+
+    [Fact]
     public void 차원문_창은_제목과_단추가_다_있을_때만()
     {
         var mark = GateWindow.Load(Paint.DataDir)!;
-        Assert.Equal((100, 55), (mark.Width, mark.Height));
-        Picture Window(bool title, bool button)
+        Assert.Equal((100, 55, 100, 40), (mark.Title.Width, mark.Title.Height, mark.Send.Width, mark.Send.Height));
+        Picture Window(bool title, bool button, bool text = true)
         {
             var rgb = new byte[900 * 1600 * 3];
             Array.Fill(rgb, (byte)226);
-            for (int y = 0; title && y < 55; y++) Array.Copy(mark.Rgb, y * 300, rgb, ((GateWindow.MarkY + y) * 900 + GateWindow.MarkX) * 3, 300);
+            for (int y = 0; title && y < 55; y++) Array.Copy(mark.Title.Rgb, y * 300, rgb, ((GateWindow.MarkY + y) * 900 + GateWindow.MarkX) * 3, 300);
             for (int y = 1109; button && y <= 1175; y++)
                 for (int x = 238; x <= 662; x++) (rgb[(y * 900 + x) * 3], rgb[(y * 900 + x) * 3 + 1], rgb[(y * 900 + x) * 3 + 2]) = (204, 207, 102);
+            for (int y = 0; button && text && y < 40; y++) Array.Copy(mark.Send.Rgb, y * 300, rgb, ((GateWindow.SendY + y) * 900 + GateWindow.SendX) * 3, 300);
             return new Picture(900, 1600, rgb);
         }
         Assert.True(GateWindow.Shown(Window(true, true), mark));
         Assert.False(GateWindow.Shown(Window(true, false), mark));        // 활성화하지 않은 차원문이면 단추가 없을 수 있다
+        Assert.False(GateWindow.Shown(Window(true, true, text: false), mark));        // 색이 같은 단추라도 「전송」 이라고 안 적혀 있으면
         Assert.False(GateWindow.Shown(Window(false, true), mark));
         Assert.False(GateWindow.Shown(Window(true, true), null));
     }

@@ -28,9 +28,11 @@ public sealed class GatherRunnerTests
         /// <summary>이 번째로 찍을 때 자기 손으로 다른 나라로 옮긴 것처럼 된다.</summary>
         public int MoveAtShot = -1;
         public Nation? MoveTo = null;
-        /// <summary>「차원문」 창의 제목 그림 (100 × 55 · 지어낸 그림). GateOdd = 표시를 누르면 다른 창이 뜬다 · GateStuck = 「전송」 이 이만큼 안 먹는다 · LoadShots = 불러오는 화면의 장 수.</summary>
-        public readonly Picture GateMark;
+        /// <summary>「차원문」 창의 제목 (100 × 55) · 단추 글자 (100 × 40) — 지어낸 그림. GateOdd = 표시를 누르면 다른 창이 뜬다 · GateStuck = 「전송」 이 이만큼 안 먹는다 · LoadShots = 불러오는 화면의 장 수.</summary>
+        public readonly GateMark GateMark;
         public bool GateOdd = false;
+        /// <summary>같은 창인데 단추에 다른 글자가 적혀 있다.</summary>
+        public bool GateOther = false;
         public int GateStuck = 0, LoadShots = 4;
         /// <summary>true 인 동안 무슨 화면이든 모르는 화면으로 찍힌다 (다른 창이 덮은 것처럼) · 이 재료들은 하루 한도가 찼다 · 누를 때마다 불린다 (x, y).</summary>
         public bool Hidden;
@@ -203,7 +205,9 @@ public sealed class GatherRunnerTests
             InviteMark = new Picture(60, 60, rgb4);
             var rgb5 = new byte[100 * 55 * 3];
             new Random(15).NextBytes(rgb5);
-            GateMark = new Picture(100, 55, rgb5);
+            var rgb6 = new byte[100 * 40 * 3];
+            new Random(16).NextBytes(rgb6);
+            GateMark = new GateMark(new Picture(100, 55, rgb5), new Picture(100, 40, rgb6));
         }
 
         public EmulatorKind Kind => EmulatorKind.Ld;
@@ -360,9 +364,15 @@ public sealed class GatherRunnerTests
                     for (int x = 43; x < 857; x++) Put(x, y, 226, 226, 225);
                 for (int y = 0; y < 55; y++)
                     for (int x = 0; x < 100; x++)
-                        Put(GateWindow.MarkX + x, GateWindow.MarkY + y, GateMark.Rgb[(y * 100 + x) * 3], GateMark.Rgb[(y * 100 + x) * 3 + 1], GateMark.Rgb[(y * 100 + x) * 3 + 2]);
+                        Put(GateWindow.MarkX + x, GateWindow.MarkY + y, GateMark.Title.Rgb[(y * 100 + x) * 3], GateMark.Title.Rgb[(y * 100 + x) * 3 + 1], GateMark.Title.Rgb[(y * 100 + x) * 3 + 2]);
                 for (int y = 1109; y <= 1175; y++)
                     for (int x = 238; x <= 662; x++) Put(x, y, 204, 207, 102);
+                for (int y = 0; y < 40; y++)
+                    for (int x = 0; x < 100; x++)
+                    {
+                        int o = (y * 100 + (GateOther ? 99 - x : x)) * 3;        // 다른 글자 = 좌우를 뒤집은 그림
+                        Put(GateWindow.SendX + x, GateWindow.SendY + y, GateMark.Send.Rgb[o], GateMark.Send.Rgb[o + 1], GateMark.Send.Rgb[o + 2]);
+                    }
             }
             else
             {

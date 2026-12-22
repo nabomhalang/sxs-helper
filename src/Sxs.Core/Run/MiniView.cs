@@ -28,7 +28,7 @@ public static class MiniViews
         {
             if (s.StopAsked) return new(ViewTone.Warn, homework, "멈추는 중이에요", "지금 하던 동작만 끝내고 멈춰요", true, false);
             if (gather && GatherAutoViews.Waiting(s.Step, now ?? DateTime.Now) is var (title, sub)) return new(ViewTone.Warn, true, title, sub, true, true);
-            if (homework) return new(ViewTone.Run, true, gather ? "재료 캐는 중이에요" : "숙제 사는 중이에요", last, true, true);
+            if (homework) return new(ViewTone.Run, true, gather ? GatherAutoViews.Where(s.Step) ?? "재료 캐는 중이에요" : "숙제 사는 중이에요", last, true, true);
             return view.Tone == ViewTone.Break
                 ? new(ViewTone.Break, false, "쉬는 중이에요", $"{view.BreakValue} 뒤에 이어서 해요 · {view.Cycles}바퀴", true, true)
                 : new(view.Tone, false, view.Title, count, true, true);

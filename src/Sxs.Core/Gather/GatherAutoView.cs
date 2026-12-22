@@ -85,6 +85,9 @@ public static class GatherAutoViews
             + (unread > 0 ? $" · 캤는지 못 읽은 자리 {unread}곳" : "");
     }
 
+    /// <summary>두고 온 나라마다 까닭 「바위의 나라: 중간에 멈췄어요 — …」.</summary>
+    private static List<string> Held(GatherTripRun run) => [.. run.Legs.Where(l => l.Note.Length > 0).Select(l => $"{GatherNames.Kingdom(l.Kingdom).Full}: {l.Note}")];
+
     /// <summary>이어서 돈 판의 마지막 한 줄.</summary>
     public static string EndLine(GatherTripRun run)
     {
@@ -92,6 +95,7 @@ public static class GatherAutoViews
         return run.End switch
         {
             TripEnd.LookOnly => $"보기만 했어요 — {run.Why}",
+            TripEnd.Done when Held(run) is { Count: > 0 } held => $"끝났어요 — {got} · {Seen(run)} · {string.Join(" · ", held)}",
             TripEnd.Done => $"고른 나라를 다 돌았어요 — {got} · {Seen(run)}",
             TripEnd.Stopped => $"멈췄어요 — {got} · {Seen(run)}",
             _ => $"중간에 멈췄어요 — {got} · {Seen(run)}",
@@ -151,6 +155,9 @@ public static class GatherAutoViews
         return Card("ready", ViewTone.Stop, Idle, title, $"{GatherRoutes.Minutes(spots.Count)}분쯤 걸려요 (나라 옮기는 시간은 빼고) — {string.Join(" · ", stops.Select(s => Count(s.Spots)))}", enabled: true);
     }
 
+    /// <summary>몇 번째 나라인지 「바위의 나라 · 2 / 3」 (카드 · 작은 창이 같이 쓴다 · 한 나라만 돌면 null).</summary>
+    public static string? Where(GatherTripStep? step) => step is null ? null : $"{GatherNames.Kingdom(step.Kingdom).Full} · {step.Index} / {step.Count}";
+
     /// <summary>손으로 나라를 옮기기를 기다리는 중이면 그 글 (카드 · 작은 창이 같이 쓴다). 아니면 null.</summary>
     public static (string Title, string Sub)? Waiting(GatherTripStep? step, DateTime now)
     {
@@ -177,7 +184,7 @@ public static class GatherAutoViews
         if (snap.StopAsked) return Card("stopping", ViewTone.Warn, "멈추는 중", "멈추는 중이에요", "하던 걸음까지만 하고 멈춰요", StopText, stop: true);
         if (Waiting(snap.Step, now) is var (title, sub)) return Card("running", ViewTone.Warn, "기다리는 중", title, sub, StopText, enabled: true, stop: true);
         string line = snap.Lines.Count > 0 ? DungeonViews.Message(snap.Lines[^1]) : "";
-        return Card("running", ViewTone.Run, "캐는 중", snap.Step is { } step ? $"{GatherNames.Kingdom(step.Kingdom).Full} · {step.Index} / {step.Count}" : "재료를 캐는 중이에요",
+        return Card("running", ViewTone.Run, "캐는 중", Where(snap.Step) ?? "재료를 캐는 중이에요",
             line.Length > 0 ? line : "게임을 만지지 말고 기다려 주세요", StopText, enabled: true, stop: true);
     }
 
@@ -207,13 +214,15 @@ public static class GatherAutoViews
             case TripEnd.LookOnly: return Card("done", ViewTone.Stop, Idle, "보기만 했어요", trip.Why, enabled: true);
             case TripEnd.Stopped: return Card("done", ViewTone.Stop, Idle, got.Length > 0 ? $"멈췄어요 · {got}" : "멈췄어요", seen, enabled: true);
             case TripEnd.Lost:
-                string missed = string.Join(" · ", trip.Legs.Where(l => l.Runs.Count == 0).Select(l => GatherNames.Kingdom(l.Kingdom).Short));
+                string missed = string.Join(" · ", trip.Legs.Where(l => l.Runs.All(r => r.Result is null)).Select(l => GatherNames.Kingdom(l.Kingdom).Short));
                 return Card("done", ViewTone.Warn, Check, got.Length > 0 ? $"중간에 멈췄어요 · {got}" : "중간에 멈췄어요",
                     missed.Length > 0 ? $"{Korean.Josa(missed, "은", "는")} 못 갔어요 — {trip.Why}" : trip.Why, enabled: true);
             default:
-                var left = trip.Legs.Where(l => l.Note.Length > 0).Select(l => $"{GatherNames.Kingdom(l.Kingdom).Full}: {l.Note}").ToList();
+                var left = Held(trip);
+                // 다 돌았어도 한 등급을 일찍 그만했으면 (하루 한도 · 두 번 이어서 못 캠) 그 까닭
+                var early = trip.Legs.Where(l => l.Note.Length == 0 && l.Runs.Count > 0 && l.Runs[^1].Result is { End: GatherEnd.Done, Why.Length: > 0 }).Select(l => $"{GatherNames.Kingdom(l.Kingdom).Full}: {l.Runs[^1].Result!.Why}");
                 return Card("done", left.Count > 0 ? ViewTone.Warn : ViewTone.Stop, left.Count > 0 ? Check : "끝났어요",
-                    got.Length > 0 ? $"{got} 캤어요" : Nothing(trip.Legs.SelectMany(l => l.Runs).Sum(r => r.Result?.Unread ?? 0)), string.Join(" · ", left.Prepend(seen)), enabled: true);
+                    got.Length > 0 ? $"{got} 캤어요" : Nothing(trip.Legs.SelectMany(l => l.Runs).Sum(r => r.Result?.Unread ?? 0)), string.Join(" · ", [seen, .. left, .. early]), enabled: true);
         }
     }
 

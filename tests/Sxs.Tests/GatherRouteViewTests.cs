@@ -55,6 +55,10 @@ public sealed class GatherRouteViewTests
         Assert.Equal(("running", ViewTone.Run, "바위의 나라 · 2 / 3", "재료 누르기 (421,804 · 75ms)", "멈추기", true), (running.State, running.Tone, running.Title, running.Sub, running.Primary, running.PrimaryStop));
         Assert.Equal(("stopping", false), (Card(snap: Snap(running: true, stop: true)).State, Card(snap: Snap(running: true, stop: true)).PrimaryEnabled));
 
+        // 작은 창에도 몇 번째 나라인지
+        var mini = MiniViews.Of(Snap(running: true, step: new GatherTripStep(2, 3, rock), lines: "12-23 09:00:01    재료 누르기"), new DungeonView(ViewTone.Stop, "멈춰 있어요", DungeonViews.ReadyTitle, "", "0", "0초", "", ""), "", ready: false, At);
+        Assert.Equal((ViewTone.Run, "바위의 나라 · 2 / 3", "재료 누르기", true), (mini.Tone, mini.Title, mini.Sub, mini.Stop));
+
         // 다른 고르기(이 나라만)로 바꿔 봐도 도는 모습은 같다
         Assert.Equal("바위의 나라 · 2 / 3", GatherAutoViews.Build(rock, [], "", Snap(running: true, step: new GatherTripStep(2, 3, rock)), true, false, null, false, At).Title);
     }
@@ -90,6 +94,26 @@ public sealed class GatherRouteViewTests
         Assert.Equal((ViewTone.Warn, "오아시스의 별 1개 캤어요"), (partly.Tone, partly.Title));
         Assert.Equal("숲 12/12곳 · 바위 5/12곳 · 안개 12/12곳 · 바위의 나라: 중간에 멈췄어요 — 다른 화면이 나왔어요", partly.Sub);
         Assert.Equal("done", partly.State);
+    }
+
+    [Fact]
+    public void 한_등급을_그만한_까닭과_못_돈_나라를_숨기지_않는다()
+    {
+        var (forest, rock, mist) = (Stops()[0], Stops()[1], Stops()[2]);
+        // 한도가 차서 일찍 끝난 나라: 「끝났어요 · 숲 1/12곳」 만 보이면 까닭을 알 수 없다
+        var full = Leg(forest, 1);
+        full = full with { Runs = [full.Runs[0] with { Result = full.Runs[0].Result! with { Why = "새알: 오늘은 더 못 캔대요" } }] };
+        var done = Ended(TripEnd.Done, "", full, Leg(rock, 12));
+        Assert.Equal((ViewTone.Stop, "숲 1/12곳 · 바위 12/12곳 · 숲의 나라: 새알: 오늘은 더 못 캔대요"), (done.Tone, done.Sub));
+
+        // 가기는 했는데 하나도 못 돈 나라도 「못 간 나라」 다 (「못 감」 과 같게)
+        var blind = Leg(rock, 0) with { Runs = [new GatherRun(GatherStart.NoCapture, null, "화면을 못 찍어요")] };
+        Assert.StartsWith("바위 · 안개는 못 갔어요 — ", Ended(TripEnd.Lost, "화면을 못 찍어요", Leg(forest, 12), blind, Leg(mist, 0)).Sub, StringComparison.Ordinal);
+
+        // 두 번 멈춘 나라가 있으면 기록에 「다 돌았어요」 라고 하지 않는다
+        string line = GatherAutoViews.EndLine(new GatherTripRun(TripEnd.Done, [Leg(forest, 12), Leg(rock, 5, "중간에 멈췄어요 — 다른 화면")], ""));
+        Assert.DoesNotContain("다 돌았어요", line, StringComparison.Ordinal);
+        Assert.Contains("바위의 나라: 중간에 멈췄어요 — 다른 화면", line, StringComparison.Ordinal);
     }
 
     [Fact]

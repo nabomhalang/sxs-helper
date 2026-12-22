@@ -196,6 +196,83 @@ public sealed class GatherTripTests
     }
 
     [Fact]
+    public async Task 고르지_않은_나라의_이름_없는_곳에서도_시작한다()
+    {
+        var game = Journey.Game();
+        game.Arrive(game.Row[2], (57, 104));
+        game.Row[2].Place = game.Place = "해변 부락";
+        var trip = Journey.NewTrip(game);
+        var run = await trip.Run(Journey.Stop(game, 11, A), Journey.Stop(game, 12, A));
+        Assert.True(run.End == TripEnd.Done, trip.Text);
+        Assert.Equal([11, 12], Ids(run));
+        Assert.All(run.Legs, l => Assert.Equal(1, Got(l)));
+    }
+
+    [Fact]
+    public async Task 도는_중에_고르지_않은_나라의_이름_없는_곳으로_가도_돌아와서_이어_간다()
+    {
+        var game = Journey.Game();
+        game.Row[2].Place = "해변 부락";
+        var trip = Journey.NewTrip(game);
+        bool once = false;
+        trip.OnLine = line =>
+        {
+            if (once || line != "새알 (66, 104) 자리로 가요") return;
+            once = true;
+            game.Arrive(game.Row[2], (57, 104));
+        };
+        var run = await trip.Run(Journey.Stop(game, 11, A, B, C), Journey.Stop(game, 12, A));
+        Assert.True(run.End == TripEnd.Done, trip.Text);
+        Assert.Equal((2, 1), (Got(run.Legs[0]), Got(run.Legs[1])));
+    }
+
+    [Fact]
+    public async Task 옮긴_직후_화면을_한_번_못_찍어도_이어_간다()
+    {
+        var game = Journey.Game();
+        var trip = Journey.NewTrip(game);
+        trip.OnLine = line =>
+        {
+            if (line.Contains("바위의 나라에 왔어요", StringComparison.Ordinal)) game.FailShots.Add(game.Shots + 1);
+        };
+        var run = await trip.Run(Journey.Stop(game, 11, A), Journey.Stop(game, 12, A), Journey.Stop(game, 13, A));
+        Assert.True(run.End == TripEnd.Done, trip.Text);
+        Assert.All(run.Legs, l => Assert.Equal(1, Got(l)));
+    }
+
+    [Fact]
+    public async Task 시작하지_못한_까닭을_있는_그대로_말한다()
+    {
+        // 초대 창이 끝까지 안 사라진다
+        var game = Journey.Game();
+        (game.InviteAtShot, game.InviteShots) = (1, 100_000);
+        var trip = Journey.NewTrip(game);
+        var run = await trip.Run(Journey.Stop(game, 11, A));
+        Assert.Equal(TripEnd.NotStarted, run.End);
+        Assert.Contains("초대 창", run.Why, StringComparison.Ordinal);
+        Assert.Empty(game.Presses);
+
+        // 이름 없는 곳이라 미니맵을 눌러 봤는데 모르는 화면이 떴다 → 「아무것도 누르지 않았어요」 는 거짓말
+        game = Journey.Game();
+        game.Place = "해변 부락";
+        game.OnPress = (_, _) => game.Hidden = true;
+        trip = Journey.NewTrip(game);
+        run = await trip.Run(Journey.Stop(game, 11, A));
+        Assert.Equal(TripEnd.NotStarted, run.End);
+        Assert.Single(game.Presses);
+        Assert.DoesNotContain("아무것도 누르지 않았어요", run.Why, StringComparison.Ordinal);
+
+        // 첫 화면을 보는 동안 멈추기
+        game = Journey.Game();
+        game.Place = "해변 부락";
+        trip = Journey.NewTrip(game);
+        trip.Request = trip.Request with { StopRequested = () => game.Shots >= 2 };
+        run = await trip.Run(Journey.Stop(game, 11, A));
+        Assert.Equal(TripEnd.Stopped, run.End);
+        Assert.Empty(game.Presses);
+    }
+
+    [Fact]
     public async Task 보기만_하는_판이면_처음_누를_곳에서_끝난다()
     {
         var game = Journey.Game();

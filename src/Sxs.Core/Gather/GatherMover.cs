@@ -5,8 +5,9 @@ using Sxs.Core.Vision;
 
 namespace Sxs.Core.Gather;
 
-/// <summary>지금 있는 곳. Nation = 나라 번호 (모르면 null) · Look = 그것을 알아본 마지막 화면 · LookOnly = 보기만 하는 판이라 큰 지도를 못 열어 봤다.</summary>
-public sealed record GatherPlace(int? Nation, GatherLook Look, bool LookOnly = false);
+/// <summary>지금 있는 곳. Nation = 나라 번호 (모르면 null) · Look = 그것을 알아본 마지막 화면 · LookOnly = 보기만 하는 판이라 큰 지도를 못 열어 봤다 ·
+/// Elsewhere = 고르지 않은 나라의 큰 지도가 열려 있다 (어느 나라인지는 몰라도 옮겨 갈 수 있다) · Pressed = 알아보느라 눌렀다.</summary>
+public sealed record GatherPlace(int? Nation, GatherLook Look, bool LookOnly = false, bool Elsewhere = false, bool Pressed = false);
 
 public enum MoveEnd
 {
@@ -23,8 +24,8 @@ public enum MoveEnd
 /// <summary>지금 어느 나라에 있는지 보고, 다른 나라로 옮긴다.</summary>
 /// <param name="kingdoms">이어서 도는 나라들 (큰 지도를 이 나라들에 대 본다).</param>
 /// <param name="labels">나라 단추의 글자 (<see cref="NationRow.Load"/>).</param>
-/// <param name="gate">「차원문」 창의 제목 (<see cref="GateWindow.Load"/> · 없으면 스스로 안 옮기고 손으로 옮기기를 기다린다).</param>
-public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> kingdoms, IReadOnlyDictionary<int, Picture> labels, Picture? gate)
+/// <param name="gate">「차원문」 창의 제목 · 「전송」 글자 (<see cref="GateWindow.Load"/> · 없으면 스스로 안 옮기고 손으로 옮기기를 기다린다).</param>
+public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> kingdoms, IReadOnlyDictionary<int, Picture> labels, GateMark? gate)
 {
     /// <summary>손으로 옮기기를 기다리는 가장 긴 시간 · 그동안 화면을 보는 사이.</summary>
     public const int HandWaitMs = 180_000, HandLookMs = 2_000;
@@ -38,6 +39,9 @@ public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> 
     /// <summary>누를 수 있는 곳에 차원문 표시가 안 보일 때 지도를 끌어 보는 횟수의 끝.</summary>
     public const int MaxPan = 4;
 
+    /// <summary>끌어올 곳이 화면 가운데에서 이만큼도 안 떨어져 있으면 끌지 않는다 — 새로 보일 것도 없고, 짧은 끌기는 그 자리를 누르는 것과 같다.</summary>
+    public const int MinPan = 120;
+
     private readonly GatherParts _p = parts;
     private readonly GatherEyes _eyes = new(parts, kingdoms);
 
@@ -50,18 +54,27 @@ public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> 
     public async Task<GatherPlace> WhereAsync(CancellationToken ct)
     {
         var look = await _eyes.LookAsync(ct);
+        bool pressed = false;
         if (look is { Kind: GatherScreen.Map, Kingdom: { } shown } && BigMap.ViewBox(look.Frame!) is not null) return new(shown.Id, look);
         if (look.Kind == GatherScreen.Map || OtherMap(look))
         {
             if (!_p.Press) return new(null, look, LookOnly: true);
             if (_p.StopRequested()) return new(null, look);
+            pressed = true;
             look = await _eyes.CloseMapAsync(look with { Kind = GatherScreen.Map }, ct);
         }
-        if (look.Kind != GatherScreen.World) return new(null, look);
-        if (Named(look) is { } read) return new(read, look);
+        if (look.Kind != GatherScreen.World) return new(null, look, Pressed: pressed);
+        if (Named(look) is { } read) return new(read, look, Pressed: pressed);
+        if (_p.StopRequested()) return new(null, look, Pressed: pressed);
         if (await _eyes.OpenMapAsync(look, ct) is not { } map) return new(null, look, LookOnly: true);
-        return new(map.Kingdom?.Id, map);
+        return new(map.Kingdom?.Id, map, Elsewhere: OtherMap(map), Pressed: true);
     }
+
+    /// <summary>어디인지 끝내 못 알아본 까닭 (<see cref="WhereAsync"/> 다음에 — 사람에게 보이는 글).</summary>
+    public string Lost(GatherPlace place) =>
+        _eyes.InviteEnd is not null ? "초대 창이 끝까지 안 사라졌어요 — 받거나 거절한 뒤 다시 해 주세요"
+        : place.Look.Kind == GatherScreen.NoShot ? $"화면을 못 찍었어요 ({_eyes.ShotProblem})"
+        : "게임에서 「맵 탐색」 화면을 띄운 뒤 다시 해 주세요 — " + (place.Pressed ? "큰 지도를 여닫아 봤는데 모르는 화면이 나왔어요" : "지금은 다른 화면이라 아무것도 누르지 않았어요");
 
     /// <summary>쉰다 (<see cref="GatherEyes.PauseAsync"/>).</summary>
     public Task<bool> PauseAsync(int ms, CancellationToken ct) => _eyes.PauseAsync(ms, ct);
@@ -88,7 +101,7 @@ public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> 
     /// 드는 재화는 없다. 걸음마다 화면을 확인하고 누른다 · 안 먹었으면 누르기 전과 같은 화면일 때만 다시 (<see cref="GatherRunner.MaxDoorTaps"/> 번까지).
     /// End 가 null 이면 생각과 다른 화면이 나와 그만뒀다 (Why = 까닭) — 그 뒤로는 아무것도 누르지 않았다.
     /// </summary>
-    private async Task<(MoveEnd? End, string Why)> ByGateAsync(GatherKingdom to, string name, Picture gate, CancellationToken ct)
+    private async Task<(MoveEnd? End, string Why)> ByGateAsync(GatherKingdom to, string name, GateMark gate, CancellationToken ct)
     {
         if (!labels.TryGetValue(to.Id, out var label)) return (null, "나라 단추의 그림이 없어요");
         // 화면을 보고 나서 이어 갈 수 없는 까닭: 못 찍음 · 멈춰 달라고 함 · 초대 창이 안 사라짐
@@ -138,7 +151,9 @@ public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> 
             {
                 // 누를 수 있는 곳에 없다 → 가장자리에 보이는 표시(없으면 나라 가운데)가 화면 가운데로 오게 끈다
                 if (pans++ >= MaxPan) return (null, "지도에서 차원문을 못 찾았어요");
-                await _eyes.DragMapAsync(near.Count > 0 ? near[0] : look.Fix!.PixelOf(to.Width / 2, to.Height / 2), ct);
+                var goal = near.Count > 0 ? near[0] : look.Fix!.PixelOf(to.Width / 2, to.Height / 2);
+                if (Math.Max(Math.Abs(goal.X - WorldView.MidX), Math.Abs(goal.Y - WorldView.MidY)) < MinPan) return (null, "지도에서 차원문을 못 찾았어요");
+                await _eyes.DragMapAsync(goal, ct);
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1400)), ct);
                 look = await _eyes.WaitAsync(There, GatherRunner.MapSettleMs, ct);
             }
@@ -198,6 +213,7 @@ public sealed class GatherMover(GatherParts parts, IReadOnlyList<GatherKingdom> 
                 still = 0;
                 continue;
             }
+            if (_p.StopRequested()) return (MoveEnd.Stopped, "");
             string label = texts.FirstOrDefault(t => t.Length > 0) ?? "";
             still = label.Length > 0 && label == last ? still + 1 : 0;
             last = label;

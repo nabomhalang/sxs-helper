@@ -339,7 +339,7 @@ public partial class MainWindow
             if (atlas.Kingdoms.FirstOrDefault(k => k.Id == nation) is not { } kingdom) continue;
             var (name, full) = GatherNames.Kingdom(kingdom);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("32,*,*,*"), Margin = new Thickness(0, 0, 0, 6) };
-            row.Children.Add(new TextBlock { Text = name, Foreground = Br("Ink"), FontSize = 12.5, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Children.Add(new TextBlock { Text = name, [ToolTip.TipProperty] = full, Foreground = Br("Ink"), FontSize = 12.5, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             for (int n = 0; n < GatherRoutes.Kinds.Count; n++)
             {
                 var kind = GatherRoutes.Kinds[n];
