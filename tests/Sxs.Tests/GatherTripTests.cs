@@ -37,7 +37,7 @@ public sealed class GatherTripTests
         Assert.True(run.End == TripEnd.Done, trip.Text);
         Assert.All(run.Legs, l => Assert.Equal(1, Got(l)));
         Assert.All(trip.Steps, s => Assert.Null(s.WaitUntil));
-        Assert.Equal("고른 나라를 다 돌았어요 — 캔 것: 새알 1개 · 오아시스별 1개 · 문어 1개 · 숲 1/1곳 · 바위 1/1곳 · 안개 1/1곳", trip.Log[^1]);
+        Assert.Equal("고른 나라를 다 돌았어요 — 캔 것: 새알 1개 · 오아시스의 별 1개 · 문어 1개 · 숲 1/1곳 · 바위 1/1곳 · 안개 1/1곳", trip.Log[^1]);
     }
 
     [Fact]

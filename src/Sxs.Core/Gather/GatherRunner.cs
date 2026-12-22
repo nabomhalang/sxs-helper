@@ -188,9 +188,9 @@ public sealed class GatherRunner(GatherParts parts)
             switch (visit.Kind)
             {
                 case Visit.Got:
-                    // 받침만 잘못 읽은 이름은 이 자리의 재료 이름으로 적는다 (「가가밤」 → 갑각밤)
+                    // 받침만 잘못 읽은 이름 · 띄어쓰기만 다른 이름은 이 자리의 재료 이름으로 적는다 (「가가밤」 → 갑각밤 · 「오아시스의별」 → 오아시스의 별)
                     bool misread = !Contains(visit.Item, name) && Misread(visit.Item, name);
-                    got.Add(new GatherGot(spot, misread ? name : visit.Item, visit.Count));
+                    got.Add(new GatherGot(spot, misread || Flat(visit.Item) == Flat(name) ? name : visit.Item, visit.Count));
                     missed[spot.Kind] = blind[spot.Kind] = 0;
                     if (misread)
                     {
@@ -380,7 +380,7 @@ public sealed class GatherRunner(GatherParts parts)
 
         // 4) 재료 찾기: 두 번 넘게 보인 칸 (가까운 칸부터).
         //    그림이 있는 재료(감자)는 그 그림으로 · 그림이 없으면 믿을 수 있는 빛(파랑 = 두두베리 · 보라 = 가장 귀한 등급)으로.
-        //    그림도 있고 믿을 수 있는 빛도 도는 재료(문어 · 새알 · 오아시스 별)는 그림이 안 맞으면 빛으로도 본다 — 놓치면 큰일인 재료다.
+        //    그림도 있고 믿을 수 있는 빛도 도는 재료(문어 · 새알 · 오아시스의 별)는 그림이 안 맞으면 빛으로도 본다 — 놓치면 큰일인 재료다.
         //    흰 빛만으로는 누르지 않는다 (벼 · 석상 · 캐릭터에도 걸린다 — 12-19 실제 게임에서 벼를 캤다).
         //    두 번 보면 정해진다 — 두 번 다 보였거나, 두 번 다 아무 데도 안 보였으면 셋째는 안 본다.
         var sprite = NodeSprite.Of(_p.Sprites, spot.Item);
@@ -539,7 +539,7 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>
     /// (x, y) 둘레에 그 재료가 보이나. 그림이 있으면 그림으로 (again = 이미 찾은 것을 다시 볼 때: 제자리 둘레만 · 덮개 · 캐릭터에 가려도 되게 낮은 기준),
     /// 없으면 그 등급의 빛으로. 그림이 안 맞아도 믿을 수 있는 빛(파랑 · 보라)이 도는 등급이면 빛으로 한 번 더 본다.
-    /// 12-22 실제 게임: 새알 · 오아시스 별 · 문어를 「재료가 안 보여요」 로 지나쳤다 — 빛 하나 · 그림 하나로만 보면 한쪽이 흔들릴 때 놓친다.
+    /// 12-22 실제 게임: 새알 · 오아시스의 별 · 문어를 「재료가 안 보여요」 로 지나쳤다 — 빛 하나 · 그림 하나로만 보면 한쪽이 흔들릴 때 놓친다.
     /// </summary>
     private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again = false) => See(sprite, kind, frame, x, y, again, out _, out _);
 

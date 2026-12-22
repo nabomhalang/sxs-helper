@@ -331,9 +331,9 @@ public sealed class GatherRunnerTests
                 {
                     var at = view.PixelOf(node.X, node.Y);
                     // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리(「…베리」)는 파란 빛 · 새알(전설)은 보랏빛 · 나머지(감자 · 벼)는 흰 빛
-                    // 보랏빛의 색은 12-20 에 받은 오아시스 별 화면의 고리에서 잰 것 (225, 146, 240)
+                    // 보랏빛의 색은 12-20 에 받은 오아시스의 별 화면의 고리에서 잰 것 (225, 146, 240)
                     // 갑각밤 · 로즈로즈(사막 장미)도 파란 빛 — 갑각밤만 그림이 있다 (12-22 실제 게임: 갑각밤 자리 옆의 장미를 캤다)
-                    var (lr, lg, lb) = what.Item is "새알" or "문어" or "오아시스 별" ? ((byte)225, (byte)146, (byte)240)
+                    var (lr, lg, lb) = what.Item is "새알" or "문어" or "오아시스의 별" ? ((byte)225, (byte)146, (byte)240)
                         : what.Item.EndsWith("베리", StringComparison.Ordinal) || what.Item is "갑각밤" or "로즈로즈" ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
                     bool art = what.Item is "감자" or "갑각밤" || (what.Item == "문어" && !OctopusLight) || (what.Item == "새알" && EggArt);
                     for (int arc = 0; arc < 2 && !(art && what.Item is not ("감자" or "갑각밤")); arc++)
@@ -563,7 +563,7 @@ public sealed class GatherRunnerTests
     }
 
     [Theory]
-    [InlineData(1, 1)]       // 표시가 자리의 오른쪽 위 한 칸 (12-20 실제 게임: 바위의 나라 선인장 열매 (187, 82) 옆의 차원문)
+    [InlineData(1, 1)]       // 표시가 자리의 오른쪽 위 한 칸 (12-20 실제 게임: 바위의 나라 가시열매 (187, 82) 옆의 차원문)
     [InlineData(0, 0)]       // 표시가 자리 바로 위
     [InlineData(-1, 0)]
     public async Task 자리_옆에_차원문_표시가_있으면_표시를_피해_옆_칸을_누른다(int dx, int dy)

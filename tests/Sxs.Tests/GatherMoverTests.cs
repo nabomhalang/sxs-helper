@@ -250,7 +250,7 @@ public sealed class GatherMoverTests
 /// <summary>세 나라가 있는 지어낸 게임과 거기서 도는 부품들.</summary>
 internal static class Journey
 {
-    /// <summary>숲(새알) · 바위(오아시스 별) · 안개(문어) — 재료 자리는 나라마다 (60, 100) 둘레. 캐릭터는 숲에 있다.</summary>
+    /// <summary>숲(새알) · 바위(오아시스의 별) · 안개(문어) — 재료 자리는 나라마다 (60, 100) 둘레. 캐릭터는 숲에 있다.</summary>
     public static FakeGame Game()
     {
         var game = new FakeGame(Kingdom(11, "Verdantglade", 5, '.', (60, 100), (66, 104), (72, 108)), (57, 104)) { RefuseFirst = false };
@@ -333,7 +333,7 @@ internal static class Journey
     public static GatherStop Stop(FakeGame game, int nation, params (int X, int Y)[] at)
     {
         var n = game.Row.Single(r => r.Kingdom.Id == nation);
-        var (english, korean) = nation switch { 11 => ("Bird Egg", "새알"), 12 => ("Oasis Star", "오아시스 별"), _ => ("Octopus", "문어") };
+        var (english, korean) = nation switch { 11 => ("Bird Egg", "새알"), 12 => ("Oasis Star", "오아시스의 별"), _ => ("Octopus", "문어") };
         foreach (var spot in at) n.Nodes[spot] = (korean, 1);
         return new GatherStop(n.Kingdom, [.. at.Select(s => new GatherTarget(GatherKind.Legendary, english, s.X, s.Y))], new Dictionary<GatherKind, int> { [GatherKind.Legendary] = 5 });
     }

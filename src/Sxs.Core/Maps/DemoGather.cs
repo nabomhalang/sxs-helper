@@ -79,7 +79,29 @@ public sealed class DemoGather : IGatherWeb
         ("auto-dungeon-after", "page:dungeon", ["button=시작하기", "pill=멈춰 있어요"]),
         ("auto-pick-clears", "gather:layer:rare", ["auto=[ready|멈춰 있어요|이그니스 · 22곳을 돌아요|"]),                                 // 고른 것을 바꾸면 지난 결과는 접힘
         ("auto-none", "gather:layer:epic", ["auto=[none|멈춰 있어요|캘 자리가 없어요|시작하기:False|cancel=False]"]),
-        ("auto-back", "gather:layer:epic", ["auto=[ready|"]),
+        ("auto-back", "gather:layer:epic", ["auto=[ready|", "mode=[one:True|-] chain=False/"]),
+        // 이어서 돌기: 나라마다 재료를 켜고 끄고 → 확인 → 도는 중(고르는 칸 잠김) → 결과 → 멈추기
+        ("route-mode", "gather:mode:route", ["auto=[ready|멈춰 있어요|세 나라 · 36곳을 이어서 돌아요|시작하기:True|cancel=False]", "autoSub=[7분쯤 걸려요 (나라 옮기는 시간은 빼고) — 새알 12곳", "mode=[route:True|11:legendary,12:legendary,13:legendary] chain=True/11:legendary;12:legendary;13:legendary."]),
+        ("route-pick", "gather:route:12:epic", ["|세 나라 · 58곳을 이어서 돌아요|", "chain=True/11:legendary;12:epic,legendary;13:legendary."]),
+        ("route-drop", "gather:route:11:legendary", ["|두 나라 · 46곳을 이어서 돌아요|", "mode=[route:True|12:epic,12:legendary,13:legendary]"]),
+        ("route-one", "gather:route:13:legendary", ["|바위의 나라 · 34곳을 돌아요|"]),
+        ("route-drop-epic", "gather:route:12:epic", ["|바위의 나라 · 12곳을 돌아요|"]),
+        ("route-none", "gather:route:12:legendary", ["auto=[none|멈춰 있어요|캘 재료를 골라 주세요|시작하기:False|cancel=False]", "chain=True/."]),
+        ("route-pick-one", "gather:route:12:legendary", ["|바위의 나라 · 12곳을 돌아요|시작하기:True"]),
+        ("route-pick-two", "gather:route:13:epic", ["|두 나라 · 34곳을 이어서 돌아요|"]),
+        ("route-confirm", "gather:auto", ["auto=[confirm|확인|정말 시작할까요?|채집 시작:True|cancel=True]", "autoSub=[게임에서 「맵 탐색」 화면을 띄워 두세요."]),
+        ("route-map-keeps", "gather:kingdom:11", ["auto=[confirm|"]),                                                                     // 지도에서 다른 나라를 봐도 묻던 것은 그대로
+        ("route-pick-closes", "gather:route:13:rare", ["auto=[ready|멈춰 있어요|두 나라 · 68곳을 이어서 돌아요|"]),                                      // 고른 것을 바꾸면 확인은 닫힘
+        ("route-unpick", "gather:route:13:rare", ["|두 나라 · 34곳을 이어서 돌아요|"]),
+        ("route-confirm-again", "gather:auto", ["auto=[confirm|"]),
+        ("route-running", "wait:running", ["auto=[running|캐는 중|안개의 나라 · 2 / 2|멈추기:True|cancel=False]", "autoSub=[재료가 (31, 78) 칸에 보여요", "mode=[route:False|"]),
+        ("route-dungeon-band", "page:dungeon", ["button=멈추기", "pill=재료 캐는 중"]),
+        ("route-done", "wait:done", ["auto=[done|끝났어요|오아시스의 별 3개 · 꽃잎어 2개 캤어요|시작하기:True|cancel=False]", "autoSub=[바위 12/12곳 · 안개 22/22곳]", "mode=[route:True|"]),
+        ("route-again", "gather:auto", ["auto=[confirm|"]),
+        ("route-running-again", "wait:running", ["auto=[running|"]),
+        ("route-stop", "gather:auto", ["auto=[stopping|멈추는 중|멈추는 중이에요|멈추기:False|cancel=False]"]),
+        ("route-stopped", "wait:done", ["auto=[done|멈춰 있어요|멈췄어요 · 오아시스의 별 3개 · 꽃잎어 2개|시작하기:True|cancel=False]", "autoSub=[바위 12/12곳 · 안개 1/22곳]"]),
+        ("route-back", "gather:mode:one", ["auto=[ready|멈춰 있어요|숲의 나라 · ", "mode=[one:True|-] chain=False/12:legendary;13:epic."]),
     ];
 
     /// <summary>가짜 채집 한 판 (창 없는 점검 · 그림): 두 줄을 적고, wait 가 풀리면 두두베리 네 개를 캔 것으로 끝낸다.</summary>
@@ -92,6 +114,41 @@ public sealed class DemoGather : IGatherWeb
         var result = new Gather.GatherResult(Gather.GatherEnd.Done, "", [new Gather.GatherGot(spot, "두두베리", 2), new Gather.GatherGot(spot, "두두베리", 2)], 3, 1);
         r.Say(Gather.GatherAutoViews.EndLine(result));
         return new Gather.GatherRun(Gather.GatherStart.Ran, result);
+    }
+
+    /// <summary>그림에 적은 글(「by-hand」 · 「by-lost」)에서 <see cref="Travel"/> 의 how.</summary>
+    public static string How(string shot) => shot.Contains("by-hand", StringComparison.Ordinal) ? "hand" : shot.Contains("by-lost", StringComparison.Ordinal) ? "lost" : "";
+
+    /// <summary>
+    /// 가짜로 이어서 돌기 (창 없는 점검 · 그림): 나라마다 한 줄씩 적고 하나씩 캔다. 두 번째 나라에서 wait 를 기다린다 (하나뿐이면 첫 나라에서).
+    /// </summary>
+    /// <param name="how">빈칸 = 스스로 옮긴다 · hand = 두 번째 나라를 손으로 옮기기를 기다리는 모습에서 멈춰 있는다 · lost = 두 번째 나라로 못 간다.</param>
+    public static Gather.GatherTripRun Travel(Gather.GatherRequest r, IReadOnlyList<Gather.GatherStop> stops, Action wait, string how = "")
+    {
+        var legs = new List<Gather.GatherLeg>();
+        Gather.GatherTripRun End(Gather.TripEnd end, string why)
+        {
+            legs.AddRange(stops.Skip(legs.Count).Select(s => new Gather.GatherLeg(s.Kingdom, s.Spots.Count, [], "")).ToList());
+            var run = new Gather.GatherTripRun(end, legs, why);
+            r.Say(Gather.GatherAutoViews.EndLine(run));
+            return run;
+        }
+        for (int n = 0; n < stops.Count; n++)
+        {
+            var (kingdom, spot) = (stops[n].Kingdom, stops[n].Spots[0]);
+            string name = GatherNames.Kingdom(kingdom).Full;
+            bool here = n == Math.Min(1, stops.Count - 1);
+            if (here && how == "lost") return End(Gather.TripEnd.Lost, $"3분 동안 {name}로 안 옮겨져서 멈춰요");
+            r.OnStep?.Invoke(new Gather.GatherTripStep(n + 1, stops.Count, kingdom, here && how == "hand" ? r.Clock.Now.AddSeconds(160) : null));
+            r.Say(here && how == "hand" ? $"{name}로 옮겨 주세요 — 옮기면 저절로 이어서 해요" : $"{GatherNames.Item(spot.Item)} (31, 77) 자리로 가요");
+            if (here && how != "hand") r.Say("  재료가 (31, 78) 칸에 보여요 (화면 421,804 · 보랏빛 28칸 · 이어진 15칸)");
+            if (here) wait();
+            bool stop = r.StopRequested();
+            legs.Add(new Gather.GatherLeg(kingdom, stops[n].Spots.Count, [new Gather.GatherRun(Gather.GatherStart.Ran, new Gather.GatherResult(stop ? Gather.GatherEnd.Stopped : Gather.GatherEnd.Done, "",
+                [new Gather.GatherGot(spot, GatherNames.Item(spot.Item), 3 - n)], stop ? 1 : stops[n].Spots.Count, 0))], ""));
+            if (stop) return End(Gather.TripEnd.Stopped, "");
+        }
+        return End(Gather.TripEnd.Done, "");
     }
 
     /// <summary><see cref="Script"/> 의 「site:…」 이면 가짜 사이트를 그렇게 하고 true.</summary>

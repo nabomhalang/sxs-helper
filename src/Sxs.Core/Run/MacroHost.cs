@@ -34,6 +34,12 @@ public sealed record MacroSnapshot(
 
     /// <summary>자동 채집이 끝났으면 그 결과 (다른 일 · 도는 중 · 뜻밖의 오류면 null).</summary>
     public GatherRun? Gather { get; init; }
+
+    /// <summary>여러 나라를 이어서 도는 중이면 지금 걸음 (몇 번째 나라 · 손으로 옮기기를 기다리나). 아니면 null.</summary>
+    public GatherTripStep? Step { get; init; }
+
+    /// <summary>여러 나라를 이어서 돈 판이 끝났으면 그 결과 (다른 일 · 도는 중 · 뜻밖의 오류면 null).</summary>
+    public GatherTripRun? Trip { get; init; }
 }
 
 /// <summary>
@@ -57,6 +63,7 @@ public sealed class MacroHost
     private readonly Func<LiveRequest, CancellationToken, Task<LiveOutcome>> _run;
     private readonly Func<HomeworkRequest, CancellationToken, Task<HomeworkRun>>? _homework;
     private readonly Func<GatherRequest, CancellationToken, Task<GatherRun>>? _gather;
+    private readonly Func<GatherRequest, IReadOnlyList<GatherStop>, CancellationToken, Task<GatherTripRun>>? _trip;
     private readonly Func<DateTime> _now;
     private readonly HostLog _log;
     private volatile bool _stop;
@@ -65,6 +72,8 @@ public sealed class MacroHost
     private LiveOutcome? _outcome;
     private HomeworkRun? _homeworkRun;
     private GatherRun? _gatherRun;
+    private GatherTripStep? _step;
+    private GatherTripRun? _tripRun;
     private MacroKind _kind;
     private string _problem = "";
     private long _total;
@@ -75,13 +84,16 @@ public sealed class MacroHost
     /// <param name="now">오류 줄에 적을 시각 (기본은 지금).</param>
     /// <param name="homework">숙제 사기 돌리기 (진짜는 <see cref="HomeworkSession.RunAsync"/>). **기본은 없음 = 숙제 사기를 못 켠다.**</param>
     /// <param name="gather">자동 채집 돌리기 (진짜는 <see cref="GatherSession.RunAsync"/>). **기본은 없음 = 자동 채집을 못 켠다.**</param>
+    /// <param name="trip">여러 나라를 이어서 돌기 (진짜는 <see cref="GatherTrip.RunAsync"/>). **기본은 없음 = 이어서 돌기를 못 켠다.**</param>
     public MacroHost(Func<LiveRequest, CancellationToken, Task<LiveOutcome>>? run = null, Func<DateTime>? now = null,
         Func<HomeworkRequest, CancellationToken, Task<HomeworkRun>>? homework = null,
-        Func<GatherRequest, CancellationToken, Task<GatherRun>>? gather = null)
+        Func<GatherRequest, CancellationToken, Task<GatherRun>>? gather = null,
+        Func<GatherRequest, IReadOnlyList<GatherStop>, CancellationToken, Task<GatherTripRun>>? trip = null)
     {
         _run = run ?? LiveSession.RunAsync;
         _homework = homework;
         _gather = gather;
+        _trip = trip;
         _now = now ?? (() => DateTime.Now);
         _log = new HostLog(this);
     }
@@ -97,6 +109,9 @@ public sealed class MacroHost
 
     /// <summary>자동 채집을 켤 수 있나 (돌리는 길을 넘겨받았나).</summary>
     public bool CanRunGather => _gather is not null;
+
+    /// <summary>여러 나라를 이어서 돌 수 있나 (돌리는 길을 넘겨받았나).</summary>
+    public bool CanRunTrip => _trip is not null;
 
     public bool Running
     {
@@ -118,7 +133,7 @@ public sealed class MacroHost
     public MacroSnapshot Snapshot()
     {
         lock (_gate)
-            return new MacroSnapshot(_running, _running && _stop, _status, _outcome, _problem, _lines.ToArray(), _total, _runs) { Kind = _kind, Homework = _homeworkRun, Gather = _gatherRun };
+            return new MacroSnapshot(_running, _running && _stop, _status, _outcome, _problem, _lines.ToArray(), _total, _runs) { Kind = _kind, Homework = _homeworkRun, Gather = _gatherRun, Step = _running ? _step : null, Trip = _tripRun };
     }
 
     /// <summary>
@@ -139,6 +154,12 @@ public sealed class MacroHost
     public bool StartGather(Func<MacroHooks, GatherRequest> build) =>
         _gather is { } run && Begin(MacroKind.Gather, () => RunGatherAsync(run, build));
 
+    /// <summary>
+    /// 여러 나라를 이어서 도는 자동 채집을 켠다 (<see cref="GatherTrip"/>). build 는 뒤 스레드에서 불린다. 이미 도는 중이거나 돌리는 길이 없으면 false.
+    /// </summary>
+    public bool StartGatherTrip(Func<MacroHooks, (GatherRequest Shared, IReadOnlyList<GatherStop> Stops)> build) =>
+        _trip is { } run && Begin(MacroKind.Gather, () => RunTripAsync(run, build));
+
     private bool Begin(MacroKind kind, Func<Task> body)
     {
         lock (_gate)
@@ -151,6 +172,8 @@ public sealed class MacroHost
             _outcome = null;
             _homeworkRun = null;
             _gatherRun = null;
+            _step = null;
+            _tripRun = null;
             _problem = "";
             _runs++;
             _task = Task.Run(body);
@@ -233,6 +256,35 @@ public sealed class MacroHost
             _gatherRun = result;
             _problem = problem;
         }
+        Changed?.Invoke();
+    }
+
+    private async Task RunTripAsync(Func<GatherRequest, IReadOnlyList<GatherStop>, CancellationToken, Task<GatherTripRun>> run,
+        Func<MacroHooks, (GatherRequest Shared, IReadOnlyList<GatherStop> Stops)> build)
+    {
+        GatherTripRun? result = null;
+        string problem = "";
+        try
+        {
+            var (shared, stops) = build(new MacroHooks(_log, () => _stop));
+            result = await run(shared with { OnStep = SetStep }, stops, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            problem = Fail(e, "자동 채집이 멈췄어요 — ");
+        }
+        lock (_gate)
+        {
+            _running = false;
+            _tripRun = result;
+            _problem = problem;
+        }
+        Changed?.Invoke();
+    }
+
+    private void SetStep(GatherTripStep step)
+    {
+        lock (_gate) _step = step;
         Changed?.Invoke();
     }
 

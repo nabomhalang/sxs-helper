@@ -264,7 +264,7 @@ public sealed class GatherSessionTests
         var far = kingdom with { Layers = [.. kingdom.Layers.Select(l => l.Kind == GatherKind.Rare ? l with { Name = "Beans" } : l)] };
         Assert.DoesNotContain(GatherAutoViews.Spots(far, _ => true, -1), s => s.Kind == GatherKind.Rare);
         Assert.Equal(("두두베리 · 새알", "콩"), (GatherAutoViews.Now(far), GatherAutoViews.Later(far)));
-        // 바위의 나라의 선인장 열매 · 안개의 나라의 아쿠아 댄서는 그림이 있다
+        // 바위의 나라의 가시열매 · 안개의 나라의 아쿠아 댄서는 그림이 있다
         foreach (string known in new[] { "Prickle Pear", "Aqua Dancer" })
         {
             var other = kingdom with { Layers = [.. kingdom.Layers.Select(l => l.Kind == GatherKind.Rare ? l with { Name = known } : l)] };

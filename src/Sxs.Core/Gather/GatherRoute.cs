@@ -43,6 +43,14 @@ public static class GatherRoutes
         string.Join(";", Nations.Where(n => picks.TryGetValue(n, out var on) && Kinds.Any(on.Contains))
             .Select(n => $"{n}:{string.Join(",", Kinds.Where(picks[n].Contains).Select(Name))}"));
 
+    /// <summary>적어 둔 글에서 그 나라의 재료 하나를 켜고 끈 글 (창의 재료 단추).</summary>
+    public static string Turn(string? text, int nation, GatherKind kind, bool on)
+    {
+        var picks = Read(text).ToDictionary(p => p.Key, p => (IReadOnlySet<GatherKind>)(p.Key != nation ? p.Value
+            : on ? p.Value.Append(kind).ToHashSet() : p.Value.Where(k => k != kind).ToHashSet()));
+        return Save(picks);
+    }
+
     /// <summary>들를 나라들. 고른 것 중 대신 캘 수 있는 재료(<see cref="GatherAutoViews.Can"/>)의 자리만 · 자리가 하나도 없는 나라는 뺀다.</summary>
     public static IReadOnlyList<GatherStop> Stops(GatherAtlas atlas, IReadOnlyDictionary<int, IReadOnlySet<GatherKind>> picks)
     {

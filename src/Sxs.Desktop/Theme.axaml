@@ -274,6 +274,28 @@
     <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.38"/></Style>
   </ControlTheme>
 
+  <!-- 재료 그림만 있는 켜고 끄기 (이어서 돌기 · 켜면 파란 테, 끄면 흐리게) -->
+  <ControlTheme x:Key="Mat" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Height" Value="38"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="b" CornerRadius="10" Background="{StaticResource Fill}" BorderBrush="Transparent" BorderThickness="1.5">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.4"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{StaticResource Fill2}"/></Style>
+    <Style Selector="^:checked /template/ Border#b">
+      <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource AccentRing}"/>
+    </Style>
+    <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Opacity" Value="1"/></Style>
+    <Style Selector="^:pressed"><Setter Property="Opacity" Value="0.75"/></Style>
+    <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
+  </ControlTheme>
+
   <!-- 글자 칸 -->
   <ControlTheme x:Key="Input" TargetType="TextBox">
     <Setter Property="Foreground" Value="{StaticResource Ink}"/>

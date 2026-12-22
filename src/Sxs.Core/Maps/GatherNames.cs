@@ -61,7 +61,7 @@ public static class GatherNames
     /// 그 재료의 우리 이름이 **게임에서 캤을 때 뜨는 이름 그대로**인가 (캔 것의 띠로 확인한 것만 — 나머지는 영어 이름을 옮긴 짐작이다).
     /// 확인한 이름의 자리에서 다른 이름이 캐지면 다른 것을 캔 것이고, 짐작한 이름의 자리에서는 우리 표가 틀린 것일 수 있다.
     /// </summary>
-    public static bool Confirmed(string english) => english is "Potato" or "Rounberry" or "Chestnut" or "Petal Fish";
+    public static bool Confirmed(string english) => english is "Potato" or "Rounberry" or "Chestnut" or "Petal Fish" or "Prickle Pear" or "Oasis Star";
 
     public static int? Roman(string text)
     {
@@ -82,9 +82,9 @@ public static class GatherNames
         ["Potato"] = "감자", ["Sweet Potato"] = "고구마",
         ["Rounberry"] = "두두베리", ["Plump Rounberry"] = "통통한 두두베리",      // 게임에 뜨는 이름 (캤을 때 「두두베리x2」)
         ["Bird Egg"] = "새알", ["Blue Bird Egg"] = "파란 새알", ["Cobalt Bird Egg"] = "코발트 새알",
-        ["Prickle Pear"] = "선인장 열매", ["Thorn Pear"] = "가시 선인장 열매",
+        ["Prickle Pear"] = "가시열매", ["Thorn Pear"] = "뾰족가시열매",             // 게임에 뜨는 이름 (12-22 에 캤을 때)
         ["Chestnut"] = "갑각밤", ["Ferrous Chestnut"] = "무쇠 갑각밤",              // 게임에 뜨는 이름 (캤을 때 「갑각밤x2」) — 윗등급 이름은 짐작
-        ["Oasis Star"] = "오아시스 별", ["Oasis Nova"] = "오아시스 노바",
+        ["Oasis Star"] = "오아시스의 별", ["Oasis Nova"] = "오아시스 노바",        // 게임에 뜨는 이름 (캤을 때 「오아시스의별」) — 윗등급 이름은 짐작
         ["Aqua Dancer"] = "아쿠아 댄서", ["Dancing Leaf"] = "춤추는 잎",
         ["Petal Fish"] = "꽃잎어", ["Fresh Petal Fish"] = "싱싱한 꽃잎어",          // 게임에 뜨는 이름 (캤을 때 「꽃잎어x2」) — 윗등급 이름은 짐작
         ["Octopus"] = "문어", ["Tidal Octopus"] = "파도 문어",

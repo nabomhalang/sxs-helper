@@ -40,7 +40,7 @@ internal static class Program
         MacroLog.Trim();
         SweepOldMap();
         // 숙제 대신 사기 · 자동 채집은 여기서만 진짜 길을 넘긴다 (창 없는 시험 · 그림은 가짜만 — 진짜 에뮬레이터 · 장부에 못 닿게)
-        var host = new MacroHost(homework: HomeworkSession.RunAsync, gather: GatherSession.RunAsync) { OnLine = MacroLog.Append };
+        var host = new MacroHost(homework: HomeworkSession.RunAsync, gather: GatherSession.RunAsync, trip: GatherTrip.RunAsync) { OnLine = MacroLog.Append };
         var flow = new UpdateFlow(CreateUpdater()) { IsBusy = () => host.Running };
         var people = new PeopleStore(AppPaths.PeopleDir);
         // 채팅 화면: 입력기 스위치 · 엔터로 보내기 (키보드 훅은 「엔터로 보내기」 를 켰을 때만 건다)
