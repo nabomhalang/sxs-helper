@@ -82,6 +82,14 @@ public sealed class GatherMapTests : IDisposable
         Assert.Equal(["모르는 재료 Moon Cake"], GatherViews.Problems(new GatherAtlas([.. Enumerable.Range(0, 7).Select(_ => k with { Layers = [k.Layers[0] with { Name = "Moon Cake" }] })])));
     }
 
+    /// <summary>사이트에 지금 있는 나라 · 재료(12-23 에 여덟째 나라가 생겼다)가 창에 영어로 안 남는다.</summary>
+    [Fact]
+    public void 있는_나라와_재료는_다_우리말로()
+    {
+        Assert.Empty(GatherViews.Problems(GatherAtlas.Parse(DemoGather.Data())));
+        Assert.All(["Sweet Azurite Blueberry", "Premium Obsidian Sea Cucumber", "Radiant Pink Diamond Fruit"], (string n) => Assert.NotEqual(n, GatherNames.Item(n)));
+    }
+
     // ---------- 받아 두기
 
     private GatherStore Store(DemoGather site) => new(_dir, site);
@@ -91,9 +99,9 @@ public sealed class GatherMapTests : IDisposable
     {
         var site = new DemoGather();
         Assert.Null(Store(site).Saved());
-        Assert.Equal(7, (await Store(site).FetchAsync(have: false, default))!.Kingdoms.Count);
+        Assert.Equal(8, (await Store(site).FetchAsync(have: false, default))!.Kingdoms.Count);
         site.Down = true;
-        Assert.Equal(7, Store(site).Saved()!.Kingdoms.Count);
+        Assert.Equal(8, Store(site).Saved()!.Kingdoms.Count);
         Assert.Null(await Store(new DemoGather()).FetchAsync(have: true, default));       // 바뀐 것이 없으면 다시 안 받는다
     }
 
@@ -107,7 +115,7 @@ public sealed class GatherMapTests : IDisposable
     {
         await Store(new DemoGather()).FetchAsync(have: false, default);
         await Assert.ThrowsAsync<FormatException>(() => new GatherStore(_dir, new Says("<html>"u8.ToArray())).FetchAsync(have: true, default));
-        Assert.Equal(7, Store(new DemoGather()).Saved()!.Kingdoms.Count);
+        Assert.Equal(8, Store(new DemoGather()).Saved()!.Kingdoms.Count);
         Assert.Equal("\"demo\"", File.ReadAllText(Path.Combine(_dir, "gathermap.tag")));
         await Assert.ThrowsAsync<InvalidDataException>(() => new GatherStore(_dir, new Says(null)).FetchAsync(have: false, default));
     }
@@ -122,7 +130,7 @@ public sealed class GatherMapTests : IDisposable
         await source.OpenAsync();
         await source.ReloadAsync();
         Assert.Equal(GatherState.Ready, source.State);
-        Assert.Equal(7, source.Atlas!.Kingdoms.Count);
+        Assert.Equal(8, source.Atlas!.Kingdoms.Count);
         Assert.Equal("gathermap.json", site.Asked[0]);       // 표시를 안 보냈다
     }
 

@@ -17,8 +17,31 @@ public sealed class GatherRunnerTests
     /// </summary>
     internal sealed class FakeGame : IEmulator, IShopTextReader
     {
-        public const int MapTile = 20, PhaseX = 8, PhaseY = 3;
-        public readonly GatherKingdom Kingdom;
+        public const int MapTile = 20, PhaseX = 8, PhaseY = 3, RowStep = 129;
+        /// <summary>캐릭터가 있는 나라 · 큰 지도가 지금 보여 주는 나라 (나라 단추로 바꾼다 · 닫으면 캐릭터가 있는 나라로 돌아온다).</summary>
+        public Nation Here, Map;
+        /// <summary>큰 지도 아래 나라 단추로 갈 수 있는 나라들 (비어 있으면 단추 줄이 없는 옛 게임 · 단추의 차례대로).</summary>
+        public readonly List<Nation> Row = [];
+        /// <summary>단추 줄의 맨 왼쪽 단추(초심의 섬)의 가운데 x · 나라 단추를 눌러도 지도가 안 바뀐다.</summary>
+        public int RowX = 414;
+        public bool RowStuck = false;
+        /// <summary>이 번째로 찍을 때 자기 손으로 다른 나라로 옮긴 것처럼 된다.</summary>
+        public int MoveAtShot = -1;
+        public Nation? MoveTo = null;
+        /// <summary>「차원문」 창의 제목 (100 × 55) · 단추 글자 (100 × 40) — 지어낸 그림. GateOdd = 표시를 누르면 다른 창이 뜬다 · GateStuck = 「전송」 이 이만큼 안 먹는다 · LoadShots = 불러오는 화면의 장 수.</summary>
+        public readonly GateMark GateMark;
+        public bool GateOdd = false;
+        /// <summary>같은 창인데 단추에 다른 글자가 적혀 있다.</summary>
+        public bool GateOther = false;
+        public int GateStuck = 0, LoadShots = 4;
+        /// <summary>true 인 동안 무슨 화면이든 모르는 화면으로 찍힌다 (다른 창이 덮은 것처럼) · 이 재료들은 하루 한도가 찼다 · 누를 때마다 불린다 (x, y).</summary>
+        public bool Hidden;
+        public readonly HashSet<string> FullOf = [];
+        public Action<int, int>? OnPress;
+        private (Nation To, (int X, int Y) At)? _gate;
+        private int _load;
+
+        public GatherKingdom Kingdom => Here.Kingdom;
         public readonly Picture Mark;
         /// <summary>둘째 단추(「탐색 N회」)의 그림 — 월드 화면에 늘 같이 그려진다.</summary>
         public readonly Picture Mark2;
@@ -53,10 +76,10 @@ public sealed class GatherRunnerTests
         public (double X, double Y) Camera;
         public (int X, int Y) Hero;
         public (int X, int Y) MapOffset;
-        public readonly Dictionary<(int X, int Y), (string Item, int Count)> Nodes = [];
+        public Dictionary<(int X, int Y), (string Item, int Count)> Nodes => Here.Nodes;
         public readonly List<string> Presses = [];
         /// <summary>큰 지도의 차원문 표시 (게임 좌표). 표시 가운데에서 30점 안을 누르면 네모는 안 옮겨지고 다른 창이 뜬다 (12-20 실제 게임).</summary>
-        public readonly List<(int X, int Y)> Portals = [];
+        public List<(int X, int Y)> Portals => Here.Portals;
         /// <summary>
         /// 「공허의 틈」 이 선 칸 (게임 좌표) — 12-21 부터 나라 곳곳에 서 있다. 누르면 「공허의 틈」 창이 뜬다 (채집이 모르는 화면).
         /// 지어낸 생김새: 세로로 긴 마름모 (가로 110 · 세로 280점) — 속은 짙은 남보라 · 가장자리는 밝은 보라 줄. 칸 가운데는 마름모의 위쪽 (가장자리 사이가 68점인 곳).
@@ -93,7 +116,7 @@ public sealed class GatherRunnerTests
         /// <summary>한도가 찼을 때 뜨는 글.</summary>
         public string FullText = "이미 충분히 채집했어요. 다른 모험가를 위해 남겨 두세요.";
         /// <summary>미니맵 아래에 적히는 곳 이름 (좌표 앞).</summary>
-        public string Place = "숲의 나라 1";
+        public string Place { get => Here.Place; set => Here.Place = value; }
         public int Shots;
         private (int X, int Y)? _goal;
         private bool _refused;
@@ -111,6 +134,32 @@ public sealed class GatherRunnerTests
             ["potato"] = new NodeSprite("potato", PotatoArt), ["octopus"] = new NodeSprite("octopus", PotatoArt), ["bird-egg"] = new NodeSprite("bird-egg", PotatoArt),
             ["chestnut"] = new NodeSprite("chestnut", PotatoArt),
         };
+
+        /// <summary>나라 하나: 지도 · 재료 · 차원문 · 미니맵 아래에 적히는 이름 · 단추로 지도를 열었을 때 가운데에 오는 자리.</summary>
+        internal sealed class Nation(GatherKingdom kingdom, string place)
+        {
+            public readonly GatherKingdom Kingdom = kingdom;
+            public readonly Dictionary<(int X, int Y), (string Item, int Count)> Nodes = [];
+            public readonly List<(int X, int Y)> Portals = [];
+            public string Place = place;
+            public (int X, int Y) Opens = (60, 100);
+        }
+
+        /// <summary>나라 단추의 글자 칸 (100 × 24 · 지어낸 그림 · 나라마다 다르다 · 0 = 초심의 섬).</summary>
+        public static Picture Label(int id)
+        {
+            var rgb = new byte[100 * 24 * 3];
+            new Random(100 + id).NextBytes(rgb);
+            return new Picture(100, 24, rgb);
+        }
+
+        public static readonly IReadOnlyDictionary<int, Picture> Labels = new[] { 11, 12, 13 }.ToDictionary(id => id, Label);
+
+        /// <summary>캐릭터를 그 나라의 그 자리로.</summary>
+        public void Arrive(Nation nation, (int X, int Y) at)
+        {
+            (Here, Map, Hero, Camera, Screen, _goal) = (nation, nation, at, (at.X + 0.5, at.Y + 0.5), "world", null);
+        }
 
         /// <summary>화면의 점이 그 틈(칸 가운데 = at)에 드나 · 가장자리의 밝은 줄인가.</summary>
         private static bool InRift((int X, int Y) at, int x, int y, out bool edge)
@@ -139,7 +188,7 @@ public sealed class GatherRunnerTests
 
         public FakeGame(GatherKingdom kingdom, (int X, int Y) hero)
         {
-            Kingdom = kingdom;
+            Here = Map = new Nation(kingdom, "숲의 나라 1");
             Hero = hero;
             Camera = (hero.X + 0.5, hero.Y + 0.5);
             var rgb = new byte[60 * 45 * 3];
@@ -154,6 +203,11 @@ public sealed class GatherRunnerTests
             var rgb4 = new byte[60 * 60 * 3];
             new Random(14).NextBytes(rgb4);
             InviteMark = new Picture(60, 60, rgb4);
+            var rgb5 = new byte[100 * 55 * 3];
+            new Random(15).NextBytes(rgb5);
+            var rgb6 = new byte[100 * 40 * 3];
+            new Random(16).NextBytes(rgb6);
+            GateMark = new GateMark(new Picture(100, 55, rgb5), new Picture(100, 40, rgb6));
         }
 
         public EmulatorKind Kind => EmulatorKind.Ld;
@@ -166,10 +220,10 @@ public sealed class GatherRunnerTests
         public Task<ScreenSetting?> ReadScreenAsync(CancellationToken ct = default) => Task.FromResult<ScreenSetting?>(new ScreenSetting(900, 1600, 240));
 
         private (double X, double Y) GameAt(double px, double py) =>
-            (MapOffset.X + (px - PhaseX) / MapTile + Kingdom.Origin!.Value.X, Kingdom.Height - (MapOffset.Y + (py - PhaseY) / MapTile) + Kingdom.Origin!.Value.Y);
+            (MapOffset.X + (px - PhaseX) / MapTile + Map.Kingdom.Origin!.Value.X, Map.Kingdom.Height - (MapOffset.Y + (py - PhaseY) / MapTile) + Map.Kingdom.Origin!.Value.Y);
 
         private (double X, double Y) MapPixel((double X, double Y) game) =>
-            (PhaseX + (game.X - Kingdom.Origin!.Value.X - MapOffset.X) * MapTile, PhaseY + (Kingdom.Height + Kingdom.Origin!.Value.Y - game.Y - MapOffset.Y) * MapTile);
+            (PhaseX + (game.X - Map.Kingdom.Origin!.Value.X - MapOffset.X) * MapTile, PhaseY + (Map.Kingdom.Height + Map.Kingdom.Origin!.Value.Y - game.Y - MapOffset.Y) * MapTile);
 
         public Task<Shot> CaptureAsync(CancellationToken ct = default)
         {
@@ -184,26 +238,39 @@ public sealed class GatherRunnerTests
                 int o = (y * 900 + x) * 3;
                 (rgb[o], rgb[o + 1], rgb[o + 2]) = (r, g, b);
             }
-            if (Screen == "map")
+            if (Hidden)
+            {
+                for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (30, 30, 60);
+            }
+            else if (Screen == "map")
             {
                 for (int y = 0; y < 1600; y++)
                     for (int x = 0; x < 900; x++)
                     {
                         int cx = (int)Math.Floor((x - PhaseX) / (double)MapTile) + MapOffset.X, cy = (int)Math.Floor((y - PhaseY) / (double)MapTile) + MapOffset.Y;
-                        char ch = cx >= 0 && cx < Kingdom.Width && cy >= 0 && cy < Kingdom.Height ? Kingdom.Ground[cy * Kingdom.Width + cx] : ' ';
+                        char ch = cx >= 0 && cx < Map.Kingdom.Width && cy >= 0 && cy < Map.Kingdom.Height ? Map.Kingdom.Ground[cy * Map.Kingdom.Width + cx] : ' ';
                         if (ch == '.') Put(x, y, 132, 147, 105);
                         else if (ch == 's') Put(x, y, 96, 150, 170);
                         else if (ch == ' ') Put(x, y, 46, 48, 48);
                         else Put(x, y, 69, 109, 59);
                     }
-                foreach (var portal in Portals)
+                foreach (var portal in Map.Portals)
                 {
                     var at = MapPixel((portal.X + 0.5, portal.Y + 0.5));
-                    for (int dy = -15; dy <= 15; dy++)
-                        for (int dx = -15; dx <= 15; dx++)
-                            if (dx * dx + dy * dy <= 15 * 15) Put((int)at.X + dx, (int)at.Y + dy, 38, 130, 180);
+                    int r = Row.Count > 0 ? 10 : 15;        // 나라가 여럿인 게임에서는 실제 표시의 크기(17 ~ 24점)로
+                    for (int dy = -r; dy <= r; dy++)
+                        for (int dx = -r; dx <= r; dx++)
+                            if (dx * dx + dy * dy <= r * r) Put((int)at.X + dx, (int)at.Y + dy, 38, 130, 180);
                 }
-                var mid = MapPixel(Camera);
+                for (int n = 0; n <= Row.Count && Row.Count > 0; n++)
+                {
+                    var label = Label(n == 0 ? 0 : Row[n - 1].Kingdom.Id);
+                    for (int y = 0; y < 24; y++)
+                        for (int x = 0; x < 100; x++)
+                            Put(RowX + n * RowStep - 50 + x, 1503 + y, label.Rgb[(y * 100 + x) * 3], label.Rgb[(y * 100 + x) * 3 + 1], label.Rgb[(y * 100 + x) * 3 + 2]);
+                }
+                // 다른 나라의 지도에는 흰 네모가 없다
+                var mid = Map == Here ? MapPixel(Camera) : (-9999, -9999);
                 int x0 = (int)mid.X - 66, x1 = (int)mid.X + 66, y0 = (int)mid.Y - 120, y1 = (int)mid.Y + 120;
                 for (int x = x0; x <= x1; x++)
                     for (int t = 0; t < 2; t++)
@@ -268,9 +335,9 @@ public sealed class GatherRunnerTests
                 {
                     var at = view.PixelOf(node.X, node.Y);
                     // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리(「…베리」)는 파란 빛 · 새알(전설)은 보랏빛 · 나머지(감자 · 벼)는 흰 빛
-                    // 보랏빛의 색은 12-20 에 받은 오아시스 별 화면의 고리에서 잰 것 (225, 146, 240)
+                    // 보랏빛의 색은 12-20 에 받은 오아시스의 별 화면의 고리에서 잰 것 (225, 146, 240)
                     // 갑각밤 · 로즈로즈(사막 장미)도 파란 빛 — 갑각밤만 그림이 있다 (12-22 실제 게임: 갑각밤 자리 옆의 장미를 캤다)
-                    var (lr, lg, lb) = what.Item is "새알" or "문어" ? ((byte)225, (byte)146, (byte)240)
+                    var (lr, lg, lb) = what.Item is "새알" or "문어" or "오아시스의 별" ? ((byte)225, (byte)146, (byte)240)
                         : what.Item.EndsWith("베리", StringComparison.Ordinal) || what.Item is "갑각밤" or "로즈로즈" ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
                     bool art = what.Item is "감자" or "갑각밤" || (what.Item == "문어" && !OctopusLight) || (what.Item == "새알" && EggArt);
                     for (int arc = 0; arc < 2 && !(art && what.Item is not ("감자" or "갑각밤")); arc++)
@@ -289,6 +356,23 @@ public sealed class GatherRunnerTests
                             Put(at.X - PotatoArt.Width / 2 + x, at.Y - PotatoArt.Height / 2 + y, PotatoArt.Rgb[o], PotatoArt.Rgb[o + 1], PotatoArt.Rgb[o + 2]);
                         }
                 }
+            }
+            else if (Screen == "gate")
+            {
+                for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (53, 40, 30);
+                for (int y = 364; y < 1236; y++)
+                    for (int x = 43; x < 857; x++) Put(x, y, 226, 226, 225);
+                for (int y = 0; y < 55; y++)
+                    for (int x = 0; x < 100; x++)
+                        Put(GateWindow.MarkX + x, GateWindow.MarkY + y, GateMark.Title.Rgb[(y * 100 + x) * 3], GateMark.Title.Rgb[(y * 100 + x) * 3 + 1], GateMark.Title.Rgb[(y * 100 + x) * 3 + 2]);
+                for (int y = 1109; y <= 1175; y++)
+                    for (int x = 238; x <= 662; x++) Put(x, y, 204, 207, 102);
+                for (int y = 0; y < 40; y++)
+                    for (int x = 0; x < 100; x++)
+                    {
+                        int o = (y * 100 + (GateOther ? 99 - x : x)) * 3;        // 다른 글자 = 좌우를 뒤집은 그림
+                        Put(GateWindow.SendX + x, GateWindow.SendY + y, GateMark.Send.Rgb[o], GateMark.Send.Rgb[o + 1], GateMark.Send.Rgb[o + 2]);
+                    }
             }
             else
             {
@@ -315,6 +399,8 @@ public sealed class GatherRunnerTests
         /// <summary>찍을 때마다 한 걸음: 캐릭터가 목표로 세 칸씩, 닿으면 캔다.</summary>
         private void Step()
         {
+            if (Shots == MoveAtShot && MoveTo is { } moved) Arrive(moved, moved.Opens);
+            if (Screen == "loading" && --_load <= 0 && _gate is { } gate) Arrive(gate.To, (gate.At.X, gate.At.Y - 1));
             if (_toast > 0 && --_toast == 0) _loot = "";
             if (_noticeLeft > 0 && --_noticeLeft == 0) _notice = "";
             if (_goal is not { } goal) return;
@@ -324,7 +410,7 @@ public sealed class GatherRunnerTests
                 Hero = Hero.X != goal.X ? (Hero.X + Math.Sign(goal.X - Hero.X), Hero.Y) : (Hero.X, Hero.Y + Math.Sign(goal.Y - Hero.Y));
             if (Hero != goal) return;
             _goal = null;
-            if (Full)
+            if (Full || FullOf.Contains(Nodes[goal].Item))
             {
                 (_notice, _noticeLeft) = (FullText, 3);
                 return;
@@ -338,6 +424,7 @@ public sealed class GatherRunnerTests
         {
             bool drag = Math.Abs(x2 - x) + Math.Abs(y2 - y) > 30;
             Presses.Add($"{Screen}:{(drag ? "drag" : "tap")}:{x},{y}");
+            OnPress?.Invoke(x, y);
             if (_inviteUp)
             {
                 // 띠가 떠 있는 동안: 띠 안을 누르면 초대에 답한 것이다 (게임에는 안 닿는다). 띠 밖이라도 띠가 뜬 채 누른 것은 센다 — 채집은 띠가 보이면 아무것도 안 눌러야 한다
@@ -349,6 +436,7 @@ public sealed class GatherRunnerTests
                 if (Math.Abs(x - 770) < 110 && Math.Abs(y - 222) < 110)
                 {
                     Screen = "map";
+                    Map = Here;
                     var cell = Kingdom.Cell(((int)Math.Floor(Camera.X), (int)Math.Floor(Camera.Y)))!.Value;
                     MapOffset = (cell.X - 22, cell.Y - 39);       // 연 직후에는 네모가 화면 한가운데쯤
                     return Task.FromResult(true);
@@ -385,12 +473,28 @@ public sealed class GatherRunnerTests
                     Screen = "world";
                     _refused = false;
                 }
-                else if (Portals.Any(portal => MapPixel((portal.X + 0.5, portal.Y + 0.5)) is var at && Math.Abs(at.X - x) <= 30 && Math.Abs(at.Y - y) <= 30)) Screen = "portal";
-                else
+                else if (Row.Count > 0 && Math.Abs(y - 1515) <= 35 && Enumerable.Range(1, Row.Count).FirstOrDefault(n => Math.Abs(RowX + n * RowStep - x) <= 45) is > 0 and var on)
+                {
+                    if (RowStuck) return Task.FromResult(true);
+                    Map = Row[on - 1];
+                    var cell = Map.Kingdom.Cell(Map.Opens)!.Value;
+                    MapOffset = (cell.X - 22, cell.Y - 39);
+                }
+                else if (Map.Portals.FindIndex(portal => MapPixel((portal.X + 0.5, portal.Y + 0.5)) is var at && Math.Abs(at.X - x) <= 30 && Math.Abs(at.Y - y) <= 30) is >= 0 and var door)
+                {
+                    _gate = (Map, Map.Portals[door]);
+                    Screen = Row.Count > 0 && !GateOdd ? "gate" : "portal";
+                }
+                else if (Map == Here)
                 {
                     Camera = GameAt(x, y);
                     if (StripOnMapTap) StripOpen = true;
                 }
+            }
+            else if (Screen == "gate" && x >= 238 && x <= 662 && y >= 1109 && y <= 1175 && GateStuck-- <= 0)
+            {
+                Screen = "loading";
+                _load = LoadShots;
             }
             return Task.FromResult(true);
         }
@@ -407,13 +511,16 @@ public sealed class GatherRunnerTests
     internal static GatherKingdom Kingdom(params (int X, int Y)[] clear) => Kingdom('.', clear);
 
     /// <summary>자리 둘레를 그 땅으로 채운 나라 ('s' = 얕은 물 — 안개의 나라의 문어 · 꽃잎어 자리).</summary>
-    internal static GatherKingdom Kingdom(char around, params (int X, int Y)[] clear)
+    internal static GatherKingdom Kingdom(char around, params (int X, int Y)[] clear) => Kingdom(11, "Verdantglade", 5, around, clear);
+
+    /// <summary>나라마다 땅이 다른 지어낸 나라 (seed = 땅의 무늬).</summary>
+    internal static GatherKingdom Kingdom(int id, string name, int seed, char around, params (int X, int Y)[] clear)
     {
         const int w = 240, h = 200;
-        var random = new Random(5);
+        var random = new Random(seed);
         var ground = new char[w * h];
         for (int i = 0; i < ground.Length; i++) ground[i] = random.Next(100) switch { < 45 => '.', < 70 => 't', < 85 => 'h', _ => ' ' };
-        var kingdom = new GatherKingdom(11, "Verdantglade", w, h, ground, new short[w * h], [], []) { Origin = (2, 20) };
+        var kingdom = new GatherKingdom(id, name, w, h, ground, new short[w * h], [], []) { Origin = (2, 20) };
         foreach (var at in clear)
             for (int dy = -3; dy <= 3; dy++)
                 for (int dx = -3; dx <= 3; dx++)
@@ -466,7 +573,7 @@ public sealed class GatherRunnerTests
     }
 
     [Theory]
-    [InlineData(1, 1)]       // 표시가 자리의 오른쪽 위 한 칸 (12-20 실제 게임: 바위의 나라 선인장 열매 (187, 82) 옆의 차원문)
+    [InlineData(1, 1)]       // 표시가 자리의 오른쪽 위 한 칸 (12-20 실제 게임: 바위의 나라 가시열매 (187, 82) 옆의 차원문)
     [InlineData(0, 0)]       // 표시가 자리 바로 위
     [InlineData(-1, 0)]
     public async Task 자리_옆에_차원문_표시가_있으면_표시를_피해_옆_칸을_누른다(int dx, int dy)

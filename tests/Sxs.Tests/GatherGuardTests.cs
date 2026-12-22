@@ -118,7 +118,7 @@ public sealed class GatherGuardTests
     {
         var white = new NodeHit(100, 100, 34, 26, 26, 0, 13);
         var blue = new NodeHit(100, 100, 34, 28, 3, 25, 15, Across: 9);
-        var purple = new NodeHit(100, 100, 34, 22, 8, 0, 6, 14, 5);     // 12-20 에 받은 오아시스 별 화면에서 잰 값
+        var purple = new NodeHit(100, 100, 34, 22, 8, 0, 6, 14, 5);     // 12-20 에 받은 오아시스의 별 화면에서 잰 값
         Assert.Equal((NodeLight.White, NodeLight.Blue, NodeLight.Purple), (white.Light, blue.Light, purple.Light));
         Assert.True(NodeFinder.Sees(GatherKind.Rare, white) && !NodeFinder.Sees(GatherKind.Rare, blue) && !NodeFinder.Sees(GatherKind.Rare, purple));
         Assert.True(NodeFinder.Sees(GatherKind.Epic, blue) && !NodeFinder.Sees(GatherKind.Epic, white) && !NodeFinder.Sees(GatherKind.Epic, purple));
@@ -163,7 +163,7 @@ public sealed class GatherGuardTests
     [Fact]
     public async Task 보랏빛이_도는_가장_귀한_재료를_캔다()
     {
-        // 12-20: 오아시스 별 · 문어 둘레에는 보랏빛이 돈다 — 가장 귀한 등급의 자리에서는 보랏빛만 누른다 (파란 빛 · 흰 빛은 다른 재료)
+        // 12-20: 오아시스의 별 · 문어 둘레에는 보랏빛이 돈다 — 가장 귀한 등급의 자리에서는 보랏빛만 누른다 (파란 빛 · 흰 빛은 다른 재료)
         var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104), (80, 100)), hero: (57, 104));
         game.Nodes[(60, 101)] = ("새알", 1);            // 보랏빛
         game.Nodes[(70, 104)] = ("두두베리", 2);        // 파란 빛
@@ -227,7 +227,7 @@ public sealed class GatherGuardTests
     [Fact]
     public async Task 공허의_틈에_걸린_보랏빛은_누르지_않는다()
     {
-        // 오아시스 별 자리 옆에 선 틈의 가장자리를 재료로 보고 눌러서 「공허의 틈」 창이 떴고, 한 판이 「다른 화면」 으로 멈췄다 (두 판 내리)
+        // 오아시스의 별 자리 옆에 선 틈의 가장자리를 재료로 보고 눌러서 「공허의 틈」 창이 떴고, 한 판이 「다른 화면」 으로 멈췄다 (두 판 내리)
         var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (57, 104));
         game.Rifts.Add((61, 101));                      // 첫 자리 옆 — 틈만 있고 재료는 없다
         game.Rifts.Add((72, 104));                      // 둘째 자리에도 틈이 같은 화면에 있고
@@ -326,7 +326,7 @@ public sealed class GatherGuardTests
         Assert.Equal(0, wrap.NodeTaps);
     }
 
-    // ───── 12-22 실제 게임: 새알 · 문어 · 오아시스 별을 「재료가 안 보여요」 로 지나쳤다 · 나라 끝에서 지도를 못 읽고 멈췄다 ─────
+    // ───── 12-22 실제 게임: 새알 · 문어 · 오아시스의 별을 「재료가 안 보여요」 로 지나쳤다 · 나라 끝에서 지도를 못 읽고 멈췄다 ─────
 
     private static GatherTarget Octopus(int x, int y) => new(GatherKind.Legendary, "Octopus", x, y);
 
@@ -1167,7 +1167,7 @@ public sealed class GatherGuardTests
     [Fact]
     public void 빈_자리_장면이_아무리_쌓여도_드문_장면은_밀려나지_않는다()
     {
-        // 12-22: 문어 · 오아시스 별을 처음 눌러 「캔 것을 못 읽음」 이 났는데, 그 장면이 뒤 판들의 빈 자리 장면 수십 장에 밀려 지워졌다
+        // 12-22: 문어 · 오아시스의 별을 처음 눌러 「캔 것을 못 읽음」 이 났는데, 그 장면이 뒤 판들의 빈 자리 장면 수십 장에 밀려 지워졌다
         string dir = Path.Combine(Path.GetTempPath(), "sxs-gather-shots-" + Guid.NewGuid().ToString("N"));
         try
         {

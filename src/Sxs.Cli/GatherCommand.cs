@@ -74,12 +74,58 @@ internal static class GatherCommand
         return 0;
     }
 
+    /// <summary>
+    /// sxs-cli gather-place --shots 폴더 --data data --map gathermap.json
+    ///   저장 화면마다 한 줄: 어느 나라의 큰 지도인가 · 흰 네모 · 나라 단추 자리 · 차원문 표시(누를 수 있으면 *) · 「차원문」 창인가. 윈도우에서는 월드 화면의 글에서 읽은 나라도.
+    ///   나라를 옮기는 것(<see cref="GatherMover"/>)이 무엇을 보고 누르는지 맞춰 볼 때.
+    /// </summary>
+    public static int Place(Args a)
+    {
+        string data = a.Need("data");
+        var atlas = GatherAtlas.Parse(File.ReadAllBytes(a.Need("map")));
+        var nations = atlas.Kingdoms.Where(k => GatherRoutes.Nations.Contains(k.Id)).ToList();
+        var labels = NationRow.Load(data);
+        var gate = GateWindow.Load(data);
+        var (mark, mark2, mark3) = (WorldReader.LoadMark(data).Mark, WorldReader.LoadMark2(data), WorldReader.LoadMark3(data));
+        IShopTextReader? reader = null;
+        if (OperatingSystem.IsWindows() && WindowsOcr.Create() is { Ready: true } ocr) reader = new WindowsShopTextReader(ocr);
+        int maps = 0, gates = 0, worlds = 0, named = 0;
+        foreach (var (file, rel) in OcrCommands.Frames(Path.GetFullPath(a.Need("shots")), a.Get("only")))
+        {
+            if (OcrCommands.TryLoad(file) is not { Width: ShopLayouts.ScreenWidth, Height: ShopLayouts.ScreenHeight } frame) continue;
+            if (GateWindow.Shown(frame, gate))
+            {
+                gates++;
+                Console.WriteLine($"{rel} 「차원문」 창");
+                continue;
+            }
+            if (mark is not null && WorldReader.IsWorld(frame, mark, mark2, mark3))
+            {
+                worlds++;
+                var texts = reader?.Read(frame, WorldReader.PositionField) ?? [];
+                int? nation = GatherNames.KingdomIn(texts);
+                if (nation is not null) named++;
+                Console.WriteLine($"{rel} 월드 나라={nation?.ToString() ?? "?"} 글=[{string.Join(" | ", texts.Where(t => t.Length > 0).Distinct())}]");
+                continue;
+            }
+            var row = labels.OrderBy(l => l.Key).Select(l => (l.Key, At: NationRow.Find(frame, l.Value))).ToList();
+            if (row.All(r => r.At is null)) continue;
+            maps++;
+            var on = nations.Where(k => BigMap.Locate(frame, k) is not null).Select(k => GatherNames.Kingdom(k).Short).ToList();
+            Console.WriteLine($"{rel} 큰 지도 나라=[{string.Join(",", on)}] 네모={(BigMap.ViewBox(frame) is { } box ? box.ToString() : "없음")} "
+                + $"단추=[{string.Join(" ", row.Select(r => $"{r.Key}{Shown(r.At)}"))}] 차원문=[{string.Join(" ", BigMap.Portals(frame).Select(p => $"({p.X},{p.Y}){(GatherRunner.MapTappable(p.X, p.Y) ? "*" : "")}"))}]");
+        }
+        Console.WriteLine($"큰 지도 {maps} · 「차원문」 창 {gates} · 월드 {worlds} (나라를 읽은 것 {named})");
+        return 0;
+    }
+
     private static string Shown((int X, int Y)? at) => at is { } p ? $"({p.X},{p.Y})" : "(?)";
 
     /// <summary>
     /// sxs-cli gather --data data --map gathermap.json [--kingdom 11] [--kinds rare,epic] [--spots 3] [--have rare:5] [--only "25,124;70,79"] [--keep 폴더] [--tour yes] [--press yes] [--seconds 600]
     ///   월드 화면(맵 탐색)이나 그 큰 지도를 띄워 둔 채로 부른다. **기본은 안 누른다** — 지금 화면을 읽고 처음 누를 것만 적는다.
     ///   --press yes 를 줘야 누른다 (자기야가 볼 때만). 누르는 것은 미니맵 · 큰 지도의 자리 · 「&lt;」 · 재료뿐.
+    ///   --route "11:legendary;12:legendary;13:epic,legendary" 를 주면 그 나라들을 이어서 돈다 (나라를 옮길 때는 나라 단추 · 차원문 · 「전송」 도 누른다 · --kingdom · --kinds · --spots · --have · --only 는 안 본다).
     ///   --kinds: 캘 등급 (rare · epic · legendary · refined · gem · 기본 rare,epic) · --spots: 들를 자리 수 · --have: 오늘 이미 캔 수 · --only: 이 표시 자리만 (게임 좌표).
     /// </summary>
     public static int Run(Args a)
@@ -113,6 +159,8 @@ internal static class GatherCommand
         using var s = HomeworkCommand.Open(a, press);
         if (s is null) return 3;
         s.Say(press ? "실제로 눌러요 — 미니맵 · 큰 지도의 자리 · 「<」 · 재료만 (멈추려면 Ctrl+C 또는 --stop-file)" : "보기만 해요 — 누르려던 것은 「(누르지 않음)」 으로 남겨요");
+
+        if (a.Get("route") is { } route) return Route(a, s, atlas, route, dataDir, reader, press);
 
         // 지금 캐릭터 자리에서 가까운 자리부터 (월드 화면이면 좌표를 읽는다)
         (int X, int Y)? start = null;
@@ -162,6 +210,47 @@ internal static class GatherCommand
         if (shots is { Saved: > 0 }) s.Say($"장면 {shots.Saved}장을 남겼어요 — {shots.Dir}");
         s.Say($"끝: {result.End}{(result.Why.Length > 0 ? " — " + result.Why : "")} · 들른 자리 {result.Visited} · 빈 자리 {result.Empty} · 캔 것 {result.Got.Count} ({string.Join(" · ", result.Got.Select(g => $"{g.Item}x{g.Count}"))})");
         return result.End is GatherEnd.Done or GatherEnd.LookOnly or GatherEnd.Stopped ? 0 : 1;
+    }
+
+    private sealed class Held : IDisposable
+    {
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>여러 나라 이어서 (창의 「이어서 돌기」 와 같은 몸통). 잠금은 도구가 이미 쥐고 있다.</summary>
+    private static int Route(Args a, HomeworkCommand.Session s, GatherAtlas atlas, string route, string dataDir, IShopTextReader reader, bool press)
+    {
+        var stops = GatherRoutes.Stops(atlas, GatherRoutes.Read(route));
+        if (stops.Count == 0) throw new ArgumentException($"--route 에 돌 나라가 없어요 (받은 것: {route})");
+        var (sprites, spriteProblem) = NodeSprite.Load(Path.GetFullPath(dataDir));
+        var (mark, markProblem) = WorldReader.LoadMark(dataDir);
+        var run = GatherTrip.RunAsync(new GatherRequest
+        {
+            Kingdom = stops[0].Kingdom,
+            Spots = [],
+            Room = stops[0].Room,
+            WorldMark = mark,
+            MarkProblem = markProblem,
+            WorldMark2 = WorldReader.LoadMark2(dataDir),
+            WorldMark3 = WorldReader.LoadMark3(dataDir),
+            InviteMark = WorldReader.LoadInvite(dataDir),
+            NationLabels = NationRow.Load(dataDir),
+            GateMark = GateWindow.Load(dataDir),
+            Sprites = sprites,
+            SpriteProblem = spriteProblem,
+            Emulator = s.Emulator,
+            TakeLock = () => new Held(),
+            Reader = reader,
+            Clock = s.Clock,
+            Random = s.Random,
+            Say = s.Say,
+            StopRequested = s.StopRequested,
+            Press = press,
+            Shots = a.Get("keep") is { } keep ? new GatherShots(Path.GetFullPath(keep), () => DateTime.Now, 1000) : null,
+        }, stops).GetAwaiter().GetResult();
+        return run.End is TripEnd.Done or TripEnd.LookOnly or TripEnd.Stopped ? 0 : 1;
     }
 
     /// <summary>

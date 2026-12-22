@@ -25,6 +25,7 @@ try
         "goto" => HomeworkCommand.GoTo(Args.Parse(args[1..])),
         "homework" => HomeworkCommand.Run(Args.Parse(args[1..])),
         "gather-look" => GatherCommand.Look(Args.Parse(args[1..])),
+        "gather-place" => GatherCommand.Place(Args.Parse(args[1..])),
         "gather-rings" => GatherCommand.Rings(Args.Parse(args[1..])),
         "gather-sprites" => GatherCommand.Sprites(Args.Parse(args[1..])),
         "gather" => GatherCommand.Run(Args.Parse(args[1..])),

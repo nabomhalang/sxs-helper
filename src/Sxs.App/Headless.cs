@@ -178,7 +178,7 @@ internal static partial class Headless
         string mapScreen = Value(args, "--map-screen") ?? "";
         // 자동 채집 그림 (--gather …,gather:auto,gather:auto): 「auto-hold」 가 있으면 캐는 중인 채로 붙잡아 둔다 (아니면 가짜 채집이 바로 끝난다)
         using var gaHold = new ManualResetEventSlim(!(Value(args, "--gather") ?? "").Contains("auto-hold", StringComparison.Ordinal));
-        var host = DemoHost(macro, files, hold, mapScreen, hw, gaHold: gaHold);
+        var host = DemoHost(macro, files, hold, mapScreen, hw, gaHold: gaHold, travel: DemoGather.How(Value(args, "--gather") ?? ""));
         var flow = new UpdateFlow(new DemoUpdater(state, notes)) { IsBusy = () => state == "waiting" };
         // 블랙리스트 · 최근 만난 사람은 지어낸 이름으로 (진짜 장부는 안 읽는다)
         var people = DemoPeople(Path.Combine(temp, "people"));
@@ -341,7 +341,7 @@ internal static partial class Headless
     /// </summary>
     /// <param name="hw">가짜 숙제 사기가 끝나는 모습: done · stopped · warn (running · stopping 은 hold 까지 붙잡아 둠).</param>
     /// <param name="hwHold">주면 숙제 사기가 이것을 기다렸다 끝난다 (단추 시험에서 「사는 중」 을 볼 때).</param>
-    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null, ManualResetEventSlim? gaHold = null)
+    private static MacroHost DemoHost(string macro, GameFiles files, ManualResetEventSlim hold, string screen = "", string hw = "done", ManualResetEventSlim? hwHold = null, ManualResetEventSlim? gaHold = null, string travel = "")
     {
         var start = DateTime.Now.AddMinutes(-83).AddSeconds(-12);
         var reached = new ManualResetEventSlim();
@@ -421,7 +421,8 @@ internal static partial class Headless
         }
 
         // 자동 채집도 가짜: 두 줄 적고, gaHold 가 풀리면 두두베리 네 개를 캔 것으로 끝낸다
-        var host = new MacroHost(Play, homework: Buy, gather: (r, ct) => Task.FromResult(DemoGather.Dig(r, () => gaHold?.Wait(ct))));
+        var host = new MacroHost(Play, homework: Buy, gather: (r, ct) => Task.FromResult(DemoGather.Dig(r, () => gaHold?.Wait(ct))),
+            trip: (r, stops, ct) => Task.FromResult(DemoGather.Travel(r, stops, () => gaHold?.Wait(ct), travel)));
         if (macro is "idle" or "nodata" || files.Data is null) return host;
         var emulator = Macros.Emulator(new AppSettings());
         host.Start(hooks => new LiveRequest
@@ -1061,6 +1062,7 @@ internal static partial class Headless
                 {
                     if (press == "wait:running")
                     {
+                        gaHold.Reset();
                         window.Press("gather:auto");
                         Pump(TimeSpan.FromSeconds(3), () => host.Snapshot() is { Running: true, Kind: MacroKind.Gather, Lines: [.., var last] } && last.Contains("칸에 보여요", StringComparison.Ordinal));
                     }

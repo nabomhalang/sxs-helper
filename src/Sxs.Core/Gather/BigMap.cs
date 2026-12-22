@@ -327,6 +327,41 @@ public static class BigMap
         return false;
     }
 
+    /// <summary>
+    /// 큰 지도에 보이는 차원문 표시의 가운데들. 실제 화면(12-20 · 12-23 의 큰 지도 스무 장): 온전한 표시 하나 = 142 ~ 345점 · 폭과 높이 17 ~ 24점.
+    /// 글자에 반쯤 가렸거나 물에 붙은 표시는 크기가 달라 빠진다 (다른 표시를 쓰면 된다). 범례 · 아래 단추 줄의 표시는 안 본다.
+    /// </summary>
+    public static IReadOnlyList<(int X, int Y)> Portals(Picture frame)
+    {
+        const int join = 6;
+        bool On(int x, int y)
+        {
+            if (x < 0 || y < 40 || x >= frame.Width || y >= 1420 || (x >= 670 && y <= 330)) return false;
+            int o = (y * frame.Width + x) * 3;
+            return frame.Rgb[o] <= 90 && frame.Rgb[o + 2] >= 150 && frame.Rgb[o + 2] - frame.Rgb[o] >= 80;
+        }
+        var seen = new HashSet<int>();
+        var all = new List<(int X, int Y)>();
+        for (int y = 40; y < Math.Min(1420, frame.Height); y++)
+            for (int x = 0; x < frame.Width; x++)
+            {
+                if (!On(x, y) || !seen.Add(y * frame.Width + x)) continue;
+                int n = 0, x0 = x, x1 = x, y0 = y, y1 = y;
+                var rest = new Queue<(int X, int Y)>();
+                rest.Enqueue((x, y));
+                while (rest.TryDequeue(out var at))
+                {
+                    n++;
+                    (x0, x1, y0, y1) = (Math.Min(x0, at.X), Math.Max(x1, at.X), Math.Min(y0, at.Y), Math.Max(y1, at.Y));
+                    for (int dy = -join; dy <= join; dy++)
+                        for (int dx = -join; dx <= join; dx++)
+                            if (On(at.X + dx, at.Y + dy) && seen.Add((at.Y + dy) * frame.Width + at.X + dx)) rest.Enqueue((at.X + dx, at.Y + dy));
+                }
+                if (n is >= 130 and <= 420 && x1 - x0 is >= 12 and <= 30 && y1 - y0 is >= 12 and <= 30) all.Add(((x0 + x1) / 2, (y0 + y1) / 2));
+            }
+        return all;
+    }
+
     // ---------- 안쪽
 
     /// <summary>화면의 칸: 가운데와 네 귀가 다 같은 바닥 색인 칸만 (글자 · 아이콘 · 네모가 걸친 칸은 뺀다). I · J = 화면에서 몇째 칸.</summary>

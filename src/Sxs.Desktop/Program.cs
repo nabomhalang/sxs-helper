@@ -46,7 +46,7 @@ internal static class Program
         MacAppSwap.Sweep(AppInfo.BundlePath, DateTime.UtcNow);
         var store = new SettingsStore(AppPaths.SettingsFile);
         // 숙제 대신 사기 · 자동 채집은 여기서만 진짜 길을 넘긴다 (창 없는 시험 · 그림은 가짜만 — 진짜 에뮬레이터 · 장부에 못 닿게)
-        var host = new MacroHost(homework: HomeworkSession.RunAsync, gather: GatherSession.RunAsync) { OnLine = MacroLog.Append };
+        var host = new MacroHost(homework: HomeworkSession.RunAsync, gather: GatherSession.RunAsync, trip: GatherTrip.RunAsync) { OnLine = MacroLog.Append };
         var flow = new UpdateFlow(new ReleaseUpdater(exit: () => Dispatcher.UIThread.Post(() => desktop.Shutdown()))) { IsBusy = () => host.Running };
         var people = new PeopleStore(AppPaths.PeopleDir);
         // 채팅: 맥 일꾼 (엔터 보기는 「엔터로 보내기」 를 켜고 손쉬운 사용을 허용했을 때만)

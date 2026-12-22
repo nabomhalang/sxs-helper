@@ -41,12 +41,15 @@ public partial class MainWindow
         GatherOut.Click += (_, _) => _board.ZoomStep(closer: false);
         GatherFit.Click += (_, _) => _board.Fit();
         GatherWhole.Click += (_, _) => FocusArea(-1);
+        GatherModeOne.OnChecked(() => PickGatherMode(route: false));
+        GatherModeRoute.OnChecked(() => PickGatherMode(route: true));
         GatherAutoGo.Click += (_, _) => PressGatherAuto();
         GatherAutoCancel.Click += (_, _) =>
         {
             _gaConfirm = false;
             RenderGatherAuto(_host.Snapshot());
         };
+        (_settings.GatherChain ? GatherModeRoute : GatherModeOne).IsChecked = true;
         foreach (var kind in GatherViews.ReadOff(_settings.GatherOff)) _board.Turn(kind, false);
         if (_gather is null) return;
         _gatherCanvas = new GatherCanvas(_board, _gather.Icon);
@@ -57,7 +60,8 @@ public partial class MainWindow
         _gather.IconArrived += icon =>
         {
             _gatherCanvas.IconArrived(icon);
-            if (_gatherIcons.TryGetValue(icon, out var image)) image.Source = _gatherCanvas.Picture(icon);
+            foreach (var icons in new[] { _gatherIcons, _routeIcons })
+                if (icons.TryGetValue(icon, out var image)) image.Source = _gatherCanvas.Picture(icon);
         };
     }
 
@@ -78,11 +82,12 @@ public partial class MainWindow
         if (atlas is not null && !ReferenceEquals(atlas, _gatherShown))
         {
             _gatherShown = atlas;
+            FillRouteRows(atlas);
             GatherKingdoms.Children.Clear();
             foreach (var kingdom in atlas.Kingdoms)
             {
                 var (name, full) = GatherNames.Kingdom(kingdom);
-                var pick = new RadioButton { GroupName = "kingdom", Content = name, Tag = kingdom.Id, Theme = Th("Seg"), Padding = new Thickness(10, 0) };
+                var pick = new RadioButton { GroupName = "kingdom", Content = name, Tag = kingdom.Id, Theme = Th("Seg"), Padding = new Thickness(8, 0) };
                 Tip(pick, full);
                 AutomationProperties.SetName(pick, full);
                 pick.OnChecked(() => ShowKingdom(kingdom));
@@ -117,17 +122,8 @@ public partial class MainWindow
         string name = GatherNames.Item(layer.Name), sub = GatherViews.LayerSub(layer);
         var color = new SolidColorBrush(Color.FromUInt32(GatherBoard.ColorOf(layer.Kind)));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 46 };
-        // 그림이 아직 없거나 안 오는 재료는 지도에 찍힌 모양을 보인다
-        var picture = new Panel { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
-        picture.Children.Add(MarkShape(layer.Kind, color));
-        if (layer.Icon is { } icon)
-        {
-            var image = new Image { Source = _gatherCanvas?.Picture(icon), Stretch = Stretch.Uniform };
-            image.PropertyChanged += (_, e) => { if (e.Property == Image.SourceProperty) picture.Children[0].IsVisible = image.Source is null; };
-            picture.Children[0].IsVisible = image.Source is null;
-            picture.Children.Add(image);
-            _gatherIcons[icon] = image;
-        }
+        var picture = LayerPicture(layer, 28, _gatherIcons);
+        picture.Margin = new Thickness(0, 0, 9, 0);
         grid.Children.Add(picture);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(new TextBlock { Text = name, Foreground = Br("Ink"), FontSize = 13, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -147,6 +143,20 @@ public partial class MainWindow
             RenderGatherSide();
         };
         return box;
+    }
+
+    /// <summary>재료 그림. 아직 없거나 안 오면 지도에 찍힌 모양을 보인다 (오면 icons 로 찾아 바꾼다).</summary>
+    private Panel LayerPicture(GatherLayer layer, double size, Dictionary<string, Image> icons)
+    {
+        var picture = new Panel { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        picture.Children.Add(MarkShape(layer.Kind, new SolidColorBrush(Color.FromUInt32(GatherBoard.ColorOf(layer.Kind)))));
+        if (layer.Icon is not { } icon) return picture;
+        var image = new Image { Source = _gatherCanvas?.Picture(icon), Stretch = Stretch.Uniform };
+        image.PropertyChanged += (_, e) => { if (e.Property == Image.SourceProperty) picture.Children[0].IsVisible = image.Source is null; };
+        picture.Children[0].IsVisible = image.Source is null;
+        picture.Children.Add(image);
+        icons[icon] = image;
+        return picture;
     }
 
     private static Control MarkShape(GatherKind kind, IBrush color) => kind switch
@@ -189,9 +199,8 @@ public partial class MainWindow
             GatherAreas.Children.Add(row);
         }
         RenderGatherTip();
-        // 고른 것(나라 · 재료 · 구역)이 바뀌면 묻던 것 · 지난 결과는 접는다
-        _gaConfirm = false;
-        _gaLastFresh = false;
+        // 고른 것(나라 · 재료 · 구역)이 바뀌면 묻던 것 · 지난 결과는 접는다 (이어서 돌 때는 지도에서 무엇을 보든 상관없다)
+        if (!_settings.GatherChain) ForgetGatherAsk();
         RenderGatherAuto(_host.Snapshot());
     }
 
@@ -232,8 +241,12 @@ public partial class MainWindow
     private void StartGather()
     {
         if (KeyBlocks()) return;      // 키 화면으로 잠겨 있으면 (또는 키가 끊겨 지금 잠그면) 아무것도 켜지 않는다
-        _gaConfirm = false;
-        _gaLastFresh = false;
+        ForgetGatherAsk();
+        if (_settings.GatherChain)
+        {
+            StartRoute();
+            return;
+        }
         if (_board.Kingdom is not { } kingdom) return;
         var spots = GatherSpots();
         var room = GatherAutoViews.Room(kingdom, spots);
@@ -244,10 +257,22 @@ public partial class MainWindow
         RenderMacro();
     }
 
+    /// <summary>고른 나라들을 이어서.</summary>
+    private void StartRoute()
+    {
+        var stops = RouteStops();
+        if (stops.Count == 0) return;
+        _notice = null;
+        var (files, settings) = (_files, _settings);
+        bool press = !LookOnly;
+        _host.StartGatherTrip(hooks => (Macros.Gather(files, settings, hooks, stops[0].Kingdom, [], stops[0].Room, press), stops));
+        RenderMacro();
+    }
+
     /// <summary>손잡이가 방금 자동 채집을 끝냈을 때 (RenderMacro 가 부른다): 결과를 들고 있는다 (던전을 켜면 손잡이 쪽은 지워지므로).</summary>
     private void KeepGatherResult(MacroSnapshot s)
     {
-        _gaLast = new GatherLast(s.Gather, s.Problem, Clock());
+        _gaLast = new GatherLast(s.Gather, s.Problem, Clock()) { Trip = s.Trip };
         _gaLastFresh = true;
     }
 
@@ -256,7 +281,9 @@ public partial class MainWindow
     {
         var kingdom = _board.Kingdom;
         string area = kingdom is not null && _board.Area >= 0 ? GatherNames.Area(kingdom, _board.Area) : "";
-        var card = GatherAutoViews.Build(kingdom, GatherSpots(), area, s, _host.CanRunGather, _gaConfirm, _gaLast, _gaLastFresh);
+        bool route = _settings.GatherChain;
+        var card = route ? GatherAutoViews.BuildRoute(RouteStops(), s, _host.CanRunTrip, _gaConfirm, _gaLast, _gaLastFresh)
+            : GatherAutoViews.Build(kingdom, GatherSpots(), area, s, _host.CanRunGather, _gaConfirm, _gaLast, _gaLastFresh);
         _gaCard = card;
         GatherAutoDot.Fill = Br(card.Tone switch
         {
@@ -275,6 +302,64 @@ public partial class MainWindow
         GatherAutoGo.Theme = Th(card.PrimaryStop ? "BtnStop" : "BtnPri");
         GatherAutoGo.IsEnabled = card.PrimaryEnabled;
         GatherAutoCancel.IsVisible = card.ShowCancel;
+        // 도는 동안에는 고르는 칸을 잠근다 (바꿔도 지금 도는 판에는 안 먹으므로)
+        GatherRouteRows.IsVisible = route;
+        GatherModeBox.IsEnabled = GatherRouteRows.IsEnabled = !(s.Running && s.Kind == MacroKind.Gather);
+    }
+
+    // ───── 이어서 돌기 (여러 나라) ─────
+
+    private readonly Dictionary<string, Image> _routeIcons = new(StringComparer.Ordinal);
+
+    /// <summary>「이어서 돌기」 에서 고른 나라와 자리들.</summary>
+    private IReadOnlyList<GatherStop> RouteStops() => _gatherShown is { } atlas ? GatherRoutes.Stops(atlas, GatherRoutes.Read(_settings.GatherRoute)) : [];
+
+    private void PickGatherMode(bool route)
+    {
+        if (_settings.GatherChain != route) Save(_settings with { GatherChain = route });
+        ForgetGatherAsk();
+        RenderGatherAuto(_host.Snapshot());
+    }
+
+    /// <summary>고른 것이 바뀌면 묻던 것 · 지난 결과는 접는다.</summary>
+    private void ForgetGatherAsk()
+    {
+        _gaConfirm = false;
+        _gaLastFresh = false;
+    }
+
+    /// <summary>나라마다 한 줄: 이름 · 재료 그림 단추 (누르면 켜고 끔).</summary>
+    private void FillRouteRows(GatherAtlas atlas)
+    {
+        GatherRouteRows.Children.Clear();
+        _routeIcons.Clear();
+        var picks = GatherRoutes.Read(_settings.GatherRoute);
+        foreach (int nation in GatherRoutes.Nations)
+        {
+            if (atlas.Kingdoms.FirstOrDefault(k => k.Id == nation) is not { } kingdom) continue;
+            var (name, full) = GatherNames.Kingdom(kingdom);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("32,*,*,*"), Margin = new Thickness(0, 0, 0, 6) };
+            row.Children.Add(new TextBlock { Text = name, [ToolTip.TipProperty] = full, Foreground = Br("Ink"), FontSize = 12.5, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            for (int n = 0; n < GatherRoutes.Kinds.Count; n++)
+            {
+                var kind = GatherRoutes.Kinds[n];
+                if (kingdom.Layers.FirstOrDefault(l => l.Kind == kind) is not { } layer) continue;
+                int spots = GatherAutoViews.Spots(kingdom, k => k == kind, -1).Count;
+                string item = GatherNames.Item(layer.Name);
+                var box = new CheckBox { Theme = Th("Mat"), Content = LayerPicture(layer, 26, _routeIcons), IsChecked = spots > 0 && picks[nation].Contains(kind), IsEnabled = spots > 0, Tag = $"{nation}:{kind.ToString().ToLowerInvariant()}", Margin = new Thickness(6, 0, 0, 0) };
+                Tip(box, $"{item}\n{(spots > 0 ? $"{full} {spots}곳 · 하루 {layer.Daily}번" : "아직 대신 못 캐요")}");
+                AutomationProperties.SetName(box, $"{full} {item}");
+                box.Click += (_, _) =>
+                {
+                    Save(_settings with { GatherRoute = GatherRoutes.Turn(_settings.GatherRoute, nation, kind, box.IsChecked == true) });
+                    ForgetGatherAsk();
+                    RenderGatherAuto(_host.Snapshot());
+                };
+                Grid.SetColumn(box, n + 1);
+                row.Children.Add(box);
+            }
+            GatherRouteRows.Children.Add(row);
+        }
     }
 
     /// <summary>가리킨 채집 자리의 설명을 그 옆에 (지도 밖으로 안 나가게).</summary>
@@ -298,7 +383,10 @@ public partial class MainWindow
         $"tip=[{(GatherTip.IsVisible ? Plain(GatherTipTitle) : "")}] reload={MapReloadBtn.IsEnabled} foot=[{Plain(GatherFoot).Split('\n')[0]}] " +
         $"saved={_settings.GatherKingdom}/{_settings.GatherOff} title={PageTitle.Text} sub={Plain(SubTitle)} " +
         $"auto=[{_gaCard?.State}|{GatherAutoPill.Text}|{Plain(GatherAutoTitle)}|{GatherAutoGo.Content}:{GatherAutoGo.IsEnabled}|cancel={GatherAutoCancel.IsVisible}] " +
-        $"autoSub=[{(GatherAutoSub.IsVisible ? Plain(GatherAutoSub) : "")}]";
+        $"autoSub=[{(GatherAutoSub.IsVisible ? Plain(GatherAutoSub) : "")}] " +
+        $"mode=[{(GatherModeRoute.IsChecked == true ? "route" : "one")}:{GatherModeBox.IsEnabled}|{(GatherRouteRows.IsVisible ? string.Join(",", RouteBoxes().Where(b => b.IsChecked == true).Select(b => b.Tag)) : "-")}] chain={_settings.GatherChain}/{_settings.GatherRoute}.";
+
+    private IEnumerable<CheckBox> RouteBoxes() => GatherRouteRows.Children.OfType<Grid>().SelectMany(r => r.Children.OfType<CheckBox>());
 
     /// <summary>지도를 보는 자리 (끌기 · 휠이 먹었나 볼 때).</summary>
     internal string DescribeBoard() => _board.Describe();
@@ -306,7 +394,7 @@ public partial class MainWindow
     /// <summary>지도 칸 한가운데 (창 자리).</summary>
     internal Point GatherMiddle() => GatherSlot.TranslatePoint(new Point(GatherSlot.Bounds.Width / 2, GatherSlot.Bounds.Height / 2), this) ?? default;
 
-    /// <summary>창 없이 시험할 때: kingdom:14 · layer:rare · area:많은 차례 · tap:그 구역 · hover(첫 자리) · in · out · fit · whole · auto(자동 채집의 큰 단추) · auto-cancel.</summary>
+    /// <summary>창 없이 시험할 때: kingdom:14 · layer:rare · area:많은 차례 · tap:그 구역 · hover(첫 자리) · in · out · fit · whole · auto(자동 채집의 큰 단추) · auto-cancel · mode:route(이어서 돌기) · mode:one · route:12:epic(그 나라의 재료 켜고 끄기).</summary>
     internal void PressGather(string what)
     {
         var click = new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent);
@@ -342,6 +430,12 @@ public partial class MainWindow
                 break;
             case ["auto-cancel"]:
                 if (GatherAutoCancel.IsVisible) GatherAutoCancel.RaiseEvent(click);
+                break;
+            case ["mode", var mode]: (mode == "route" ? GatherModeRoute : GatherModeOne).IsChecked = true; break;
+            case ["route", var nation, var kind]:
+                var mat = RouteBoxes().First(b => b.Tag!.ToString() == $"{nation}:{kind}");
+                mat.IsChecked = mat.IsChecked != true;
+                mat.RaiseEvent(click);
                 break;
             default: throw new ArgumentException("모르는 단추: " + what);
         }
