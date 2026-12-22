@@ -140,15 +140,7 @@ public sealed class GatherRunner(GatherParts parts)
     public const int MaxShotTries = 3;
 
     private readonly GatherParts _p = parts;
-
-    // 보기만 하는 판은 부른 쪽이 잊어도 여기서 막는다 (누르는 명령이 진짜 에뮬레이터로 가지 않게)
-    private readonly IEmulator _emulator = parts.Press || parts.Emulator is DryEmulator ? parts.Emulator : new DryEmulator(parts.Emulator, parts.Say);
-
-    private enum Screen { World, Map, Other, NoShot }
-
-    /// <param name="Invite">초대 띠가 떠 있는 화면이다 (기다리지 않고 본 것 — 이 화면에서는 누르지 않는다).</param>
-    /// <summary>Unlocated = 큰 지도 읽기(<see cref="GatherParts.Locate"/>)만 못 한 장면 (그 밖의 까닭으로 Other 인 장면 — 초대 띠를 기다리다 그만둠 · 지도 위의 창 — 과 가른다).</summary>
-    private sealed record Look(Screen Kind, Picture? Frame, BigMapFix? Fix, bool Invite = false, bool Unlocated = false);
+    private readonly GatherEyes _eyes = new(parts, [parts.Kingdom]);
 
     private enum Visit { Got, Unread, Empty, Full, NotGathered, Skipped, LookOnly, Stopped, Lost, NoShot }
 
@@ -173,9 +165,9 @@ public sealed class GatherRunner(GatherParts parts)
             var visit = await VisitAsync(spot, ct);
             visited++;
             // 못 캔 자리는 마지막으로 본 화면을 남긴다 (왜 못 캤는지 나중에 볼 수 있게 — 캔 자리는 재료를 찾은 장면이 이미 남았다)
-            if (!_p.Tour && _lastFrame is { } last && visit.Kind switch
+            if (!_p.Tour && _eyes.LastFrame is { } last && visit.Kind switch
                 {
-                    Visit.Empty => "empty", Visit.Unread => "unread", Visit.Full => "full", Visit.NotGathered => "notgathered", Visit.Skipped => "skipped", Visit.Lost => "lost", Visit.NoShot when !_shotStopped => "noshot", _ => null,
+                    Visit.Empty => "empty", Visit.Unread => "unread", Visit.Full => "full", Visit.NotGathered => "notgathered", Visit.Skipped => "skipped", Visit.Lost => "lost", Visit.NoShot when !_eyes.ShotStopped => "noshot", _ => null,
                 } is { } tag) _p.Keep?.Invoke(tag, last);
             if (visit.Kind != Visit.Skipped) skippedInRow = 0;
             string name = GatherNames.Item(spot.Item);
@@ -252,14 +244,14 @@ public sealed class GatherRunner(GatherParts parts)
                 case Visit.Stopped:
                     return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
                 case Visit.NoShot:
-                    if (_shotStopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
-                    return End(GatherEnd.NoShot, $"화면을 {MaxShotTries}번 이어서 못 찍어서 멈춰요 ({_shotProblem}) — " + (_shotOdd
-                        ? $"{_emulator.Name} 화면 설정을 1600 x 900 · 240 dpi 로 맞춰 주세요"
-                        : $"{Korean.Josa(_emulator.Name, "이", "가")} 켜져 있는지 봐 주세요"));
+                    if (_eyes.ShotStopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
+                    return End(GatherEnd.NoShot, $"화면을 {MaxShotTries}번 이어서 못 찍어서 멈춰요 ({_eyes.ShotProblem}) — " + (_eyes.ShotOdd
+                        ? $"{_eyes.Emulator.Name} 화면 설정을 1600 x 900 · 240 dpi 로 맞춰 주세요"
+                        : $"{Korean.Josa(_eyes.Emulator.Name, "이", "가")} 켜져 있는지 봐 주세요"));
                 default:
                     // 초대 띠를 기다리다 끝난 것은 그 까닭으로 적는다 (그 뒤의 「다른 화면」 은 띠가 떠 있어서 본 것이다)
-                    if (_inviteEnd == GatherEnd.Stopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
-                    if (_inviteEnd == GatherEnd.Lost)
+                    if (_eyes.InviteEnd == GatherEnd.Stopped) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
+                    if (_eyes.InviteEnd == GatherEnd.Lost)
                         return End(GatherEnd.Lost, $"초대 창이 {InviteWaitMs / 1000}초 넘게 떠 있어서 멈춰요 — 받거나 거절한 뒤 다시 시작해 주세요 (그동안 아무것도 누르지 않았어요)");
                     return End(GatherEnd.Lost, visit.Why);
             }
@@ -272,25 +264,21 @@ public sealed class GatherRunner(GatherParts parts)
         if (_p.Kingdom.Cell((spot.X, spot.Y)) is not var (cellX, cellY)) return new(Visit.Lost, "지도 자료에 좌표의 원점이 없어요");
 
         // 1) 큰 지도 열기
-        var look = await LookAsync(ct);
-        if (look.Kind != Screen.NoShot && _p.StopRequested()) return new(Visit.Stopped);      // 찍는 사이(다시 찍기 포함)에 멈춰 달라고 했으면 미니맵을 누르지 않는다
+        var look = await _eyes.LookAsync(ct);
+        if (look.Kind != GatherScreen.NoShot && _p.StopRequested()) return new(Visit.Stopped);      // 찍는 사이(다시 찍기 포함)에 멈춰 달라고 했으면 미니맵을 누르지 않는다
         bool opened = false;
-        if (look.Kind == Screen.World)
+        if (look.Kind == GatherScreen.World)
         {
-            for (int n = 0; n < MaxDoorTaps && look.Kind == Screen.World && !(n > 0 && _p.StopRequested()); n++)
-            {
-                if (n > 0) _p.Say("  큰 지도가 아직 안 열렸어요 — 미니맵을 다시 눌러요");
-                if (!await TapAsync(Minimap.X, Minimap.Y, 24, "미니맵(큰 지도 열기)", ct)) return new(Visit.LookOnly, "보기만 하는 판이라 여기까지예요 (다음 = 미니맵을 눌러 큰 지도 열기)");
-                look = await WaitAsync(Screen.Map, DoorWaitMs, ct);
-                opened = true;
-            }
-            if (look.Kind != Screen.Map && _p.StopRequested()) return new(Visit.Stopped);
+            if (await _eyes.OpenMapAsync(look, ct) is not { } door) return new(Visit.LookOnly, "보기만 하는 판이라 여기까지예요 (다음 = 미니맵을 눌러 큰 지도 열기)");
+            look = door;
+            opened = true;
+            if (look.Kind != GatherScreen.Map && _p.StopRequested()) return new(Visit.Stopped);
         }
-        if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-        if (look.Kind != Screen.Map)
+        if (look.Kind == GatherScreen.NoShot) return new(Visit.NoShot);
+        if (look.Kind != GatherScreen.Map)
             return new(Visit.Lost, !opened ? "월드 화면도 그 나라의 큰 지도도 아니라서 아무것도 안 누르고 멈춰요"
-                : look.Kind == Screen.World ? $"미니맵을 {MaxDoorTaps}번 눌렀는데 큰 지도가 안 열려서 멈춰요"
-                : "미니맵을 눌렀더니 이 나라의 큰 지도로 안 보이는 화면이 나와서 멈춰요 (다른 나라에 있거나 · 지도를 확대 · 축소해 뒀거나 · 다른 창이 뜬 것일 수 있어요)" + WhyNotMap(look));
+                : look.Kind == GatherScreen.World ? $"미니맵을 {MaxDoorTaps}번 눌렀는데 큰 지도가 안 열려서 멈춰요"
+                : "미니맵을 눌렀더니 이 나라의 큰 지도로 안 보이는 화면이 나와서 멈춰요 (다른 나라에 있거나 · 지도를 확대 · 축소해 뒀거나 · 다른 창이 뜬 것일 수 있어요)" + _eyes.WhyNotMap(look));
 
         // 2) 흰 네모를 자리로.
         //    네모(141 × 250점)가 통째로 보이는 가운데 쪽에서만 누른다 — 가장자리에서 누르면 네모가 범례 · 화면 끝에 걸려 못 읽는다.
@@ -311,17 +299,17 @@ public sealed class GatherRunner(GatherParts parts)
                 at = aim;
                 mapTaps++;
                 var untapped = look.Frame!;
-                if (!await TapAsync(at.X, at.Y, 3, $"지도의 {spot.Shown}", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 큰 지도의 ({at.X}, {at.Y}) 를 눌러 네모 옮기기)");
+                if (!await _eyes.TapAsync(at.X, at.Y, 3, $"지도의 {spot.Shown}", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 큰 지도의 ({at.X}, {at.Y}) 를 눌러 네모 옮기기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 700, 1000)), ct);
-                look = await WaitAsync(Screen.Map, MapSettleMs, ct);
-                if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-                if (Stayed(untapped, look, fix, at))
+                look = await _eyes.WaitAsync(GatherScreen.Map, MapSettleMs, ct);
+                if (look.Kind == GatherScreen.NoShot) return new(Visit.NoShot);
+                if (_eyes.Stayed(untapped, look, fix, at))
                 {
                     // 나라 끝이라 화면 대부분이 지도 밖이면, 옮겨진 네모가 몇 칸만 덮어도 지도를 다시 못 읽는다 — 지도는 그대로니 누르기 전에 읽은 자리로 이어 간다
                     _p.Say("  누른 뒤의 큰 지도를 다 못 읽었어요 — 지도는 그대로고 네모만 누른 자리로 옮겨져서, 누르기 전에 읽은 지도로 이어 가요");
-                    look = look with { Kind = Screen.Map, Fix = fix };
+                    look = look with { Kind = GatherScreen.Map, Fix = fix };
                 }
-                if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 눌렀더니 다른 화면이 나와서 멈춰요" + WhyNotMap(look));
+                if (look.Kind != GatherScreen.Map) return new(Visit.Lost, "지도를 눌렀더니 다른 화면이 나와서 멈춰요" + _eyes.WhyNotMap(look));
                 if (BigMap.ViewBox(look.Frame!) is { } box && look.Fix!.GameAt(_p.Kingdom, (box.X0 + box.X1) / 2.0, (box.Y0 + box.Y1) / 2.0) is { } seen)
                 {
                     var onScreen = new WorldView(seen.X, seen.Y).PixelOf(spot.X, spot.Y);
@@ -338,12 +326,12 @@ public sealed class GatherRunner(GatherParts parts)
                 int x0 = WorldView.MidX - dx / 2, y0 = 820 - dy / 2;
                 int ms = Human.ToInt(Human.Uniform(_p.Random, 600, 800));
                 _p.Say($"  지도 끌기 ({x0},{y0} → {x0 + dx},{y0 + dy} · {ms}ms)");
-                await _emulator.PressAsync(x0, y0, x0 + dx, y0 + dy, ms, ct);
+                await _eyes.Emulator.PressAsync(x0, y0, x0 + dx, y0 + dy, ms, ct);
                 if (!_p.Press) return new(Visit.LookOnly, "보기만 하는 판이라 여기까지예요 (다음 = 자리가 보이게 큰 지도 끌기)");
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1400)), ct);
-                look = await WaitAsync(Screen.Map, MapSettleMs, ct);
-                if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-                if (look.Kind != Screen.Map) return new(Visit.Lost, "지도를 끌었더니 다른 화면이 나와서 멈춰요" + WhyNotMap(look));
+                look = await _eyes.WaitAsync(GatherScreen.Map, MapSettleMs, ct);
+                if (look.Kind == GatherScreen.NoShot) return new(Visit.NoShot);
+                if (look.Kind != GatherScreen.Map) return new(Visit.Lost, "지도를 끌었더니 다른 화면이 나와서 멈춰요" + _eyes.WhyNotMap(look));
                 var after = look.Fix!.PixelOf(cellX, cellY);
                 stuck = Math.Abs(after.X - at.X) + Math.Abs(after.Y - at.Y) < 20 ? stuck + 1 : 0;
             }
@@ -355,16 +343,11 @@ public sealed class GatherRunner(GatherParts parts)
         }
 
         // 3) 지도 닫기 → 월드 화면이 그 자리를 비춘다
-        for (int n = 0; n < MaxDoorTaps && look.Kind == Screen.Map && !(n > 0 && _p.StopRequested()); n++)
-        {
-            if (n > 0) _p.Say("  큰 지도가 아직 안 닫혔어요 — 「<」 를 다시 눌러요");
-            await TapAsync(Back.X, Back.Y, 14, "「<」(지도 닫기)", ct);
-            look = await WaitAsync(Screen.World, DoorWaitMs, ct);
-        }
-        if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-        if (look.Kind != Screen.World && _p.StopRequested()) return new(Visit.Stopped);
-        if (look.Kind != Screen.World)
-            return new(Visit.Lost, look.Kind == Screen.Map ? $"「<」 를 {MaxDoorTaps}번 눌렀는데 큰 지도가 안 닫혀서 멈춰요" : "지도를 닫았더니 월드 화면이 아닌 화면이 나와서 멈춰요");
+        look = await _eyes.CloseMapAsync(look, ct);
+        if (look.Kind == GatherScreen.NoShot) return new(Visit.NoShot);
+        if (look.Kind != GatherScreen.World && _p.StopRequested()) return new(Visit.Stopped);
+        if (look.Kind != GatherScreen.World)
+            return new(Visit.Lost, look.Kind == GatherScreen.Map ? $"「<」 를 {MaxDoorTaps}번 눌렀는데 큰 지도가 안 닫혀서 멈춰요" : "지도를 닫았더니 월드 화면이 아닌 화면이 나와서 멈춰요");
         var view = new WorldView(middle.X, middle.Y);
 
         if (_p.Tour)
@@ -378,9 +361,9 @@ public sealed class GatherRunner(GatherParts parts)
                 if (n > 0)
                 {
                     await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 300, 500)), ct);
-                    look = await LookAsync(ct);
-                    if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-                    if (look.Kind != Screen.World) return new(Visit.Lost, "둘러보는 중에 다른 화면이 나와서 멈춰요");
+                    look = await _eyes.LookAsync(ct);
+                    if (look.Kind == GatherScreen.NoShot) return new(Visit.NoShot);
+                    if (look.Kind != GatherScreen.World) return new(Visit.Lost, "둘러보는 중에 다른 화면이 나와서 멈춰요");
                 }
                 _p.Keep?.Invoke($"t{code}-{spot.X}-{spot.Y}-{n}", look.Frame!);
             }
@@ -407,9 +390,9 @@ public sealed class GatherRunner(GatherParts parts)
             if (n > 0)
             {
                 await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 300, 500)), ct);
-                look = await LookAsync(ct);
-                if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-                if (look.Kind != Screen.World) return new(Visit.Lost, "재료를 찾는 중에 다른 화면이 나와서 멈춰요");
+                look = await _eyes.LookAsync(ct);
+                if (look.Kind == GatherScreen.NoShot) return new(Visit.NoShot);
+                if (look.Kind != GatherScreen.World) return new(Visit.Lost, "재료를 찾는 중에 다른 화면이 나와서 멈춰요");
             }
             foreach (var (gx, gy) in Near(spot))
             {
@@ -476,16 +459,16 @@ public sealed class GatherRunner(GatherParts parts)
             if (due)
             {
                 if (taps >= MaxNodeTaps) return new(Visit.NotGathered, moved ? "움직이기는 했는데 재료를 못 캤어요" : "재료를 눌러도 움직이지 않아요");
-                if (!await TapAsync(node.Value.Best.X, node.Value.Best.Y, 10, "재료", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 재료 ({node.Value.Best.X}, {node.Value.Best.Y}) 누르기)");
+                if (!await _eyes.TapAsync(node.Value.Best.X, node.Value.Best.Y, 10, "재료", ct)) return new(Visit.LookOnly, $"보기만 하는 판이라 여기까지예요 (다음 = 재료 ({node.Value.Best.X}, {node.Value.Best.Y}) 누르기)");
                 taps++;
                 lastTap = _p.Clock.Now;
                 still = gone = 0;
                 refused = false;
             }
             await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 120, 250)), ct);
-            look = await LookAsync(ct, hold: false);
-            if (look.Kind == Screen.NoShot) return new(Visit.NoShot);
-            if (look.Kind != Screen.World) return new(Visit.Lost, "캐는 중에 다른 화면이 나와서 멈춰요");
+            look = await _eyes.LookAsync(ct, hold: false);
+            if (look.Kind == GatherScreen.NoShot) return new(Visit.NoShot);
+            if (look.Kind != GatherScreen.World) return new(Visit.Lost, "캐는 중에 다른 화면이 나와서 멈춰요");
             looks++;
             longestGap = Math.Max(longestGap, (_p.Clock.Now - lastLook).TotalMilliseconds);
             lastLook = _p.Clock.Now;
@@ -654,21 +637,6 @@ public sealed class GatherRunner(GatherParts parts)
     }
 
     /// <summary>
-    /// 지도를 누른 뒤 지도가 그대로고 흰 네모만 누른 자리로 옮겨졌나 (<see cref="BigMap.Unmoved"/> · 네모의 가운데가 누른 점에서 반 칸 안).
-    /// 큰 지도 읽기만 못 한 장면이어야 한다 — 초대 띠를 기다리다 그만둔 장면 · 띠가 떠 있는 장면 · 지도 위에 창이 떠서 밝던 칸이 가려진 장면은 그대로 멈춘다.
-    /// </summary>
-    private bool Stayed(Picture before, Look look, BigMapFix fix, (int X, int Y) tapped) =>
-        look is { Kind: Screen.Other, Unlocated: true, Frame: { } after } && _inviteEnd is null && !_inviteOpen
-        && !InviteBanner.Shown(after, _p.InviteMark)
-        && BigMap.Unmoved(before, after, fix)
-        // 네모의 가운데가 누른 점에서 반 칸 안 (12-22 실제 화면에서 1점 차이) — 지도가 한 칸 밀렸으면 네모도 한 칸 어긋난다
-        && BigMap.ViewBox(after) is { } box
-        && Math.Abs((box.X0 + box.X1) / 2.0 - tapped.X) <= fix.Tile / 2.0 && Math.Abs((box.Y0 + box.Y1) / 2.0 - tapped.Y) <= fix.Tile / 2.0
-        // 마지막으로 지도 위의 창: 누르기 전에 읽은 자리로 밝던 칸이 서른 칸 넘게 어두워졌나 (LookAsync 와 같은 문턱).
-        // 맨 끝에 두는 까닭 — 창이 아니면 지금 밝은 칸을 기억에 더하는데, 그것은 지도가 그대로일 때만 맞다
-        && _lit is { } lit && lit.Covered(BigMap.Shade(after, fix), MaxCovered) < MaxCovered;
-
-    /// <summary>
     /// 큰 지도를 끌고 손을 떼면 지도가 끈 거리의 이만큼을 간다 (손을 뗄 때의 빠르기로 더 미끄러진다).
     /// 12-19 ~ 12-22 실제 게임의 기록에서 끌기 바로 뒤에 지도를 누른 760번(가로 399 · 세로 363)을 재면 가운데 값 1.56 · 대부분 1.4 ~ 1.75.
     /// 12-22 에는 끈 만큼만 간다고 보고 끌어서 자리가 화면 왼쪽 아래 귀퉁이까지 밀려 갔고, 나라 끝이라 화면 대부분이 지도 밖이 되어 누른 뒤 지도를 못 읽고 멈췄다.
@@ -705,9 +673,6 @@ public sealed class GatherRunner(GatherParts parts)
     /// <summary>월드 화면에서 눌러도 되는 곳 (위의 정보 · 미니맵 · 오른쪽 배너 · 아래 채팅과 단추를 피한다).</summary>
     public static bool WorldTappable(int x, int y) => x >= NodeFinder.Margin && x <= 900 - NodeFinder.Margin && y >= 390 && y <= 1205 && !(x >= 740 && y <= 570);
 
-    private BigMapFix? _lastFix;
-    private Picture? _lastFrame;
-
     /// <summary>
     /// 큰 지도에서 밝던 칸이 이만큼 넘게 어두워져 있으면 지도 위에 다른 창이 뜬 것으로 본다 (서른 칸 = 110 × 110점쯤 — 게임의 창은 그보다 훨씬 크다).
     /// 지도 점수는 어두운 칸을 안 본다 (안 가 본 구역이 어둡게 덮여서 — 12-21). 그래서 어두운 창이 지도를 덮어도 점수로는 지도다: 그대로 두면 창 위를 지도인 줄 알고 누른다.
@@ -715,169 +680,6 @@ public sealed class GatherRunner(GatherParts parts)
     /// 손으로 캔 3분의 실제 큰 지도 63장을 차례로 대 보면 그런 칸이 한 번도 안 나온다.
     /// </summary>
     public const int MaxCovered = 30;
-
-    private LitCells? _lit;
-    private bool _emoteKept, _inviteKept, _inviteOutKept, _inviteOpen, _inviteWaited;
-    /// <summary>초대 띠가 안 보인 장면이 이어진 수 (띠를 본 적이 없으면 처음부터 <see cref="InviteClearShots"/>).</summary>
-    private int _inviteClear = InviteClearShots;
-    /// <summary>초대 띠를 기다리다 끝났으면 그 끝 (Lost = 끝까지 안 사라짐 · Stopped = 기다리는 중에 멈춰 달라고 함).</summary>
-    private GatherEnd? _inviteEnd;
-    private int _covered;
-    /// <summary>마지막으로 못 찍은 까닭 (멈출 때 적는다) · 그것이 크기가 다른 그림이었나.</summary>
-    private string _shotProblem = "";
-    private bool _shotOdd;
-    /// <summary>다시 찍는 사이에 멈춰 달라고 해서 그만 찍었다 (못 찍은 것이 아니라 멈춘 것으로 끝낸다).</summary>
-    private bool _shotStopped;
-    /// <summary>방금 본 화면을 다시 찍어서 얻었다 (기다림의 기한을 그만큼 늦춘다 — <see cref="WaitAsync"/>).</summary>
-    private bool _shotRetried;
-
-    /// <summary>큰 지도로 못 읽은 화면이 어디서 걸렸는지 (기록에 남기는 꼬리말 — 다음에 고칠 때 본다).</summary>
-    private string WhyNotMap(Look look) => look.Frame is not { } frame || look.Kind != Screen.Other ? ""
-        : _covered >= MaxCovered ? $" (큰 지도 위에 다른 창이 뜬 것 같아요 — 밝던 칸 {_covered}개가 어둡게 가려졌어요)"
-        : $" (지도 읽기: {BigMap.Explain(frame, _p.Kingdom)})";
-
-    /// <summary>
-    /// 화면 한 장. 못 찍으면(에뮬레이터가 아무것도 안 줌 · 그림이 아님 · 크기가 다름) 조금 쉬고 다시 찍는다 — <see cref="MaxShotTries"/> 번 이어서 못 찍으면 null.
-    /// </summary>
-    private async Task<Picture?> ShootAsync(CancellationToken ct)
-    {
-        for (int tries = 1; ; tries++)
-        {
-            var shot = await _emulator.CaptureAsync(ct);
-            if (shot.Picture is { Width: EmulatorProbe.ExpectedWidth, Height: EmulatorProbe.ExpectedHeight } frame)
-            {
-                if (tries > 1)
-                {
-                    _shotRetried = true;
-                    _p.Say("  다시 찍었어요 — 이어서 해요");
-                }
-                return frame;
-            }
-            _shotOdd = shot.Picture is not null;
-            _shotProblem = shot.Picture is { } odd ? $"화면 크기가 {odd.Width}x{odd.Height} 이에요"
-                : shot.Problem.Length > 0 ? shot.Problem : "까닭을 몰라요";
-            if (tries >= MaxShotTries) return null;
-            if (_p.StopRequested())
-            {
-                _shotStopped = true;
-                return null;
-            }
-            _p.Say($"  화면을 못 찍었어요 ({_shotProblem}) — 잠깐 뒤 다시 찍어요");
-            await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 1000, 1500)), ct);
-        }
-    }
-
-    /// <param name="hold">
-    /// 초대 띠가 떠 있으면 사라질 때까지 여기서 기다린다 (누르기 앞의 살핌은 다 이렇게).
-    /// false = 기다리지 않고 그 화면을 그대로 돌려준다 (<see cref="Look.Invite"/> 가 켜진다) — 캔 것을 읽는 고리처럼 기다리면 놓치는 곳에서.
-    /// </param>
-    private async Task<Look> LookAsync(CancellationToken ct, bool hold = true)
-    {
-        if (await ShootAsync(ct) is not { } frame) return new Look(Screen.NoShot, null, null);
-        _lastFrame = frame;
-        // 초대 띠(「파티 초대 … [X] / [✓]」)가 떠 있으면 아무것도 누르지 않고 사라지기를 기다린다 — 띠의 단추가 지도 · 재료를 누르는 곳 안에 있다.
-        // 12-21 실제 게임: 미니맵을 누른 순간 큰 지도 위에 떴고, 어두운 머리띠 덕에 「밝던 칸 31개가 가려짐」 (문턱 30) 으로 겨우 알아채 멈췄다.
-        // 「사라졌다」 는 띠가 안 보이는 장면이 **두 장 이어질 때**다 (Banner) — 띠가 미끄러지거나 흐려지며 나가는 중의 한 장을 「없다」 로 보고 바로 누르지 않게.
-        bool invite = Banner(frame);
-        if (invite && !hold)
-        {
-            if (!_inviteOpen) _p.Say("  초대 창이 떠 있어요 — 떠 있는 동안에는 누르지 않아요");
-            _inviteOpen = true;
-        }
-        else if (invite)
-        {
-            _p.Say($"  초대 창이 떠 있어요 — 아무것도 누르지 않고 사라지기를 기다려요 (길어도 {InviteWaitMs / 1000}초)");
-            _inviteOpen = true;
-            var since = _p.Clock.Now;
-            while (invite)
-            {
-                if (_p.StopRequested() || (_p.Clock.Now - since).TotalMilliseconds >= InviteWaitMs)
-                {
-                    _inviteEnd = _p.StopRequested() ? GatherEnd.Stopped : GatherEnd.Lost;
-                    return new Look(Screen.Other, frame, null);
-                }
-                // 띠가 보이는 동안은 1초쯤마다, 안 보이기 시작하면 반 초 뒤에 한 번 더 본다
-                await _p.Clock.Delay(_inviteClear == 0 ? Human.ToInt(Human.Uniform(_p.Random, 800, 1200)) : Human.ToInt(Human.Uniform(_p.Random, 400, 600)), ct);
-                if (await ShootAsync(ct) is not { } next) return new Look(Screen.NoShot, null, null);
-                _lastFrame = frame = next;
-                invite = Banner(frame);
-            }
-            _inviteWaited = true;
-        }
-        if (!invite && _inviteOpen)
-        {
-            _inviteOpen = false;
-            _p.Say("  초대 창이 사라졌어요 — 이어서 해요");
-        }
-        if (WorldReader.IsWorld(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3))
-        {
-            // 탐색 단추는 안 보이고 얼굴 단추로만 알아본 첫 장면은 남긴다 — 실제 게임에서 그런 화면이 정말 맵 탐색 화면이었는지 나중에 본다
-            if (!_emoteKept && WorldReader.WorldBy(frame, _p.WorldMark, _p.WorldMark2, _p.WorldMark3) == WorldReader.EmoteOnly)
-            {
-                _emoteKept = true;
-                _p.Say("  탐색 단추가 가려져서 얼굴 단추로 맵 탐색 화면을 알아봤어요");
-                _p.Keep?.Invoke("emote", frame);
-            }
-            return new Look(Screen.World, frame, null, invite);
-        }
-        _covered = 0;
-        if (_p.Locate(frame, _p.Kingdom, _lastFix) is not { } fix) return new Look(Screen.Other, frame, null, Unlocated: true);
-        _lit ??= new LitCells(_p.Kingdom.Width, _p.Kingdom.Height);
-        if ((_covered = _lit.Covered(BigMap.Shade(frame, fix), MaxCovered)) >= MaxCovered) return new Look(Screen.Other, frame, null);
-        _lastFix = fix;
-        return new Look(Screen.Map, frame, fix);
-    }
-
-    /// <summary>
-    /// 이 장면에 초대 띠가 걸려 있는가 — 띠가 보이거나, 보이다가 안 보인 지 아직 한 장뿐이다 (<see cref="InviteClearShots"/>).
-    /// 띠를 처음 본 장면과, 보이다가 처음 안 보인 장면(나가는 중일 수 있는 장면)을 한 장씩 남긴다 — 띠가 어떻게 나가는지 나중에 본다.
-    /// </summary>
-    private bool Banner(Picture frame)
-    {
-        if (InviteBanner.Shown(frame, _p.InviteMark))
-        {
-            _inviteClear = 0;
-            if (!_inviteKept)
-            {
-                _inviteKept = true;
-                _p.Keep?.Invoke("invite", frame);
-            }
-        }
-        else if (_inviteClear < InviteClearShots)
-        {
-            if (_inviteClear++ == 0 && !_inviteOutKept)
-            {
-                _inviteOutKept = true;
-                _p.Keep?.Invoke("inviteout", frame);
-            }
-        }
-        return _inviteClear < InviteClearShots;
-    }
-
-    private async Task<Look> WaitAsync(Screen want, int waitMs, CancellationToken ct)
-    {
-        var start = _p.Clock.Now;
-        while (true)
-        {
-            _inviteWaited = _shotRetried = false;
-            var look = await LookAsync(ct);
-            // 초대 띠를 기다린 시간은 이 기다림에서 뺀다 (띠가 걷힌 직후의 한 장만 보고 「다른 화면」 이라 하지 않게). 띠가 끝까지 안 사라졌으면 바로 돌아간다
-            if (_inviteEnd is not null) return look;
-            // 다시 찍느라 쓴 시간도 뺀다 (못 찍은 사이에 기한이 다 가서 한 장만 보고 정하지 않게)
-            if (_inviteWaited || _shotRetried) start = _p.Clock.Now;
-            if (look.Kind == want || (_p.Clock.Now - start).TotalMilliseconds >= waitMs || _p.StopRequested()) return look;
-            await _p.Clock.Delay(Human.ToInt(Human.Uniform(_p.Random, 400, 800)), ct);
-        }
-    }
-
-    /// <summary>누른다. 보기만 하는 판이면 (에뮬레이터가 기록만 남기고) false.</summary>
-    private async Task<bool> TapAsync(int x, int y, int half, string what, CancellationToken ct)
-    {
-        var tap = Human.PickTap(_p.Random, new Box(x - half, y - half, x + half, y + half));
-        _p.Say($"  {what} 누르기 ({tap.Shown})");
-        await _emulator.PressAsync(tap.X, tap.Y, tap.X2, tap.Y2, tap.DurationMs, ct);
-        return _p.Press;
-    }
 
     /// <summary>나라의 표시된 자리를 가까운 것끼리 이어 돌 차례로 (start 에서 가장 가까운 자리부터).</summary>
     public static IReadOnlyList<GatherTarget> Plan(GatherKingdom kingdom, IReadOnlySet<GatherKind> kinds, (int X, int Y)? start = null) =>
