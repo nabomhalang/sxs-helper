@@ -455,7 +455,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                               <TextBlock Text="결과에서 보상 받기" Style="{StaticResource RowTitle}"/>
-                              <TextBlock Text="횟수가 남았으면 「보상 수령 → 확인」을 눌러요&#x0a;끄면 누르지 않고 기다려요" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                              <TextBlock Text="횟수가 남았으면 「보상 수령 → 확인」을 눌러요&#x0a;끄면 받지 않고 나가서 계속 돌아요 (횟수는 안 써요)" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <CheckBox x:Name="ClaimToggle" Grid.Column="1" Style="{StaticResource Switch}" IsChecked="False" VerticalAlignment="Center"
                                       AutomationProperties.Name="결과에서 보상 받기"/>

@@ -52,14 +52,15 @@ public sealed class DungeonRunner
     /// <summary>
     /// 매크로를 만든다 — 만드는 길은 이것 하나다.
     /// 「보상 수령」 화면 줄은 **옵션을 켰고 확인 창을 읽을 수 있을 때만** 화면 표에 넣는다:
-    /// 읽을 수 없으면 눌러 놓고 확인 창에서 막히므로, 옵션을 끈 것으로 돈다 (그 화면은 모르는 화면 — 아무것도 안 누른다).
+    /// 읽을 수 없으면 눌러 놓고 확인 창에서 막히므로 그 화면에서 기다린다 (모르는 화면 — 아무것도 안 누른다 · 받으려던 보상을 말없이 건너뛰지 않는다).
+    /// 옵션을 끄면 보상을 받지 않고 나가는 줄(「skip」)을 넣는다 — 보상 수령 횟수를 안 쓰고 계속 돈다.
     /// </summary>
     public static DungeonRunner Create(GameData data, string dungeonId, string difficultyId, RunOptions options, RunParts parts)
     {
         bool claim = options.ClaimReward && parts.ClaimConfirm is not null;
         string why = "";
         if (options.ClaimReward && !claim) why = parts.ClaimConfirmProblem.Length > 0 ? parts.ClaimConfirmProblem : "Windows 글자 읽기를 켜지 못했어요";
-        var table = data.Table(dungeonId, difficultyId, claim ? ["claim"] : []);
+        var table = data.Table(dungeonId, difficultyId, claim ? ["claim"] : options.ClaimReward ? [] : ["skip"]);
         var thumbOff = data.Picture(Path.Combine(data.Root, "ref", "thumb_off.png"), "ref/thumb_off.png");
         return new DungeonRunner(table, options, parts, thumbOff, claim, why);
     }
@@ -133,7 +134,7 @@ public sealed class DungeonRunner
         if (o.NoBlacklist) limits.Add("블랙리스트 끔");
         else if (blackCount > 0) limits.Add($"블랙리스트 {blackCount}명");
         Log("시작해요 (" + string.Join(" · ", limits) + ")");
-        if (ClaimOffWhy.Length > 0) Log($"  ({ClaimOffWhy} · 확인 창을 읽을 수 없어서 「결과에서 보상 받기」는 끄고 돌아요)");
+        if (ClaimOffWhy.Length > 0) Log($"  ({ClaimOffWhy} · 확인 창을 읽을 수 없어서 「보상 수령」 이 남은 결과 화면에서는 누르지 않고 기다려요)");
         if (!o.NoBlacklist && _parts.People is { ReaderProblem.Length: > 0 } book) Log($"  ({book.ReaderProblem} · 블랙리스트는 이름 그림으로만 맞춰요)");
 
         var started = _clock.Now;
@@ -268,7 +269,7 @@ public sealed class DungeonRunner
                 if (seen is null)
                 {
                     if (claimAt is { } pressed && (_clock.Now - pressed).TotalSeconds <= ClaimConfirmSec) confirm = _parts.ClaimConfirm?.Find(frame);
-                    else if (!_claimReward && !claimHint) claimLeft = ClaimLeft(frame);
+                    else if (!_claimReward && o.ClaimReward && !claimHint) claimLeft = ClaimLeft(frame);
                 }
                 // 던전 흐름 밖 화면이면 지도에서 이름만 찾는다 (누르지 않음)
                 var atlasScreen = seen is null ? _parts.Atlas?.Find(frame) : null;
@@ -336,7 +337,7 @@ public sealed class DungeonRunner
                     if (claimLeft)
                     {
                         claimHint = true;
-                        Log("결과 화면에 「보상 수령」이 남아 있어요 · 「결과에서 보상 받기」가 꺼져 있어서 누르지 않아요 (직접 받고 나가 주세요)");
+                        Log("결과 화면에 「보상 수령」이 남아 있어요 · 확인 창을 읽을 수 없어서 누르지 않아요 (직접 받고 나가 주세요)");
                     }
                     if ((_clock.Now - lastKnown).TotalMinutes >= o.IdleLimitMin)
                     {

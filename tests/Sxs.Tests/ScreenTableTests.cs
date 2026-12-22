@@ -96,14 +96,30 @@ public class ScreenTableTests
     }
 
     [Fact]
+    public void 보상_수령이_남은_결과_화면은_옵션을_끄면_받지_않고_나간다()
+    {
+        var skip = Data.Table("haesingung", "hard", ["skip"]);
+        var found = skip.Find(Screen(skip, "claim_btn", "back_btn"));
+        Assert.NotNull(found);
+        Assert.Equal("result_skip", found.Value.Row.Name);
+        Assert.Equal("result", found.Value.Row.Do);
+        Assert.Equal("28,1492,150,1552", skip.TapBox(found.Value).ToString());     // 왼쪽 아래 「나가기」 — 「보상 수령」 은 안 누른다
+        Assert.Null(found.Value.Row.Claim);
+        // 「보상 수령 횟수 소진」 · 「획득 완료」 는 그대로
+        Assert.Equal("result", skip.Find(Screen(skip, "result_btn", "back_btn"))!.Value.Row.Name);
+        Assert.DoesNotContain(skip.Rows, r => r.Name is "result_claim" or "result_done");
+    }
+
+    [Fact]
     public void 보상_수령이_남은_결과_화면은_옵션을_켰을_때만_안다()
     {
         var off = Data.Table("haesingung");
         var on = Data.Table("haesingung", "hard", ["claim"]);
         var screen = Screen(off, "claim_btn", "back_btn");
 
-        // 꺼져 있으면 모르는 화면 — 아무것도 누르지 않는다
+        // 옵션을 하나도 안 주면(켰는데 확인 창을 못 읽을 때) 모르는 화면 — 아무것도 누르지 않는다
         Assert.Null(off.Find(screen));
+        Assert.DoesNotContain(on.Rows, r => r.Name == "result_skip");
 
         var found = on.Find(screen);
         Assert.NotNull(found);
