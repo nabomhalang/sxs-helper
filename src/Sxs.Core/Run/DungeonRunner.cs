@@ -100,6 +100,45 @@ public sealed class DungeonRunner
         Math.Abs(a.X0 - b.X0) <= tol && Math.Abs(a.Y0 - b.Y0) <= tol && Math.Abs(a.X1 - b.X1) <= tol && Math.Abs(a.Y1 - b.Y1) <= tol;
 
     /// <summary>
+    /// 결과 화면에서 「나가기」 를 누른 바로 뒤: 「일일 던전 보상을 수령하지 않았어요. 던전에서 나가시겠어요?」 창(<see cref="LeaveRules"/>)을
+    /// <see cref="LeaveRules.LookSec"/> 초 안에서 찾아 다 뜬 뒤(두 번 봐서 「확인」 이 같은 자리)에 「확인」 을 누른다.
+    /// 창이 안 보이면 그냥 넘어간다 (다음 화면은 늘 하던 대로 본다). 「확인」 을 두 번 눌러도 그대로면 false — 멈춘다.
+    /// </summary>
+    private async Task<bool> ConfirmLeave(Action<string> status, CancellationToken ct)
+    {
+        await Sleep(LogNormal(900, 0.3, 600, 1600), ct);
+        var until = _clock.Now.AddSeconds(LeaveRules.LookSec);
+        int taps = 0;
+        while (_clock.Now < until)
+        {
+            if (await Capture(ct) is not { } frame) { await Sleep(500, ct); continue; }
+            if (LeaveRules.Find(frame) is not { } first)
+            {
+                if (taps > 0) return true;                      // 눌렀더니 창이 사라졌다
+                if (_table.Find(frame) is { } known && known.Row.Name != "result_skip") break;     // 창 없이 다음 화면으로 갔다
+                await Sleep(Uniform(400, 700), ct);
+                continue;
+            }
+            status("leave_confirm");
+            if (taps >= 2)
+            {
+                Log("나가기 확인 창에서 「확인」을 2번 눌러도 그대로라 멈춰요");
+                return false;
+            }
+            await Sleep(LogNormal(420, 0.3, 300, 900), ct);
+            var settled = await Capture(ct) is { } again ? LeaveRules.Find(again) : null;
+            if (settled is null || !SameBox(first.Ok, settled.Ok)) continue;
+            string how = await Tap(settled.Tap, ct);
+            taps++;
+            Log($"  확인 창 (보상을 받지 않고 나가기) → 확인 ({how})");
+            until = _clock.Now.AddSeconds(LeaveRules.LookSec);
+            await Sleep(Uniform(1500, 2400), ct);
+        }
+        if (taps == 0) Log("  나가기를 눌렀는데 「보상을 수령하지 않았어요」 확인 창은 안 보였어요");
+        return true;
+    }
+
+    /// <summary>
     /// 결과 화면에 노란 「보상 수령」 이 남아 있는가. 옵션이 꺼져 있을 때 기록에 한 줄 알려 주는 데만 쓴다 — 누르지 않는다.
     /// 글자 읽기와 상관없이 그림만 본다.
     /// </summary>
@@ -648,6 +687,8 @@ public sealed class DungeonRunner
                 await Tap(Must(table.TapBox(aim), row, "누를"), ct);
                 lastTap = row.Name;
                 if (row.Do == "dungeon") navTaps = 0;
+                // 보상 수령이 남은 채로 「나가기」 를 누르면 「보상을 수령하지 않았어요. 나가시겠어요?」 창이 뜬다 — 이 탭 바로 뒤에만 찾아 「확인」
+                if (row.Name == "result_skip" && !await ConfirmLeave(s => Status(s), ct)) break;
                 if (row.Do == "result" && repeat == 1)
                 {
                     cycles++;
