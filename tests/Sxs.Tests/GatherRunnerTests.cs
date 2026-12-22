@@ -109,6 +109,7 @@ public sealed class GatherRunnerTests
         public static readonly IReadOnlyDictionary<string, NodeSprite> Sprites = new Dictionary<string, NodeSprite>
         {
             ["potato"] = new NodeSprite("potato", PotatoArt), ["octopus"] = new NodeSprite("octopus", PotatoArt), ["bird-egg"] = new NodeSprite("bird-egg", PotatoArt),
+            ["chestnut"] = new NodeSprite("chestnut", PotatoArt),
         };
 
         /// <summary>화면의 점이 그 틈(칸 가운데 = at)에 드나 · 가장자리의 밝은 줄인가.</summary>
@@ -268,10 +269,11 @@ public sealed class GatherRunnerTests
                     var at = view.PixelOf(node.X, node.Y);
                     // 가는 빛 두 줄 (80도씩 · 마주 보고 · 찍을 때마다 돈다) — 실제처럼 두두베리(「…베리」)는 파란 빛 · 새알(전설)은 보랏빛 · 나머지(감자 · 벼)는 흰 빛
                     // 보랏빛의 색은 12-20 에 받은 오아시스 별 화면의 고리에서 잰 것 (225, 146, 240)
+                    // 갑각밤 · 로즈로즈(사막 장미)도 파란 빛 — 갑각밤만 그림이 있다 (12-22 실제 게임: 갑각밤 자리 옆의 장미를 캤다)
                     var (lr, lg, lb) = what.Item is "새알" or "문어" ? ((byte)225, (byte)146, (byte)240)
-                        : what.Item.EndsWith("베리", StringComparison.Ordinal) ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
-                    bool art = what.Item is "감자" || (what.Item == "문어" && !OctopusLight) || (what.Item == "새알" && EggArt);
-                    for (int arc = 0; arc < 2 && !(art && what.Item != "감자"); arc++)
+                        : what.Item.EndsWith("베리", StringComparison.Ordinal) || what.Item is "갑각밤" or "로즈로즈" ? ((byte)110, (byte)180, (byte)200) : ((byte)190, (byte)220, (byte)190);
+                    bool art = what.Item is "감자" or "갑각밤" || (what.Item == "문어" && !OctopusLight) || (what.Item == "새알" && EggArt);
+                    for (int arc = 0; arc < 2 && !(art && what.Item is not ("감자" or "갑각밤")); arc++)
                         for (double a = 0; a < 80; a += 0.5)
                             for (int r = 35; r <= 37; r++)
                             {

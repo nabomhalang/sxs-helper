@@ -58,6 +58,23 @@ public sealed class NodeSprite
     public const double StillShare = 0.5;
 
     /// <summary>
+    /// 빛으로 찾고 그림으로는 그 빛이 이 재료인지만 맞춰 보는 재료 (지도 자료의 영어 이름). 그림만으로는 찾지 않는다.
+    /// 갑각밤(바위의 나라 · 영웅 등급): 12-22 실제 게임에서 갑각밤 자리 옆에 같은 파란 빛이 도는 사막 장미(「로즈로즈」 — 지도 자료에 없는 재료)를 캤다.
+    /// 갑각밤 네 곳(12-21 · 12-22 실제 판 · 12-20 둘러보기 둘)에서 딴 그림: 셋으로 만든 그림이 남은 하나에 0.96 ~ 1.00 · 파란 빛이 돈 장미에는 0.34.
+    /// 다만 바위의 나라 화면 313장을 통째로 훑으면 갈색 바위 · 절벽에도 0.83 까지 걸려서 그림만으로는 못 찾는다 → 빛이 보인 곳에서만 맞춰 본다.
+    /// </summary>
+    public static readonly IReadOnlySet<string> LightCheck = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Chestnut" };
+
+    /// <summary>빛이 이 재료인지 맞춰 볼 때 넘어야 하는 몫 (<see cref="LightCheck"/>).</summary>
+    public const double CheckShare = 0.75;
+
+    /// <summary>이 그림은 빛을 맞춰 보는 데만 쓰나 (<see cref="LightCheck"/>).</summary>
+    public bool ChecksLight => LightCheck.Any(item => string.Equals(FileName(item), Name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>빛의 가운데에서 이 그림이 맞는 몫 — 재료는 빛의 가운데보다 조금 아래에 앉는다 (실제 화면 18 ~ 21점).</summary>
+    public SpriteHit Confirm(Picture frame, int ringX, int ringY) => Probe(frame, ringX, ringY + 18, 24);
+
+    /// <summary>
     /// 그림을 실제 화면에 대 본 재료 (지도 자료의 영어 이름). **여기 있는 것만 창이 그림으로 찾아 캔다.**
     /// 감자: 손 녹화 · 실제로 돈 판 · 둘러본 판의 월드 화면 239장을 통째로 훑어 진짜 감자 13곳은 다 1.00 (누른 칸의 덮개 아래 0.77),
     /// 그 밖에 가장 높게 걸린 것이 0.53 (큰 버섯의 갓) · 벼는 0.3 도 안 됐다. 12-20 에 실제로 캤다.

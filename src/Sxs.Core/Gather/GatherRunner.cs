@@ -182,9 +182,16 @@ public sealed class GatherRunner(GatherParts parts)
             switch (visit.Kind)
             {
                 case Visit.Got:
-                    got.Add(new GatherGot(spot, visit.Item, visit.Count));
+                    // 받침만 잘못 읽은 이름은 이 자리의 재료 이름으로 적는다 (「가가밤」 → 갑각밤)
+                    bool misread = !Contains(visit.Item, name) && Misread(visit.Item, name);
+                    got.Add(new GatherGot(spot, misread ? name : visit.Item, visit.Count));
                     missed[spot.Kind] = blind[spot.Kind] = 0;
-                    if (SameItem(visit.Item, name))
+                    if (misread)
+                    {
+                        left[spot.Kind]--;
+                        _p.Say($"  캤어요: {name} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]} · 띠는 「{visit.Item}」 로 읽힘)");
+                    }
+                    else if (SameItem(visit.Item, name))
                     {
                         left[spot.Kind]--;
                         _p.Say($"  캤어요: {visit.Item} x{visit.Count} (이 등급 남은 수 {left[spot.Kind]})");
@@ -392,6 +399,8 @@ public sealed class GatherRunner(GatherParts parts)
         var rifts = new HashSet<(int X, int Y)>();
         // 그림으로 찾는 재료를 못 찾았을 때 「없었다」 와 「있는데 못 알아봤다」 를 가를 실마리 — 가장 비슷했던 곳의 몫을 기록에 적는다
         double closest = 0;
+        // 빛은 보였는데 이 재료 그림이 아니었던 곳 중 가장 비슷했던 몫 (없으면 -1)
+        double otherAt = -1;
         for (int n = 0; n < 3; n++)
         {
             if (n == 2 && (seenAt.Count == 0 || seenAt.Values.Any(s => s.Times >= 2))) break;
@@ -406,9 +415,10 @@ public sealed class GatherRunner(GatherParts parts)
             {
                 var at = view.PixelOf(gx, gy);
                 if (!WorldTappable(at.X, at.Y)) continue;
-                if (sprite is null && OreCell(spot, gx, gy)) continue;
-                var sight = See(sprite, spot.Kind, look.Frame!, at.X, at.Y, again: false, out double share);
+                if ((sprite is null || sprite.ChecksLight) && OreCell(spot, gx, gy)) continue;
+                var sight = See(sprite, spot.Kind, look.Frame!, at.X, at.Y, again: false, out double share, out bool other);
                 closest = Math.Max(closest, share);
+                if (other) otherAt = Math.Max(otherAt, share);
                 if (sight is not { } seen) continue;
                 if (seen.Rift)
                 {
@@ -425,6 +435,8 @@ public sealed class GatherRunner(GatherParts parts)
         if (found.Count == 0)
             return new(Visit.Empty, rifts.Count > 0 ? "보인 것은 「공허의 틈」 에 걸린 빛이라 누르지 않았어요"
                 : sprite is null ? ""
+                : sprite.ChecksLight ? (closest >= NodeSprite.CheckShare ? "재료가 한 번만 보였거나 누를 수 없는 곳에 있어서 지나가요"
+                    : otherAt >= 0 ? FormattableString.Invariant($"빛은 보였는데 {GatherNames.Item(spot.Item)} 그림과 {otherAt * 100:0}% 라 다른 것으로 보고 지나가요") : "")
                 : closest >= sprite.Need ? FormattableString.Invariant($"재료가 한 번만 보였거나 누를 수 없는 곳에 있어서 지나가요 (그림 {closest * 100:0}%)")
                 : FormattableString.Invariant($"재료가 안 보여요 (그림과 가장 비슷한 곳 {closest * 100:0}% · 기준 {sprite.Need * 100:0}%)"));
         var node = found[0];
@@ -458,7 +470,7 @@ public sealed class GatherRunner(GatherParts parts)
             if (look.Invite) due = false;
             if (due && taps > 0 && See(sprite, spot.Kind, look.Frame!, node.Value.Best.X, node.Value.Best.Y, again: true) is not { Rift: false })
             {
-                if (++gone >= MaxGone) return new(Visit.Empty, sprite is null ? "누르려던 재료의 빛이 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)" : "누르려던 재료가 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)");
+                if (++gone >= MaxGone) return new(Visit.Empty, sprite is null || sprite.ChecksLight ? "누르려던 재료의 빛이 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)" : "누르려던 재료가 사라졌어요 (다른 사람이 캤거나 다른 창에 가려진 것 같아요)");
                 due = false;
             }
             if (due)
@@ -538,13 +550,15 @@ public sealed class GatherRunner(GatherParts parts)
     /// 없으면 그 등급의 빛으로. 그림이 안 맞아도 믿을 수 있는 빛(파랑 · 보라)이 도는 등급이면 빛으로 한 번 더 본다.
     /// 12-22 실제 게임: 새알 · 오아시스 별 · 문어를 「재료가 안 보여요」 로 지나쳤다 — 빛 하나 · 그림 하나로만 보면 한쪽이 흔들릴 때 놓친다.
     /// </summary>
-    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again = false) => See(sprite, kind, frame, x, y, again, out _);
+    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again = false) => See(sprite, kind, frame, x, y, again, out _, out _);
 
     /// <summary>share = 그림으로 볼 때 그 둘레에서 그림이 가장 잘 맞은 몫 (기준에 못 미쳐도 · 빛으로만 볼 때는 0).</summary>
-    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again, out double share)
+    /// <paramref name="otherLight"/> = 빛은 보였는데 그 아래가 이 재료 그림이 아니었다 (빛만 맞춰 보는 재료 · <see cref="NodeSprite.LightCheck"/>).
+    private static Seen? See(NodeSprite? sprite, GatherKind kind, Picture frame, int x, int y, bool again, out double share, out bool otherLight)
     {
         share = 0;
-        if (sprite is not null)
+        otherLight = false;
+        if (sprite is { ChecksLight: false })
         {
             var hit = sprite.Probe(frame, x, y, again ? 6 : NodeSprite.Reach);
             share = hit.Share;
@@ -556,16 +570,52 @@ public sealed class GatherRunner(GatherParts parts)
         if (!NodeFinder.Sees(kind, ring)) return null;
         // 「공허의 틈」 의 가장자리도 보랏빛 고리로 읽힌다 (12-21 실제 게임에서 틈을 눌러 창이 떴다) → 틈에 걸린 빛은 재료가 아니다
         if (NodeFinder.NearRift(frame, ring.X, ring.Y)) return new Seen(ring.X, ring.Y, 0, "공허의 틈", Rift: true);
+        // 빛만 맞춰 보는 재료(갑각밤): 그 빛 아래가 이 재료 그림이어야 한다 — 같은 빛이 도는 다른 재료(사막 장미)는 누르지 않는다.
+        // 다시 볼 때(누른 뒤)는 덮개 · 캐릭터에 가려서 그림이 안 맞을 수 있다 → 빛만 본다 (누르기 전에 이미 맞춰 봤다)
+        if (sprite is { ChecksLight: true } && !again)
+        {
+            share = sprite.Confirm(frame, ring.X, ring.Y).Share;
+            otherLight = share < NodeSprite.CheckShare;
+            if (otherLight) return null;
+            return new Seen(ring.X, ring.Y, ring.Longest / 100.0, FormattableString.Invariant($"{LightName(ring.Light)} {ring.Hits}칸 · 이어진 {ring.Longest}칸 · 그림 {share * 100:0}%"));
+        }
         // 순위는 그림으로 본 것(1 + 몫)이 늘 빛으로만 본 것(이어진 칸 / 100 · 많아야 0.72)보다 앞서게
-        return new Seen(ring.X, ring.Y, ring.Longest / 100.0, $"{ring.Light switch { NodeLight.Purple => "보랏빛", NodeLight.Blue => "파란 빛", _ => "흰 빛" }} {ring.Hits}칸 · 이어진 {ring.Longest}칸");
+        return new Seen(ring.X, ring.Y, ring.Longest / 100.0, $"{LightName(ring.Light)} {ring.Hits}칸 · 이어진 {ring.Longest}칸");
     }
 
+    private static string LightName(NodeLight light) => light switch { NodeLight.Purple => "보랏빛", NodeLight.Blue => "파란 빛", _ => "흰 빛" };
+
     /// <summary>캔 것의 이름이 그 자리의 재료인가 (빈칸은 빼고 · 한쪽이 다른 쪽을 담으면 같은 것으로 본다).</summary>
-    public static bool SameItem(string loot, string name)
+    public static bool SameItem(string loot, string name) => Contains(loot, name) || Misread(loot, name);
+
+    private static string Flat(string text) => new([.. text.Where(c => !char.IsWhiteSpace(c))]);
+
+    private static bool Contains(string loot, string name)
     {
-        static string Flat(string text) => new([.. text.Where(c => !char.IsWhiteSpace(c))]);
         string a = Flat(loot), b = Flat(name);
         return a.Length > 0 && b.Length > 0 && (a.Contains(b, StringComparison.Ordinal) || b.Contains(a, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// 띠의 이름을 받침만 잘못 읽었나: 글자 수가 같고, 한글은 글자마다 첫소리 · 가운뎃소리가 같다 (받침만 다르거나 빠짐) · 그 밖의 글자는 똑같다.
+    /// 12-22 바위의 나라: 「갑각밤」 띠를 「가가밤」 으로 읽어서 다른 재료를 캔 것으로 치고 그 등급의 수에 안 넣었다.
+    /// </summary>
+    public static bool Misread(string loot, string name)
+    {
+        string a = Flat(loot), b = Flat(name);
+        if (a.Length < 2 || a.Length != b.Length || a == b) return false;
+        bool hangul = false;
+        for (int i = 0; i < a.Length; i++)
+        {
+            bool ha = a[i] is >= '가' and <= '힣', hb = b[i] is >= '가' and <= '힣';
+            if (ha && hb)
+            {
+                hangul = true;
+                if ((a[i] - '가') / 28 != (b[i] - '가') / 28) return false;
+            }
+            else if (a[i] != b[i]) return false;
+        }
+        return hangul;
     }
 
     private IReadOnlyList<GatherTarget>? _ore;
