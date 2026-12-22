@@ -36,6 +36,21 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void 이어서_도는_채집에서_고른_것이_남는다()
+    {
+        Assert.False(new SettingsStore(File_).Load().GatherChain);
+        Assert.Equal(Sxs.Core.Gather.GatherRoutes.Default, new SettingsStore(File_).Load().GatherRoute);
+
+        new SettingsStore(File_).Save(new AppSettings { GatherChain = true, GatherRoute = "" });        // 빈 글 = 다 끔 (처음 값으로 돌아가면 안 된다)
+        var back = new SettingsStore(File_).Load();
+        Assert.True(back.GatherChain);
+        Assert.Equal("", back.GatherRoute);
+
+        File.WriteAllText(File_, """{ "schema": 1, "gatherOff": "rare" }""");        // 이 칸이 없던 옛 설정
+        Assert.Equal(Sxs.Core.Gather.GatherRoutes.Default, new SettingsStore(File_).Load().GatherRoute);
+    }
+
+    [Fact]
     public void 저장하면_폴더를_만들고_임시_파일을_안_남긴다()
     {
         new SettingsStore(File_).Save(new AppSettings { LastRunVersion = "0.0.2" });

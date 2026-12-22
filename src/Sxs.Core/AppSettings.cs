@@ -46,6 +46,12 @@ public sealed record AppSettings
     /// <summary>채집 지도에서 끈 재료 갈래 (쉼표로 · 비어 있으면 다 켬).</summary>
     public string GatherOff { get; init; } = "";
 
+    /// <summary>자동 채집을 여러 나라 이어서 돌기로 두었나 (false = 보고 있는 나라만).</summary>
+    public bool GatherChain { get; init; }
+
+    /// <summary>이어서 돌 때 나라마다 캘 재료 (<see cref="Gather.GatherRoutes"/> 의 꼴 · 빈 글 = 다 끔).</summary>
+    public string GatherRoute { get; init; } = Gather.GatherRoutes.Default;
+
     /// <summary>계산기에 적어 둔 것 (지금 계정).</summary>
     public Calc.CalcSettings Calc { get; init; } = new();
 
