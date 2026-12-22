@@ -22,6 +22,16 @@ public static class GatherNames
     /// <summary>우리가 이름을 아는 나라들 (게임 화면의 「숲의 나라 16 (25, 125)」 에 적히는 말).</summary>
     public static readonly IReadOnlyList<string> KnownKingdoms = ["숲의 나라", "바위의 나라", "안개의 나라", "비늘의 나라", "바람의 나라", "하파디", "이그니스"];
 
+    private static readonly IReadOnlyList<int> KnownIds = [11, 12, 13, 14, 17, 19, 21];
+
+    /// <summary>화면에서 읽은 글(여러 번 읽은 것)에 적힌 나라의 번호. 아무 나라도 못 읽었거나 두 나라가 섞여 읽혔으면 null.</summary>
+    public static int? KingdomIn(IEnumerable<string> texts)
+    {
+        var read = texts.Select(t => string.Concat(t.Where(c => !char.IsWhiteSpace(c)))).ToList();
+        var found = KnownIds.Where((_, n) => read.Any(t => t.Contains(KnownKingdoms[n].Replace(" ", ""), StringComparison.Ordinal))).ToList();
+        return found.Count == 1 ? found[0] : null;
+    }
+
     /// <summary>
     /// 화면에서 읽은 글(여러 번 읽은 것)에 **다른** 나라 이름이 적혀 있으면 그 이름. 이 나라 이름이 읽혔거나 아무 나라도 못 읽었으면 null.
     /// </summary>

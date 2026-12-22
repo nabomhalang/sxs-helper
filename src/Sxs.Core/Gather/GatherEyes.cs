@@ -5,19 +5,19 @@ using Sxs.Core.Vision;
 
 namespace Sxs.Core.Gather;
 
-internal enum GatherScreen { World, Map, Other, NoShot }
+public enum GatherScreen { World, Map, Other, NoShot }
 
 /// <param name="Kingdom">큰 지도면 그것이 어느 나라인가 (그 밖의 화면은 null).</param>
 /// <param name="Invite">초대 띠가 떠 있는 화면이다 (기다리지 않고 본 것 — 이 화면에서는 누르지 않는다).</param>
 /// <param name="Unlocated">큰 지도 읽기(<see cref="GatherParts.Locate"/>)만 못 한 장면 (그 밖의 까닭으로 Other 인 장면 — 초대 띠를 기다리다 그만둠 · 지도 위의 창 — 과 가른다).</param>
-internal sealed record GatherLook(GatherScreen Kind, Picture? Frame, BigMapFix? Fix, GatherKingdom? Kingdom, bool Invite = false, bool Unlocated = false);
+public sealed record GatherLook(GatherScreen Kind, Picture? Frame, BigMapFix? Fix, GatherKingdom? Kingdom, bool Invite = false, bool Unlocated = false);
 
 /// <summary>
 /// 채집의 눈과 손: 화면을 찍어 무슨 화면인지 알아보고 · 초대 띠가 걷히기를 기다리고 · 누른다.
 /// 나라 하나를 도는 것(<see cref="GatherRunner"/>)과 나라를 옮기는 것이 같이 쓴다.
 /// </summary>
 /// <param name="kingdoms">큰 지도를 대 볼 나라들 (한 나라만 돌면 그 나라 하나).</param>
-internal sealed class GatherEyes(GatherParts parts, IReadOnlyList<GatherKingdom> kingdoms)
+public sealed class GatherEyes(GatherParts parts, IReadOnlyList<GatherKingdom> kingdoms)
 {
     private readonly GatherParts _p = parts;
 

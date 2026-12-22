@@ -99,7 +99,7 @@ public static partial class WorldReader
     /// <summary>자료 폴더에서 초대 띠의 수락 단추 그림을 읽는다 (<see cref="InviteBanner"/>). 없거나 못 읽으면 null (초대 띠를 못 알아본다).</summary>
     public static Picture? LoadInvite(string dataDir) => LoadExtra(dataDir, "invite.png");
 
-    private static Picture? LoadExtra(string dataDir, string name)
+    internal static Picture? LoadExtra(string dataDir, string name)
     {
         try
         {
