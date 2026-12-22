@@ -68,6 +68,31 @@ public static class GatherAutoViews
         return $"{head} — {(result.End == GatherEnd.LookOnly ? result.Why : $"{got} · {Seen(result)}{(result.Why.Length > 0 && result.End != GatherEnd.Stopped ? " · " + result.Why : "")}")}";
     }
 
+    /// <summary>이어서 돈 나라들에서 캔 것을 다 합친 것 「문어 2개 · 새알 1개」 — 없으면 빈칸.</summary>
+    public static string Got(GatherTripRun run) =>
+        string.Join(" · ", run.Legs.SelectMany(l => l.Runs).SelectMany(r => r.Result?.Got ?? []).GroupBy(g => g.Item).OrderByDescending(g => g.Sum(x => x.Count)).Select(g => $"{g.Key} {g.Sum(x => x.Count)}개"));
+
+    /// <summary>나라마다 들른 자리 「숲 15/15곳 · 바위 9/17곳 · 안개 못 감」 (+ 캤는지 못 읽은 자리).</summary>
+    public static string Seen(GatherTripRun run)
+    {
+        int unread = run.Legs.SelectMany(l => l.Runs).Sum(r => r.Result?.Unread ?? 0);
+        return string.Join(" · ", run.Legs.Select(l => $"{GatherNames.Kingdom(l.Kingdom).Short} " + (l.Runs.Any(r => r.Result is not null) ? $"{l.Runs.Sum(r => r.Result?.Visited ?? 0)}/{l.Spots}곳" : "못 감")))
+            + (unread > 0 ? $" · 캤는지 못 읽은 자리 {unread}곳" : "");
+    }
+
+    /// <summary>이어서 돈 판의 마지막 한 줄.</summary>
+    public static string EndLine(GatherTripRun run)
+    {
+        string got = Got(run) is { Length: > 0 } text ? $"캔 것: {text}" : "캔 것을 못 봤어요";
+        return run.End switch
+        {
+            TripEnd.LookOnly => $"보기만 했어요 — {run.Why}",
+            TripEnd.Done => $"고른 나라를 다 돌았어요 — {got} · {Seen(run)}",
+            TripEnd.Stopped => $"멈췄어요 — {got} · {Seen(run)}",
+            _ => $"중간에 멈췄어요 — {got} · {Seen(run)}",
+        };
+    }
+
     /// <param name="kingdom">지도에서 고른 나라 (지도를 아직 못 받았으면 null).</param>
     /// <param name="spots"><see cref="Spots"/> 가 준 것.</param>
     /// <param name="area">고른 구역의 이름 (전체면 빈칸).</param>

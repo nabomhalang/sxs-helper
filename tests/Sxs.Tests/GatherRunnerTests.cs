@@ -32,6 +32,10 @@ public sealed class GatherRunnerTests
         public readonly Picture GateMark;
         public bool GateOdd = false;
         public int GateStuck = 0, LoadShots = 4;
+        /// <summary>true 인 동안 무슨 화면이든 모르는 화면으로 찍힌다 (다른 창이 덮은 것처럼) · 이 재료들은 하루 한도가 찼다 · 누를 때마다 불린다 (x, y).</summary>
+        public bool Hidden;
+        public readonly HashSet<string> FullOf = [];
+        public Action<int, int>? OnPress;
         private (Nation To, (int X, int Y) At)? _gate;
         private int _load;
 
@@ -230,7 +234,11 @@ public sealed class GatherRunnerTests
                 int o = (y * 900 + x) * 3;
                 (rgb[o], rgb[o + 1], rgb[o + 2]) = (r, g, b);
             }
-            if (Screen == "map")
+            if (Hidden)
+            {
+                for (int i = 0; i < rgb.Length; i += 3) (rgb[i], rgb[i + 1], rgb[i + 2]) = (30, 30, 60);
+            }
+            else if (Screen == "map")
             {
                 for (int y = 0; y < 1600; y++)
                     for (int x = 0; x < 900; x++)
@@ -391,7 +399,7 @@ public sealed class GatherRunnerTests
                 Hero = Hero.X != goal.X ? (Hero.X + Math.Sign(goal.X - Hero.X), Hero.Y) : (Hero.X, Hero.Y + Math.Sign(goal.Y - Hero.Y));
             if (Hero != goal) return;
             _goal = null;
-            if (Full)
+            if (Full || FullOf.Contains(Nodes[goal].Item))
             {
                 (_notice, _noticeLeft) = (FullText, 3);
                 return;
@@ -405,6 +413,7 @@ public sealed class GatherRunnerTests
         {
             bool drag = Math.Abs(x2 - x) + Math.Abs(y2 - y) > 30;
             Presses.Add($"{Screen}:{(drag ? "drag" : "tap")}:{x},{y}");
+            OnPress?.Invoke(x, y);
             if (_inviteUp)
             {
                 // 띠가 떠 있는 동안: 띠 안을 누르면 초대에 답한 것이다 (게임에는 안 닿는다). 띠 밖이라도 띠가 뜬 채 누른 것은 센다 — 채집은 띠가 보이면 아무것도 안 눌러야 한다

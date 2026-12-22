@@ -190,6 +190,17 @@ public sealed class GatherEyes(GatherParts parts, IReadOnlyList<GatherKingdom> k
         }
     }
 
+    /// <summary>쉰다. 쉬는 동안 멈춰 달라고 하면 바로 그만두고 false.</summary>
+    public async Task<bool> PauseAsync(int ms, CancellationToken ct)
+    {
+        for (int left = ms; left > 0; left -= 500)
+        {
+            if (_p.StopRequested()) return false;
+            await _p.Clock.Delay(Math.Min(left, 500), ct);
+        }
+        return !_p.StopRequested();
+    }
+
     /// <summary>누른다. 보기만 하는 판이면 (에뮬레이터가 기록만 남기고) false.</summary>
     public async Task<bool> TapAsync(int x, int y, int half, string what, CancellationToken ct)
     {

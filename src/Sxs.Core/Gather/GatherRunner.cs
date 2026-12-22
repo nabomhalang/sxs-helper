@@ -72,7 +72,15 @@ public enum GatherEnd
 public sealed record GatherGot(GatherTarget Spot, string Item, int Count);
 
 /// <param name="Unread">재료에 닿았는데 캔 것도 알림도 못 읽은 자리 수 (띠가 2초쯤만 떠서 놓칠 수 있다 — 캔 것으로 치되 따로 센다).</param>
-public sealed record GatherResult(GatherEnd End, string Why, IReadOnlyList<GatherGot> Got, int Visited, int Empty, int Unread = 0);
+public sealed record GatherResult(GatherEnd End, string Why, IReadOnlyList<GatherGot> Got, int Visited, int Empty, int Unread = 0)
+{
+    /// <summary>아직 안 들른 자리 (멈춘 자리는 들른 것으로 친다 · 그만한 등급의 자리는 뺀다) · 등급마다 남은 수 — 멈춘 뒤 이어서 돌 때 쓴다.</summary>
+    public IReadOnlyList<GatherTarget> Rest { get; init; } = [];
+    public IReadOnlyDictionary<GatherKind, int> Left { get; init; } = new Dictionary<GatherKind, int>();
+
+    /// <summary>초대 창이 끝까지 안 사라져서 멈췄다 (이어서 돌지 않는다 — 사람이 답해야 한다).</summary>
+    public bool Invited { get; init; }
+}
 
 /// <summary>
 /// 표시된 자리를 돌며 재료를 캔다. 월드 화면(맵 탐색)이나 그 큰 지도에서 시작한다.
@@ -154,12 +162,18 @@ public sealed class GatherRunner(GatherParts parts)
         var missed = new Dictionary<GatherKind, int>();
         var blind = new Dictionary<GatherKind, int>();
         var notes = new List<string>();          // 중간에 그만한 등급과 까닭 (다 돈 것처럼 보이지 않게 결과에 적는다)
-        int visited = 0, empty = 0, unread = 0, skippedInRow = 0;
-        GatherResult End(GatherEnd end, string why) => new(end, why.Length > 0 || notes.Count == 0 ? why : string.Join(" · ", notes), got, visited, empty, unread);
+        int visited = 0, empty = 0, unread = 0, skippedInRow = 0, next = 0;
+        GatherResult End(GatherEnd end, string why) => new(end, why.Length > 0 || notes.Count == 0 ? why : string.Join(" · ", notes), got, visited, empty, unread)
+        {
+            Rest = [.. spots.Skip(next).Where(s => left.GetValueOrDefault(s.Kind) > 0)],
+            Left = left,
+            Invited = end == GatherEnd.Lost && _eyes.InviteEnd == GatherEnd.Lost,
+        };
 
         foreach (var spot in spots)
         {
             if (_p.StopRequested()) return End(GatherEnd.Stopped, "멈춰 달라는 요청이 와서 멈춰요");
+            next++;
             if (left.GetValueOrDefault(spot.Kind) <= 0) continue;
             _p.Say($"{spot.Shown} 자리로 가요");
             var visit = await VisitAsync(spot, ct);

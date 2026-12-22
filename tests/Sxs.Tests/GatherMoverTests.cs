@@ -122,12 +122,88 @@ internal static class Journey
     /// <summary>숲(새알) · 바위(오아시스 별) · 안개(문어) — 재료 자리는 나라마다 (60, 100) 둘레. 캐릭터는 숲에 있다.</summary>
     public static FakeGame Game()
     {
-        var game = new FakeGame(Kingdom(11, "Verdantglade", 5, '.', (60, 100), (66, 104)), (57, 104)) { RefuseFirst = false };
+        var game = new FakeGame(Kingdom(11, "Verdantglade", 5, '.', (60, 100), (66, 104), (72, 108)), (57, 104)) { RefuseFirst = false };
         game.Row.Add(game.Here);
-        game.Row.Add(new FakeGame.Nation(Kingdom(12, "Cinder Ridge", 6, '.', (60, 100), (66, 104)), "바위의 나라 9"));
-        game.Row.Add(new FakeGame.Nation(Kingdom(13, "Aqualis", 7, '.', (60, 100), (66, 104)), "안개의 나라 4"));
+        game.Row.Add(new FakeGame.Nation(Kingdom(12, "Cinder Ridge", 6, '.', (60, 100), (66, 104), (72, 108)), "바위의 나라 9"));
+        game.Row.Add(new FakeGame.Nation(Kingdom(13, "Aqualis", 7, '.', (60, 100), (66, 104), (72, 108)), "안개의 나라 4"));
         foreach (var nation in game.Row) nation.Portals.Add((58, 108));
         return game;
+    }
+
+    private sealed class Held(Action released) : IDisposable
+    {
+        public void Dispose() => released();
+    }
+
+    /// <summary>이어서 도는 한 판에 필요한 것들. 잠금은 Locks 에 잡은 수 · 놓은 수를 센다.</summary>
+    public sealed class Trip
+    {
+        public required FakeGame Game;
+        public required GatherRequest Request;
+        public readonly VirtualClock Clock = new(new DateTime(2026, 12, 23, 9, 0, 0));
+        public readonly List<string> Log = [];
+        public readonly List<GatherTripStep> Steps = [];
+        public int Taken, Released;
+        /// <summary>기록이 한 줄 적힐 때마다 (그 순간 게임을 바꾸는 데 쓴다).</summary>
+        public Action<string>? OnLine;
+        public bool Stop;
+        public string Text => string.Join("\n", Log);
+
+        public Task<GatherTripRun> Run(params GatherStop[] stops) => GatherTrip.RunAsync(Request, stops);
+
+        /// <summary>「○○의 나라로 옮겨 주세요」 라고 하면 그 나라로 손으로 옮긴다 (찍는 화면 두 장 뒤).</summary>
+        public Trip MovedByHand()
+        {
+            OnLine += line =>
+            {
+                if (!line.Contains("옮겨 주세요", StringComparison.Ordinal)) return;
+                Game.MoveTo = Game.Row.Single(n => line.Contains(GatherNames.Kingdom(n.Kingdom).Full, StringComparison.Ordinal));
+                Game.MoveAtShot = Game.Shots + 2;
+            };
+            return this;
+        }
+    }
+
+    public static Trip NewTrip(FakeGame game, bool press = true)
+    {
+        Trip trip = null!;
+        trip = new Trip
+        {
+            Game = game,
+            Request = new GatherRequest
+            {
+                Kingdom = game.Kingdom, Spots = [], Room = new Dictionary<GatherKind, int>(),
+                WorldMark = game.Mark, WorldMark2 = game.Mark2, WorldMark3 = game.Mark3, InviteMark = game.InviteMark, Sprites = FakeGame.Sprites,
+                Emulator = game, Reader = game, Clock = new VirtualClock(default), Random = new SystemRandom(1), Say = _ => { }, Press = press,
+                TakeLock = () => null, NationLabels = FakeGame.Labels,
+            },
+        };
+        trip.Request = trip.Request with
+        {
+            Clock = trip.Clock,
+            StopRequested = () => trip.Stop,
+            Say = line =>
+            {
+                trip.Log.Add(line);
+                trip.OnLine?.Invoke(line);
+            },
+            TakeLock = () =>
+            {
+                trip.Taken++;
+                return new Held(() => trip.Released++);
+            },
+            OnStep = trip.Steps.Add,
+        };
+        return trip;
+    }
+
+    /// <summary>그 나라에서 캘 자리들 (재료도 그 칸에 놓는다).</summary>
+    public static GatherStop Stop(FakeGame game, int nation, params (int X, int Y)[] at)
+    {
+        var n = game.Row.Single(r => r.Kingdom.Id == nation);
+        var (english, korean) = nation switch { 11 => ("Bird Egg", "새알"), 12 => ("Oasis Star", "오아시스 별"), _ => ("Octopus", "문어") };
+        foreach (var spot in at) n.Nodes[spot] = (korean, 1);
+        return new GatherStop(n.Kingdom, [.. at.Select(s => new GatherTarget(GatherKind.Legendary, english, s.X, s.Y))], new Dictionary<GatherKind, int> { [GatherKind.Legendary] = 5 });
     }
 
     public static (GatherMover Mover, List<string> Log, VirtualClock Clock) Mover(FakeGame game, bool press = true, Func<bool>? stop = null)
@@ -140,6 +216,6 @@ internal static class Journey
             WorldMark = game.Mark, WorldMark2 = game.Mark2, WorldMark3 = game.Mark3, InviteMark = game.InviteMark,
             Press = press, StopRequested = stop ?? (() => false), Sprites = FakeGame.Sprites,
         };
-        return (new GatherMover(parts, [.. game.Row.Select(n => n.Kingdom)]), log, clock);
+        return (new GatherMover(parts, [.. game.Row.Select(n => n.Kingdom)], FakeGame.Labels), log, clock);
     }
 }
