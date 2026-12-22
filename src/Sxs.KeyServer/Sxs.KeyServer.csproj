@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Sxs.KeyServer</RootNamespace>
+    <AssemblyName>sxs-keys</AssemblyName>
+    <Description>
+      사용 키 서버: 앱이 켤 때 「이 키를 이 PC 에서 써도 되나요」 를 묻는 곳 (POST /v1/activate) · 자기야만 들어가는 키 관리 화면 (/admin).
+      비밀 값(서명 키 · DB 비밀번호 · 로그인 비밀)은 저장소에 없다 — 서버의 환경 파일에서 읽는다.
+    </Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+    <!-- OIDC 가 끌어오는 10.0.2 에 알려진 취약점 (GHSA-jhxf-6qff-p2jg) → 고친 판으로 올려 둔다 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sxs.Licensing\Sxs.Licensing.csproj" />
+    <InternalsVisibleTo Include="Sxs.Tests" />
+  </ItemGroup>
+
+</Project>

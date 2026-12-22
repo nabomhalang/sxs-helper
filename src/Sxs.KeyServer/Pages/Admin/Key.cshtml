@@ -1,0 +1,151 @@
+@page "/admin/keys/{id:long}"
+@model KeyModel
+@{
+  var d = Model.Detail!;
+  var k = d.View.Key;
+  ViewData["Title"] = k.Who;
+}
+
+<p><a class="back" href="/admin">← 키 목록</a></p>
+
+@if (Model.Done is { } done)
+{
+  <p class="note ok" role="status">@done</p>
+}
+
+<section class="card">
+  <div class="title-row">
+    <h1 class="clip" title="@k.Who">@k.Who</h1>
+    <span class="chip @Show.StatusClass(d.View.Status)">@Show.Status(d.View.Status)</span>
+  </div>
+  <dl class="facts">
+    <div><dt>키 끝</dt><dd class="mono">…@k.Tail</dd></div>
+    <div><dt>기한</dt><dd>@Show.Until(k.Until, Model.Now)@(k.Until is not null ? " · " + Show.Left(k.Until, Model.Now) : "")</dd></div>
+    <div><dt>PC</dt><dd>@d.View.ActiveDevices / @(k.MaxDevices)대</dd></div>
+    <div><dt>만든 때</dt><dd>@Show.When(k.Created, Model.Now)</dd></div>
+    @if (k.Revoked is { } revoked)
+    {
+      <div><dt>끊은 때</dt><dd>@Show.When(revoked, Model.Now)</dd></div>
+    }
+  </dl>
+  @if (k.Note.Length > 0)
+  {
+    <p class="muted note-text">@k.Note</p>
+  }
+</section>
+
+<section class="card">
+  <h2>기한</h2>
+  <form method="post" asp-page-handler="Extend" asp-route-id="@k.Id" class="chips-form">
+    <button type="submit" name="days" value="7" class="btn">+7일</button>
+    <button type="submit" name="days" value="30" class="btn">+30일</button>
+    <button type="submit" name="days" value="90" class="btn">+90일</button>
+    <button type="submit" name="days" value="365" class="btn">+1년</button>
+    <button type="submit" name="days" value="0" class="btn">기한 없음</button>
+  </form>
+  <p class="small muted">지금 기한(지났으면 오늘)부터 늘어나요. 앱은 다음에 서버에 물을 때(켤 때 · 6시간마다) 새 기한을 받아요.</p>
+</section>
+
+<section class="card">
+  <h2>PC 수</h2>
+  <form method="post" asp-page-handler="Max" asp-route-id="@k.Id" class="inline-form">
+    <select name="max" aria-label="PC 몇 대">
+      @for (int i = 1; i <= KeyDesk.MostDevices; i++)
+      {
+        if (i == k.MaxDevices) { <option value="@i" selected>@(i)대</option> }
+        else { <option value="@i">@(i)대</option> }
+      }
+    </select>
+    <button type="submit" class="btn">바꾸기</button>
+  </form>
+  <p class="small muted">줄이면 먼저 쓰기 시작한 PC 부터 남고, 나머지는 다음에 물을 때(켤 때 · 6시간마다)부터 못 받아요. 그 PC 의 앱은 돌던 매크로가 멈추면 키 화면으로 바뀌어요.</p>
+</section>
+
+<section class="card">
+  <h2>이 키를 쓴 PC</h2>
+  @if (d.Devices.Count == 0)
+  {
+    <p class="empty">아직 이 키로 연 PC 가 없어요.</p>
+  }
+  else
+  {
+    <ul class="devices">
+      @foreach (var pc in d.Devices)
+      {
+        bool counts = KeyDesk.Counts(pc, Model.Now);
+        <li class="device">
+          <div class="device-main">
+            <span class="mono">@Show.Device(pc.Device)</span>
+            <span>@Show.Platform(pc.Platform)@(pc.Version.Length > 0 ? " · " + pc.Version : "")</span>
+            @if (pc.Released is not null) { <span class="chip idle">풀어 줌</span> }
+            else if (!counts) { <span class="chip idle">14일 넘게 안 씀</span> }
+            else { <span class="chip ok">자리 차지</span> }
+          </div>
+          <div class="device-meta small muted">
+            처음 @Show.When(pc.FirstSeen, Model.Now) · 마지막 @Show.Ago(pc.LastSeen, Model.Now)
+          </div>
+          @if (counts)
+          {
+            <form method="post" asp-page-handler="Release" asp-route-id="@k.Id">
+              <input type="hidden" name="device" value="@pc.Device">
+              <button type="submit" class="btn small">자리 풀어 주기</button>
+            </form>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+@if (d.Attempts.Count > 0)
+{
+  <section class="card">
+    <h2>거절된 시도 <span class="muted small">14일 안</span></h2>
+    <p class="small muted">PC 수를 넘어서 다른 PC 에서 열려고 한 기록이에요. 많으면 키가 돌고 있을 수 있어요.</p>
+    <ul class="attempts">
+      @foreach (var a in d.Attempts)
+      {
+        <li><span>@Show.When(a.At, Model.Now)</span><span class="mono">@Show.Device(a.Device)</span><span>@Show.Platform(a.Platform)@(a.Version.Length > 0 ? " · " + a.Version : "")</span><span class="muted">@Show.Code(a.Code)</span></li>
+      }
+    </ul>
+  </section>
+}
+
+<section class="card">
+  <h2>이름 · 메모</h2>
+  <form method="post" asp-page-handler="Edit" asp-route-id="@k.Id" class="form">
+    <label class="field">
+      <span>누구에게</span>
+      <input asp-for="Who" maxlength="40" autocomplete="off">
+      <span asp-validation-for="Who" class="error"></span>
+    </label>
+    <label class="field">
+      <span>메모</span>
+      <input asp-for="Note" maxlength="200" autocomplete="off">
+      <span asp-validation-for="Note" class="error"></span>
+    </label>
+    <button type="submit" class="btn">저장</button>
+  </form>
+  <p class="small muted">이름은 그 사람 앱의 설정 › 키 에도 보여요 (다음에 서버에 물을 때부터).</p>
+</section>
+
+<section class="card">
+  @if (k.Revoked is null)
+  {
+    <details class="danger">
+      <summary>키 끊기</summary>
+      <p>끊으면 이 키로는 더 못 열어요. 지금 켜 둔 앱은 다음에 물을 때(6시간 안) 알게 되고, 돌던 매크로가 끝나면 막혀요.</p>
+      <form method="post" asp-page-handler="Revoke" asp-route-id="@k.Id">
+        <button type="submit" class="btn danger">끊기</button>
+      </form>
+    </details>
+  }
+  else
+  {
+    <h2>끊은 키예요</h2>
+    <p class="small muted">되살리면 이 키로 다시 열 수 있어요 (기한 · PC 수는 그대로).</p>
+    <form method="post" asp-page-handler="Restore" asp-route-id="@k.Id">
+      <button type="submit" class="btn">되살리기</button>
+    </form>
+  }
+</section>

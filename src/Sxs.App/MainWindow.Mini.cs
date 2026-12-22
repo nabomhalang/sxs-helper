@@ -27,7 +27,7 @@ public partial class MainWindow
         {
             if (WindowState == WindowState.Minimized)
             {
-                if (_miniAsked || _settings.Window.MiniOnMinimize) ShowMini();
+                if (!_locked && (_miniAsked || _settings.Window.MiniOnMinimize)) ShowMini();
                 _miniAsked = false;
             }
             else

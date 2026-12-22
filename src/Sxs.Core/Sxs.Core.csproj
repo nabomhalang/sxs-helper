@@ -14,4 +14,9 @@
     <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 사용 키 (키 서버와 같이 쓰는 부분) -->
+    <ProjectReference Include="..\Sxs.Licensing\Sxs.Licensing.csproj" />
+  </ItemGroup>
+
 </Project>

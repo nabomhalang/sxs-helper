@@ -247,6 +247,7 @@ public partial class MainWindow
 
     private void StartGather()
     {
+        if (KeyBlocks()) return;      // 키 화면으로 잠겨 있으면 (또는 키가 끊겨 지금 잠그면) 아무것도 켜지 않는다
         _gaConfirm = false;
         _gaLastFresh = false;
         if (_board.Kingdom is not { } kingdom) return;

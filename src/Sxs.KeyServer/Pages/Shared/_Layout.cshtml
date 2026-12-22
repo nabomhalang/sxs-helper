@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#18181B">
+  <meta name="robots" content="noindex, nofollow">
+  <title>@(ViewData["Title"] is string t ? t + " · " : "")도우미 키</title>
+  <link rel="stylesheet" href="~/admin.css" asp-append-version="true">
+  <script src="~/admin.js" asp-append-version="true" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/admin"><span class="dot" aria-hidden="true"></span>도우미 키</a>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+      <form method="post" asp-page="/Admin/Login" asp-page-handler="SignOut">
+        <button type="submit" class="btn ghost small">로그아웃</button>
+      </form>
+    }
+  </header>
+  <main class="wrap">
+    @RenderBody()
+  </main>
+</body>
+</html>

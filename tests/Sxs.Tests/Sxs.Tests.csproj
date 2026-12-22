@@ -9,6 +9,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <!-- 키 서버를 메모리 안에서 띄워 시험 (HTTP 까지) -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -19,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sxs.Core\Sxs.Core.csproj" />
+    <ProjectReference Include="..\..\src\Sxs.Licensing\Sxs.Licensing.csproj" />
+    <ProjectReference Include="..\..\src\Sxs.KeyServer\Sxs.KeyServer.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 

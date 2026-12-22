@@ -5,6 +5,7 @@ using Sxs.App.Updates;
 using Sxs.Core;
 using Sxs.Core.Gather;
 using Sxs.Core.Homework;
+using Sxs.Core.Licensing;
 using Sxs.Core.Maps;
 using Sxs.Core.People;
 using Sxs.Core.Run;
@@ -44,7 +45,10 @@ internal static class Program
         var people = new PeopleStore(AppPaths.PeopleDir);
         // 채팅 화면: 입력기 스위치 · 엔터로 보내기 (키보드 훅은 「엔터로 보내기」 를 켰을 때만 건다)
         using var chat = new WindowsChat();
-        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted, chat: chat, gather: new GatherSource(new GatherStore(AppPaths.GatherDir, new GatherWeb())));
+        // 사용 키: 받은 키가 있어야 창의 메뉴가 열린다 (업데이트는 키 없이도 된다)
+        var gate = KeyRuntime.Create(AppInfo.Version, "win");
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(), people, animate: true, bringToFront: restarted, chat: chat,
+            gather: new GatherSource(new GatherStore(AppPaths.GatherDir, new GatherWeb())), gate: gate);
         return app.Run(window);
     }
 

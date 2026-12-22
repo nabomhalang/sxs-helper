@@ -111,12 +111,16 @@ jobs:
       - name: 단추 점검 (묶은 앱 · 창 없이)
         run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper" --selftest | cut -c1-240'
 
+      - name: 키 화면 단추 점검 (묶은 앱 · 창 없이 · 가짜 키 서버)
+        run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper" --click-key | cut -c1-240'
+
       - name: 화면마다 그림 (폭 다섯)
         run: '"mac/build/소드 x 스태프 도우미.app/Contents/MacOS/SxsHelper" --render mac/build/shots | tail -3'
 
-      - name: 진짜로 켜 보기 (8초 동안 살아 있고 · 채팅 일꾼이 따라 켜지고 · 끄면 같이 꺼진다)
+      - name: 진짜로 켜 보기 (8초 동안 살아 있고 · 키가 없으니 키 화면 · 채팅 일꾼 · 작은 창이 안 켜진다)
         env:
           SXS_DATA_DIR: ${{ runner.temp }}/sxs-data
+          SXS_EXPECT_LOCKED: '1'
         run: |
           app="$PWD/mac/build/소드 x 스태프 도우미.app"
           "$app/Contents/MacOS/SxsHelper" > "$RUNNER_TEMP/app.log" 2>&1 &
@@ -132,7 +136,8 @@ jobs:
           swift mac/scripts/click-check.swift mac/build/shots || code=$?
           if [ "$code" = 5 ]; then kill "$pid"; echo "창 크기 · 작은 창이 기대대로 안 움직였어요"; exit 1; fi
           [ "$code" = 0 ] || echo "마우스로 못 눌러 봤어요"
-          pgrep -P "$pid" -fl sxs-mac-helper || { echo "채팅 일꾼이 안 켜졌어요"; exit 1; }
+          # 키가 없는 새 컴퓨터: 키를 넣기 전에는 채팅 일꾼(엔터 보기 · 한글 입력칸)을 켜지 않는다
+          if pgrep -P "$pid" -fl sxs-mac-helper; then kill "$pid"; echo "키 화면인데 채팅 일꾼이 켜졌어요"; exit 1; fi
           kill "$pid"
           sleep 3
           if pgrep -fl 'sxs-mac-helper --serve'; then echo "앱이 꺼졌는데 일꾼이 남았어요"; exit 1; fi
@@ -198,6 +203,11 @@ jobs:
           if (-not $velopack) { throw 'Sxs.App.csproj 에서 Velopack 버전을 못 찾았어요' }
           dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained "-p:Version=$version" -o publish
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # 내보내는 판에 CI 점검용 「--keyed-demo」(가짜 키 서버로 여는 길)가 들어가지 않았는지
+          $needle = [System.Text.Encoding]::Unicode.GetBytes('--keyed-demo')
+          $dll = [System.IO.File]::ReadAllBytes((Join-Path $PWD 'publish/SxsHelper.dll'))
+          $hex = [System.BitConverter]::ToString($dll).Replace('-', '')
+          if ($hex.Contains([System.BitConverter]::ToString($needle).Replace('-', ''))) { throw '내보내는 판에 --keyed-demo 가 들어 있어요 (SxsTestHost 로 만든 판)' }
           dotnet tool install -g vpk --version $velopack
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           vpk pack --packVersion $version --packDir publish --icon assets/app.ico --releaseNotes "release-notes/$version.md"
@@ -213,6 +223,8 @@ jobs:
           if ($p.ExitCode -ne 0) { Get-Content $out; throw "단추 점검 실패 ($($p.ExitCode))" }
           $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-accounts', '--out', $out -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content $out; throw "계정 단추 점검 실패 ($($p.ExitCode))" }
+          $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--click-key', '--out', $out -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $out; throw "키 화면 단추 점검 실패 ($($p.ExitCode))" }
           $p = Start-Process -FilePath publish/SxsHelper.exe -ArgumentList '--version', '--out', $out -Wait -PassThru
           Get-Content $out
           if (-not (Select-String -Path $out -SimpleMatch $env:TAG.TrimStart('v') -Quiet)) { throw '버전이 태그와 달라요' }

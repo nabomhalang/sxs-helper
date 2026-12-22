@@ -13,6 +13,12 @@
     <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- CI 의 진짜 키보드 점검(tests/Sxs.BarCheck)만 쓰는 판: SxsTestHost=true 로 만들면 「keyed-demo」 길이 들어간다.
+       가짜 키 서버로 연 창이라 내보내는 판(릴리스 · 시험판)은 이 값 없이 만든다 -->
+  <PropertyGroup Condition="'$(SxsTestHost)' == 'true'">
+    <DefineConstants>$(DefineConstants);SXS_TEST_HOST</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="..\Sxs.Core\Sxs.Core.csproj" />

@@ -194,5 +194,11 @@ internal sealed class NoChat(MacChatState? state = null, string problem = "") : 
     public void AskAccessibility() => Did("ax", State with { Asked = true });
     public void AskScreen() => Did("screen", State with { Asked = true });
     public Task<string> DiagnosticsAsync() => Task.FromResult("진단");
+
+    /// <summary>일꾼이 켜져 있는 셈인가 (키 화면 시험이 본다 · <see cref="Asked"/> 에는 안 적는다).</summary>
+    public bool Awake { get; private set; }
+
+    public void Wake() => Awake = true;
+    public void Sleep() => Awake = false;
     public void Dispose() { }
 }

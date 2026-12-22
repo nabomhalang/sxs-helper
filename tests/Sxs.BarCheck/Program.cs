@@ -30,7 +30,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        if (args.Length < 2) { Console.WriteLine("쓰는 법: HD-Player <SxsHelper.exe> <그림 폴더> [--unicode]"); return 2; }
+        if (args.Length < 2) { Console.WriteLine("쓰는 법: HD-Player <SxsHelper.exe> <그림 폴더> [--unicode] [--expect-locked]"); return 2; }
         _shots = Directory.CreateDirectory(args[1]).FullName;
         System.Windows.Forms.Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         _game = new Game();
@@ -44,7 +44,7 @@ internal static class Program
         };
         _game.Shown += (_, _) => new Thread(() =>
         {
-            try { Drive(args[0], args.Contains("--unicode")); }
+            try { Drive(args[0], args.Contains("--unicode"), args.Contains("--expect-locked")); }
             catch (Exception e) { Check("점검 자체", false, e.ToString()); Shot("error"); }
             Kill();
             Console.WriteLine(_failed == 0 ? "result ok" : $"result FAIL {_failed}");
@@ -82,16 +82,27 @@ internal static class Program
 
     // ───── 순서 ─────
 
-    private static void Drive(string exe, bool unicode)
+    /// <param name="locked">
+    /// 내보내는 판(키 없음)을 띄워서 잠겨 있는지만 본다. 아니면 CI 만 쓰는 판(<c>-p:SxsTestHost=true</c>)을
+    /// <c>--keyed-demo</c> 로 띄운다 — 가짜 키 서버로 연 진짜 창 · 진짜 채팅 · 가짜 매크로.
+    /// </param>
+    private static void Drive(string exe, bool unicode, bool locked)
     {
         string data = Path.Combine(Path.GetTempPath(), "sxs-bar-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(data);
-        File.WriteAllText(Path.Combine(data, "settings.json"), """{"checkUpdatesOnStart":false}""");
+        // 잠김을 볼 때는 한글 입력칸을 켜 둔 설정으로 — 키가 없어서 안 뜨는 것이지 꺼 둬서 안 뜨는 것이 아니게
+        File.WriteAllText(Path.Combine(data, "settings.json"), locked ? """{"checkUpdatesOnStart":false,"chat":{"koreanBar":true}}""" : """{"checkUpdatesOnStart":false}""");
         var start = new ProcessStartInfo(exe) { UseShellExecute = false };
+        if (!locked) start.ArgumentList.Add("--keyed-demo");
         start.Environment["SXS_DATA_DIR"] = data;
         _app = Process.Start(start)!;
         Check("앱 창이 뜸", Wait(20, () => { _app.Refresh(); return _app.MainWindowHandle != IntPtr.Zero; }));
         var root = AutomationElement.FromHandle(_app.MainWindowHandle);
+        if (locked)
+        {
+            LockedChecks(root);
+            return;
+        }
         ((SelectionItemPattern)Find(root, "NavChat").GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Wait(3, () => Text(root, "BarSub").Length > 0);
 
@@ -237,6 +248,18 @@ internal static class Program
     }
 
     // ───── 앱 들여다보기 ─────
+
+    /// <summary>키 없이 켠 내보내는 판: 키 화면만 보이고 메뉴가 잠기고, 켜 둔 한글 입력칸 단축키도 안 걸린다.</summary>
+    private static void LockedChecks(AutomationElement root)
+    {
+        Check("키 칸이 보임", Wait(5, () => !Find(root, "KeyBox").Current.IsOffscreen));
+        Check("메뉴가 잠김 (채팅)", !Find(root, "NavChat").Current.IsEnabled);
+        Check("메뉴가 잠김 (던전)", !Find(root, "NavDungeon").Current.IsEnabled);
+        Shot("locked");
+        FrontGame();
+        Check("맨 앞이 가짜 게임", FrontIsGame());
+        Check("한글 입력칸이 안 뜬다 (키 없음 · 스위치는 켜 둠)", !OpenBar());
+    }
 
     private static AutomationElement Find(AutomationElement root, string id)
     {

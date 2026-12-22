@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Sxs.Licensing</RootNamespace>
+    <Description>
+      사용 키 (앱 · 키 서버가 같이 쓴다): 키 모양 · 서버가 서명한 사용권 · 이 PC 를 가리키는 값 · 저장.
+      게임 코드와 따로 둔다 — 키 서버가 화면 읽기 같은 것을 끌고 들어오지 않게.
+    </Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sxs.Tests" />
+  </ItemGroup>
+
+</Project>

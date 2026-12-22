@@ -1,6 +1,7 @@
 // 켜져 있는 도우미 창을 진짜 마우스 신호로 눌러 보고 화면마다 한 장씩 남긴다 (CI 전용 · 에뮬레이터는 없는 컴퓨터).
 //   swift mac/scripts/click-check.swift <그림 폴더>
 // 보는 것: 왼쪽 메뉴가 눌리나 · 제목 줄과 겹치는 뒤로 단추가 눌리나 · 굴려지나 · 창 크기가 바뀌고 기억되나 · 작은 창이 맨 위에 뜨고 눌리나
+//   SXS_EXPECT_LOCKED=1 (키가 없는 새 컴퓨터): 메뉴는 잠겨 있어 그림만 남고 · 작은 창 단추가 없어야 한다
 // 끝낼 때: 0 = 됨 · 5 = 크기 · 작은 창이 기대와 다름 (손쉬운 사용이 없는 러너에서는 그림만 남기고 0)
 import AppKit
 
@@ -90,12 +91,14 @@ if let data = ProcessInfo.processInfo.environment["SXS_DATA_DIR"], let text = tr
     print("\(kept ? "" : "FAIL ")기억한 크기: \(text.split(separator: "\n").filter { $0.lowercased().contains("width") || $0.lowercased().contains("height") }.joined())")
     if !kept { failed += 1 }
 }
-// 제목 줄 오른쪽 위의 작은 창 단추
+// 제목 줄 오른쪽 위의 작은 창 단추 (키 화면에서는 단추가 없다 → 눌러도 큰 창 그대로)
+let locked = ProcessInfo.processInfo.environment["SXS_EXPECT_LOCKED"] == "1"
 if let now = big() {
     press(CGPoint(x: now.maxX - 7 - 4 - 10 - 14, y: now.minY + 7 + 8 + 14))
     usleep(1_000_000)
     shot("mini")
-    check("작은 창", small() != nil && big() == nil)
+    if locked { check("키 화면이라 작은 창 없음", small() == nil && big() != nil) }
+    else { check("작은 창", small() != nil && big() == nil) }
 }
 if let mini = small() {
     // 끌어서 옮기기 → 크게 열기

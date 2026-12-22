@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Sxs.Core;
 using Sxs.Core.Gather;
 using Sxs.Core.Homework;
+using Sxs.Core.Licensing;
 using Sxs.Core.Mac;
 using Sxs.Core.Maps;
 using Sxs.Core.People;
@@ -49,8 +50,12 @@ internal static class Program
         var flow = new UpdateFlow(new ReleaseUpdater(exit: () => Dispatcher.UIThread.Post(() => desktop.Shutdown()))) { IsBusy = () => host.Running };
         var people = new PeopleStore(AppPaths.PeopleDir);
         // 채팅: 맥 일꾼 (엔터 보기는 「엔터로 보내기」 를 켜고 손쉬운 사용을 허용했을 때만)
-        var chat = new MacChat(AppInfo.HelperFile);
-        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(AppInfo.DataDir), people, animate: true, chat: chat, gather: new GatherSource(new GatherStore(AppPaths.GatherDir, new GatherWeb())));
+        // 채팅 일꾼은 키가 풀린 뒤에 켠다 (창이 Wake 를 부른다)
+        var chat = new MacChat(AppInfo.HelperFile, start: false);
+        // 사용 키: 받은 키가 있어야 창의 메뉴가 열린다 (업데이트는 키 없이도 된다)
+        var gate = KeyRuntime.Create(AppInfo.Version, "mac");
+        var window = new MainWindow(store, store.Load(), flow, host, GameFiles.Load(AppInfo.DataDir), people, animate: true, chat: chat,
+            gather: new GatherSource(new GatherStore(AppPaths.GatherDir, new GatherWeb())), gate: gate);
         desktop.Exit += (_, _) =>
         {
             chat.Dispose();

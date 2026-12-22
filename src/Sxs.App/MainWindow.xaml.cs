@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Sxs.Core;
+using Sxs.Licensing;
 using Sxs.Core.Accounts;
 using Sxs.Core.Calc;
 using Sxs.Core.Chat;
@@ -58,7 +59,7 @@ public partial class MainWindow : Window
     /// <param name="bringToFront">켜지면서 다른 창들 앞으로 나온다 (업데이트 뒤 다시 켜질 때 — 안 그러면 다른 창 뒤에 깔려서 안 켜진 것처럼 보인다)</param>
     /// <param name="chat">채팅 화면이 윈도우에 닿는 곳 (없으면 아무것도 못 하는 것 — 창 없이 시험할 때)</param>
     internal MainWindow(SettingsStore store, AppSettings settings, UpdateFlow flow, MacroHost host, GameFiles files, PeopleStore people, bool animate, bool bringToFront = false,
-        IChatPlatform? chat = null, GatherSource? gather = null)
+        IChatPlatform? chat = null, GatherSource? gather = null, LicenseGate? gate = null)
     {
         _gather = gather;
         _store = store;
@@ -75,6 +76,8 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         KeepWordsTogether(this);
+        // 키 확인: 다른 무엇보다 먼저 잠글지 정한다 (채팅 단축키 · 작은 창이 잠긴 채로 켜지지 않게)
+        if (gate is not null) PrepareGate(gate);
 
         // ───── 업데이트 · 설정 화면 (무엇이 고장 나도 이쪽은 살아 있어야 한다) ─────
         VersionText.Text = flow.CurrentVersion;
@@ -179,6 +182,7 @@ public partial class MainWindow : Window
             {
                 Interlocked.Exchange(ref _macroQueued, 0);
                 RenderMacro();
+                KeyBlocks();        // 쓰는 중에 키가 끊겼으면 멈춘 지금 키 화면으로
             });
         };
 
@@ -186,6 +190,7 @@ public partial class MainWindow : Window
         InitMini();
         Closing += (_, _) => KeepPlace();
 
+        _built = true;
         ShowPage();
         RenderUpdate();
         RenderMacro();
@@ -391,6 +396,7 @@ public partial class MainWindow : Window
 
     private void ShowPage()
     {
+        if (ShowKeyPage()) return;
         bool settings = NavSettings.IsChecked == true, map = NavMap.IsChecked == true, homework = NavHomework.IsChecked == true, chat = NavChat.IsChecked == true, calc = NavCalc.IsChecked == true;
         if (settings || map || homework || chat || calc) _blackOpen = false;        // 다른 메뉴로 가면 블랙리스트 화면은 닫힌다
         bool dungeon = !settings && !map && !homework && !chat && !calc;
@@ -417,11 +423,18 @@ public partial class MainWindow : Window
 
     private void UpdateHeader()
     {
+        if (_locked)
+        {
+            PageTitle.Text = "키";
+            SubTitle.Text = KeyHeader;
+            SubTitle.ToolTip = KeyHeader;
+            return;
+        }
         string sub;
         if (NavSettings.IsChecked == true)
         {
             PageTitle.Text = "설정";
-            sub = "계정 · 업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기";
+            sub = (KeySettings.Visibility == Visibility.Visible ? "키 · " : "") + "계정 · 업데이트 · 에뮬레이터 · 저장 위치 · 옛 판에서 가져오기";
         }
         else if (NavHomework.IsChecked == true)
         {
@@ -706,6 +719,7 @@ public partial class MainWindow : Window
             _host.Stop();
             return;
         }
+        if (KeyBlocks()) return;      // 키 화면으로 잠겨 있으면 (또는 키가 끊겨 지금 잠그면) 켜지 않는다 (작은 창 단추로도)
         if (_checking || _files.Data is null) return;
         if (Picked(DungeonGrid) is null || Picked(DiffGrid) is null)
         {
