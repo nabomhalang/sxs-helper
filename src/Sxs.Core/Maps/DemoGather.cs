@@ -14,7 +14,7 @@ public sealed class DemoGather : IGatherWeb
         (11, "Verdantglade", ["Potato", "Rounberry", "Bird Egg"]), (12, "Cinder Ridge", ["Prickle Pear", "Chestnut", "Oasis Star"]),
         (13, "Aqualis", ["Aqua Dancer", "Petal Fish", "Octopus"]), (14, "Loong Haven", ["Beans", "Bamboo Shoot", "Bigclaw Crab"]),
         (17, "Aethyris", ["Orchid Spore", "Cloud Conch", "Solberry"]), (19, "Harpadia", ["Pumpkin", "Bounceberry", "Crystal Pineapple"]),
-        (21, "Ignis", ["Dragon Fruit", "Frozen Shrimp", "Cryo Berry"]),
+        (21, "Ignis", ["Dragon Fruit", "Frozen Shrimp", "Cryo Berry"]), (23, "Aeperis", ["Azurite Blueberry", "Obsidian Sea Cucumber", "Pink Diamond Fruit"]),
     ];
 
     private static readonly string[] Numerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
@@ -36,7 +36,7 @@ public sealed class DemoGather : IGatherWeb
         ("gather-leave-down", "dungeon", ["state=Failed"]),
         ("gather-again-down", "map", ["state=Failed"]),
         ("gather-up", "site:up", ["state=Failed"]),
-        ("gather-retry", "map-reload", ["state=Ready cover=[]", "kingdoms=7 head=[숲의 나라 · 채집 자리 84곳] whole=False layers=[Rare+,Epic+,Legendary+,Refined+]", "foot=[자료: Purrwikimania · ", "reload=True"]),
+        ("gather-retry", "map-reload", ["state=Ready cover=[]", "kingdoms=8 head=[숲의 나라 · 채집 자리 84곳] whole=False layers=[Rare+,Epic+,Legendary+,Refined+]", "foot=[자료: Purrwikimania · ", "reload=True"]),
         ("gather-kingdom", "gather:kingdom:14", ["head=[비늘의 나라 · 채집 자리 114곳]", "layers=[Gem+,Rare+,Epic+,Legendary+,Refined+]", "saved=14/ "]),
         ("gather-layer-off", "gather:layer:refined", ["채집 자리 98곳]", "Refined-]", "saved=14/refined "]),
         ("gather-layer-off2", "gather:layer:gem", ["채집 자리 68곳]", "layers=[Gem-,", "saved=14/gem,refined "]),
@@ -49,10 +49,10 @@ public sealed class DemoGather : IGatherWeb
         ("gather-on", "gather:layer:epic", ["채집 자리 22곳]", "saved=14/gem,rare,legendary,refined "]),
         ("gather-other", "gather:kingdom:21", ["head=[이그니스 · 채집 자리 22곳]", "layers=[Gem-,Rare-,Epic+,Legendary-,Refined-]", "saved=21/"]),
         ("gather-down-again", "site:down", ["state=Ready"]),
-        ("gather-reload-down", "map-reload", ["state=Failed cover=[]", "kingdoms=7 head=[이그니스 · 채집 자리 22곳]", "foot=[자료: Purrwikimania · 이번엔 못 받아서 전에 받은 지도예요]"]),
+        ("gather-reload-down", "map-reload", ["state=Failed cover=[]", "kingdoms=8 head=[이그니스 · 채집 자리 22곳]", "foot=[자료: Purrwikimania · 이번엔 못 받아서 전에 받은 지도예요]"]),
         ("gather-browse", "map-browse", []),
         ("gather-tab", "map-screens", ["site=False screens=True", "kingdoms=0"]),
-        ("gather-tab-back", "map-site", ["site=True screens=False", "kingdoms=7 head=[이그니스"]),
+        ("gather-tab-back", "map-site", ["site=True screens=False", "kingdoms=8 head=[이그니스"]),
         ("gather-up-again", "site:up", []),
     ];
 

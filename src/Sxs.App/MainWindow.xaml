@@ -845,7 +845,7 @@
               </Border>
               <!-- 왕국 고르기 (지도를 받은 뒤 코드가 채운다) -->
               <Border x:Name="GatherKingdomBox" Style="{StaticResource SegBox}" HorizontalAlignment="Right">
-                <StackPanel x:Name="GatherKingdoms" Orientation="Horizontal"/>
+                <WrapPanel x:Name="GatherKingdoms"/>
               </Border>
 
               <!-- 채집 지도: 왼쪽 = 지도(끌기 · 휠) / 오른쪽 = 재료 켜고 끄기 · 구역 -->

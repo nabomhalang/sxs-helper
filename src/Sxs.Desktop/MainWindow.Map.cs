@@ -87,7 +87,7 @@ public partial class MainWindow
             foreach (var kingdom in atlas.Kingdoms)
             {
                 var (name, full) = GatherNames.Kingdom(kingdom);
-                var pick = new RadioButton { GroupName = "kingdom", Content = name, Tag = kingdom.Id, Theme = Th("Seg"), Padding = new Thickness(10, 0) };
+                var pick = new RadioButton { GroupName = "kingdom", Content = name, Tag = kingdom.Id, Theme = Th("Seg"), Padding = new Thickness(8, 0) };
                 Tip(pick, full);
                 AutomationProperties.SetName(pick, full);
                 pick.OnChecked(() => ShowKingdom(kingdom));

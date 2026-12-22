@@ -16,6 +16,7 @@ public static class GatherNames
         17 => ("바람", "바람의 나라"),
         19 => ("하파디", "하파디"),
         21 => ("이그니스", "이그니스"),
+        23 => ("에페리스", "에페리스"),        // 12-23 에 지도 자료에 생긴 나라 (Aeperis) — 한국 서버 이름을 아직 몰라 소리 나는 대로. 그래서 화면에서 읽는 이름(KnownKingdoms)에는 안 넣는다
         _ => (kingdom.Name, kingdom.Name),
     };
 
@@ -100,5 +101,8 @@ public static class GatherNames
         ["Dragon Fruit"] = "용과", ["Succulent Dragon Fruit"] = "즙 많은 용과",
         ["Frozen Shrimp"] = "얼음 새우", ["Deep-Frozen Shrimp"] = "꽁꽁 언 새우",
         ["Cryo Berry"] = "크라이오 베리", ["Azure Cryo Berry"] = "푸른 크라이오 베리",
+        ["Azurite Blueberry"] = "아주라이트 블루베리", ["Sweet Azurite Blueberry"] = "달콤한 아주라이트 블루베리",
+        ["Obsidian Sea Cucumber"] = "흑요석 해삼", ["Premium Obsidian Sea Cucumber"] = "최상급 흑요석 해삼",
+        ["Pink Diamond Fruit"] = "핑크 다이아 열매", ["Radiant Pink Diamond Fruit"] = "찬란한 핑크 다이아 열매",
     };
 }
