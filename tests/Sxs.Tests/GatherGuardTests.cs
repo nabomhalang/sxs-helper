@@ -1078,6 +1078,10 @@ public sealed class GatherGuardTests
             var sprite = NodeSprite.Of(sprites, item);
             Assert.True(sprite is { Width: 88, Height: 88, Points: > 1000 }, $"{item}: {sprite?.Points}");
         }
+        // 빛을 맞춰 보는 그림(갑각밤)도 자료 폴더에 있고, 그 그림은 빛을 맞춰 보는 데만 쓴다
+        foreach (string item in NodeSprite.LightCheck)
+            Assert.True(NodeSprite.Of(sprites, item) is { Width: 88, Height: 88, Points: > 1000, ChecksLight: true } && !NodeSprite.Verified.Contains(item), item);
+        Assert.False(NodeSprite.Of(sprites, "Potato")!.ChecksLight);
         // 가장 귀한 등급(세 나라)은 다 그림이 있다 — 빛만으로는 새알 · 문어를 못 알아본다 (12-21 · 12-22 실제 게임)
         foreach (string item in new[] { "Bird Egg", "Oasis Star", "Octopus" })
             Assert.True(NodeSprite.Verified.Contains(item) && NodeSprite.Of(sprites, item) is not null, item);
@@ -1274,6 +1278,54 @@ public sealed class GatherGuardTests
         Assert.Equal(["블루베리x3", "두두베리x2"], result.Got.Select(g => $"{g.Item}x{g.Count}"));
         Assert.Contains(log, l => l.Contains("이름이 달라서 이 등급의 수에는 안 넣어요", StringComparison.Ordinal));
         Assert.True(GatherRunner.SameItem("두두베리", "두두베리") && GatherRunner.SameItem("통통한두두베리", "통통한 두두베리") && !GatherRunner.SameItem("벼", "감자") && !GatherRunner.SameItem("", "감자"));
+    }
+
+    [Fact]
+    public async Task 띠의_받침만_잘못_읽은_이름은_그_자리의_재료로_센다()
+    {
+        // 12-22 실제 게임 (바위의 나라): 갑각밤을 캤는데 띠를 「가가밤」 으로 읽어서, 다른 재료로 치고 남은 수를 안 줄였다 · 끝 글에도 「가가밤 2개」.
+        // 옆에서 캔 다른 재료(그날은 사막 장미 「로즈로즈」 · 여기선 파란 빛이 돌게 지어낸 「로즈베리」)는 그대로 다른 재료다.
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false };
+        game.Nodes[(61, 100)] = ("로즈베리", 4);
+        game.Nodes[(70, 104)] = ("둗두베리", 2);         // 두두베리를 받침이 붙게 읽음
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Berry(60, 100), Berry(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Epic] = 1 });
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2 }, string.Join("\n", log));
+        Assert.True(result.Got.Select(g => $"{g.Item}x{g.Count}").SequenceEqual(["로즈베리x4", "두두베리x2"]), string.Join("\n", log));
+        Assert.Contains(log, l => l.Contains("캤어요: 두두베리 x2 (이 등급 남은 수 0 · 띠는 「둗두베리」 로 읽힘)", StringComparison.Ordinal));
+        Assert.Contains(log, l => l.Contains("캤어요: 로즈베리 x4 — 이 자리의 재료(두두베리)와 이름이 달라서", StringComparison.Ordinal));
+
+        Assert.True(GatherRunner.SameItem("가가밤", "갑각밤"));
+        Assert.True(GatherRunner.Misread("가 가밤", "갑각밤"));
+        Assert.False(GatherRunner.SameItem("로즈로즈", "갑각밤"));
+        Assert.False(GatherRunner.SameItem("가지밤", "갑각밤"));        // 가운뎃소리가 다르면 다른 것
+        Assert.False(GatherRunner.SameItem("가시열매", "선인장 열매"));
+        Assert.False(GatherRunner.SameItem("꽃잎어", "꽃잎 물고기"));
+        Assert.False(GatherRunner.Misread("갑각밤", "갑각밤"));         // 똑같으면 잘못 읽은 것이 아니다
+        Assert.False(GatherRunner.Misread("가", "각"));                  // 한 글자는 안 본다
+        Assert.False(GatherRunner.Misread("AB", "AC"));                 // 한글이 없으면 안 본다
+    }
+
+    private static GatherTarget Nut(int x, int y) => new(GatherKind.Epic, "Chestnut", x, y);
+
+    [Fact]
+    public async Task 갑각밤은_파란_빛_아래가_갑각밤_그림일_때만_누른다()
+    {
+        // 12-22 실제 게임 (바위의 나라): 갑각밤 자리 옆에 같은 파란 빛이 도는 사막 장미(「로즈로즈」 · 지도 자료에 없다)가 있어서 그것을 캤다.
+        // 갑각밤의 그림은 빛을 맞춰 보는 데만 쓴다 — 빛이 없는 곳에서 그림만으로는 찾지 않는다 (갈색 바위에도 걸린다).
+        var game = new GatherRunnerTests.FakeGame(GatherRunnerTests.Kingdom((60, 100), (70, 104)), hero: (60, 104)) { RefuseFirst = false };
+        game.Nodes[(61, 100)] = ("로즈로즈", 4);
+        game.Nodes[(70, 104)] = ("갑각밤", 2);
+        var wrap = new Wrap(game);
+        var (runner, log) = Runner(game, wrap);
+        var result = await runner.RunAsync([Nut(60, 100), Nut(70, 104)], new Dictionary<GatherKind, int> { [GatherKind.Epic] = 2 });
+        Assert.True(result is { End: GatherEnd.Done, Visited: 2, Empty: 1 }, string.Join("\n", log));
+        Assert.True(result.Got.Select(g => $"{g.Item}x{g.Count}").SequenceEqual(["갑각밤x2"]), string.Join("\n", log));
+        Assert.Contains(log, l => l.Contains("빛은 보였는데 갑각밤 그림과", StringComparison.Ordinal));
+        Assert.Contains(log, l => l.Contains("그림 100%", StringComparison.Ordinal));
+        Assert.Equal(("로즈로즈", 4), game.Nodes[(61, 100)]);         // 장미는 그대로
+        Assert.True(NodeSprite.LightCheck.Contains("Chestnut") && !NodeSprite.Verified.Contains("Chestnut"));
     }
 
     private static GatherTarget Solberry(int x, int y) => new(GatherKind.Epic, "Solberry", x, y);
