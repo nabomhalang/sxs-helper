@@ -62,9 +62,16 @@ function Get-PartText([string]$Id) {
 }
 
 # 창에 보이는 지금 버전. 0.1.0 부터는 「설정」 화면에 있어서, 안 보이면 왼쪽 메뉴의 「설정」 을 눌러 연다
+# 0.12.0 부터는 키가 없으면 키 화면으로 잠겨서 설정 화면이 안 열린다 → 위의 「…버전으로 업데이트했어요」 알림에서 읽는다
 function Get-ShownVersion {
     $text = Get-PartText 'VersionText'
     if ($text) { return $text }
+    $key = Find-Part 'KeyBox'
+    if ($key -and -not $key.Current.IsOffscreen) {
+        $banner = Get-PartText 'UpdatedText'
+        if ($banner -match '(\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?)') { return $Matches[1] }
+        return $null
+    }
     $nav = Find-Part 'NavSettings'
     if (-not $nav) { return $null }
     try { $nav.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch { return $null }
@@ -132,6 +139,13 @@ $banner = Get-PartText 'UpdatedText'
 "다시 켜진 뒤: 버전 $(Get-ShownVersion) · 알림 '$banner' · 상태 '$(Get-PartText 'StatusText')'"
 if (-not $banner -or $banner -notlike "*$latest*") { throw '「업데이트했어요」 알림이 안 보여요' }
 if (Find-Part 'SheetMeta') { throw '업데이트한 뒤에도 알림 창이 떠 있어요' }
+# 키가 있는 판(0.12.0 부터)은 키 없이 켜면 키 화면으로 잠겨 있어야 한다
+$keyBox = Find-Part 'KeyBox'
+if ($keyBox -and -not $keyBox.Current.IsOffscreen) {
+    $nav = Find-Part 'NavDungeon'
+    "키 화면으로 잠김 · 메뉴 $(if ($nav -and -not $nav.Current.IsEnabled) { '잠김' } else { '열림' })"
+    if ($nav -and $nav.Current.IsEnabled) { throw '키 화면인데 메뉴가 열려 있어요' }
+}
 
 # 6. 설정 파일이 남아 있고, 새 버전을 적어 뒀다
 $settingsFile = Join-Path $env:APPDATA 'SxsHelper\settings.json'
