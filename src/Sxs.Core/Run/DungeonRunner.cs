@@ -52,14 +52,15 @@ public sealed class DungeonRunner
     /// <summary>
     /// 매크로를 만든다 — 만드는 길은 이것 하나다.
     /// 「보상 수령」 화면 줄은 **옵션을 켰고 확인 창을 읽을 수 있을 때만** 화면 표에 넣는다:
-    /// 읽을 수 없으면 눌러 놓고 확인 창에서 막히므로, 옵션을 끈 것으로 돈다 (그 화면은 모르는 화면 — 아무것도 안 누른다).
+    /// 읽을 수 없으면 눌러 놓고 확인 창에서 막히므로 그 화면에서 기다린다 (모르는 화면 — 아무것도 안 누른다 · 받으려던 보상을 말없이 건너뛰지 않는다).
+    /// 옵션을 끄면 보상을 받지 않고 나가는 줄(「skip」)을 넣는다 — 보상 수령 횟수를 안 쓰고 계속 돈다.
     /// </summary>
     public static DungeonRunner Create(GameData data, string dungeonId, string difficultyId, RunOptions options, RunParts parts)
     {
         bool claim = options.ClaimReward && parts.ClaimConfirm is not null;
         string why = "";
         if (options.ClaimReward && !claim) why = parts.ClaimConfirmProblem.Length > 0 ? parts.ClaimConfirmProblem : "Windows 글자 읽기를 켜지 못했어요";
-        var table = data.Table(dungeonId, difficultyId, claim ? ["claim"] : []);
+        var table = data.Table(dungeonId, difficultyId, claim ? ["claim"] : options.ClaimReward ? [] : ["skip"]);
         var thumbOff = data.Picture(Path.Combine(data.Root, "ref", "thumb_off.png"), "ref/thumb_off.png");
         return new DungeonRunner(table, options, parts, thumbOff, claim, why);
     }
@@ -99,6 +100,45 @@ public sealed class DungeonRunner
         Math.Abs(a.X0 - b.X0) <= tol && Math.Abs(a.Y0 - b.Y0) <= tol && Math.Abs(a.X1 - b.X1) <= tol && Math.Abs(a.Y1 - b.Y1) <= tol;
 
     /// <summary>
+    /// 결과 화면에서 「나가기」 를 누른 바로 뒤: 「일일 던전 보상을 수령하지 않았어요. 던전에서 나가시겠어요?」 창(<see cref="LeaveRules"/>)을
+    /// <see cref="LeaveRules.LookSec"/> 초 안에서 찾아 다 뜬 뒤(두 번 봐서 「확인」 이 같은 자리)에 「확인」 을 누른다.
+    /// 창이 안 보이면 그냥 넘어간다 (다음 화면은 늘 하던 대로 본다). 「확인」 을 두 번 눌러도 그대로면 false — 멈춘다.
+    /// </summary>
+    private async Task<bool> ConfirmLeave(Action<string> status, CancellationToken ct)
+    {
+        await Sleep(LogNormal(900, 0.3, 600, 1600), ct);
+        var until = _clock.Now.AddSeconds(LeaveRules.LookSec);
+        int taps = 0;
+        while (_clock.Now < until)
+        {
+            if (await Capture(ct) is not { } frame) { await Sleep(500, ct); continue; }
+            if (LeaveRules.Find(frame) is not { } first)
+            {
+                if (taps > 0) return true;                      // 눌렀더니 창이 사라졌다
+                if (_table.Find(frame) is { } known && known.Row.Name != "result_skip") break;     // 창 없이 다음 화면으로 갔다
+                await Sleep(Uniform(400, 700), ct);
+                continue;
+            }
+            status("leave_confirm");
+            if (taps >= 2)
+            {
+                Log("나가기 확인 창에서 「확인」을 2번 눌러도 그대로라 멈춰요");
+                return false;
+            }
+            await Sleep(LogNormal(420, 0.3, 300, 900), ct);
+            var settled = await Capture(ct) is { } again ? LeaveRules.Find(again) : null;
+            if (settled is null || !SameBox(first.Ok, settled.Ok)) continue;
+            string how = await Tap(settled.Tap, ct);
+            taps++;
+            Log($"  확인 창 (보상을 받지 않고 나가기) → 확인 ({how})");
+            until = _clock.Now.AddSeconds(LeaveRules.LookSec);
+            await Sleep(Uniform(1500, 2400), ct);
+        }
+        if (taps == 0) Log("  나가기를 눌렀는데 「보상을 수령하지 않았어요」 확인 창은 안 보였어요");
+        return true;
+    }
+
+    /// <summary>
     /// 결과 화면에 노란 「보상 수령」 이 남아 있는가. 옵션이 꺼져 있을 때 기록에 한 줄 알려 주는 데만 쓴다 — 누르지 않는다.
     /// 글자 읽기와 상관없이 그림만 본다.
     /// </summary>
@@ -133,7 +173,7 @@ public sealed class DungeonRunner
         if (o.NoBlacklist) limits.Add("블랙리스트 끔");
         else if (blackCount > 0) limits.Add($"블랙리스트 {blackCount}명");
         Log("시작해요 (" + string.Join(" · ", limits) + ")");
-        if (ClaimOffWhy.Length > 0) Log($"  ({ClaimOffWhy} · 확인 창을 읽을 수 없어서 「결과에서 보상 받기」는 끄고 돌아요)");
+        if (ClaimOffWhy.Length > 0) Log($"  ({ClaimOffWhy} · 확인 창을 읽을 수 없어서 「보상 수령」 이 남은 결과 화면에서는 누르지 않고 기다려요)");
         if (!o.NoBlacklist && _parts.People is { ReaderProblem.Length: > 0 } book) Log($"  ({book.ReaderProblem} · 블랙리스트는 이름 그림으로만 맞춰요)");
 
         var started = _clock.Now;
@@ -268,7 +308,7 @@ public sealed class DungeonRunner
                 if (seen is null)
                 {
                     if (claimAt is { } pressed && (_clock.Now - pressed).TotalSeconds <= ClaimConfirmSec) confirm = _parts.ClaimConfirm?.Find(frame);
-                    else if (!_claimReward && !claimHint) claimLeft = ClaimLeft(frame);
+                    else if (!_claimReward && o.ClaimReward && !claimHint) claimLeft = ClaimLeft(frame);
                 }
                 // 던전 흐름 밖 화면이면 지도에서 이름만 찾는다 (누르지 않음)
                 var atlasScreen = seen is null ? _parts.Atlas?.Find(frame) : null;
@@ -336,7 +376,7 @@ public sealed class DungeonRunner
                     if (claimLeft)
                     {
                         claimHint = true;
-                        Log("결과 화면에 「보상 수령」이 남아 있어요 · 「결과에서 보상 받기」가 꺼져 있어서 누르지 않아요 (직접 받고 나가 주세요)");
+                        Log("결과 화면에 「보상 수령」이 남아 있어요 · 확인 창을 읽을 수 없어서 누르지 않아요 (직접 받고 나가 주세요)");
                     }
                     if ((_clock.Now - lastKnown).TotalMinutes >= o.IdleLimitMin)
                     {
@@ -647,6 +687,8 @@ public sealed class DungeonRunner
                 await Tap(Must(table.TapBox(aim), row, "누를"), ct);
                 lastTap = row.Name;
                 if (row.Do == "dungeon") navTaps = 0;
+                // 보상 수령이 남은 채로 「나가기」 를 누르면 「보상을 수령하지 않았어요. 나가시겠어요?」 창이 뜬다 — 이 탭 바로 뒤에만 찾아 「확인」
+                if (row.Name == "result_skip" && !await ConfirmLeave(s => Status(s), ct)) break;
                 if (row.Do == "result" && repeat == 1)
                 {
                     cycles++;

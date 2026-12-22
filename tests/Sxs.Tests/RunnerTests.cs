@@ -283,32 +283,125 @@ public class DungeonRunnerTests
     // ---------- 보상 수령 ----------
 
     [Fact]
-    public async Task 보상_수령은_꺼져_있으면_아무것도_누르지_않고_한_번만_알려_준다()
+    public async Task 보상_수령을_끄면_받지_않고_나가기를_누른다()
     {
-        var rig = new Rig { MaxCaptures = 40 };
+        // 12-22 자기야: 끄면 기다리지 말고 그냥 나가서 다시 돌기 — 일일 보상 수령 횟수를 안 쓰고 계속 반복
+        var rig = new Rig { MaxCaptures = 6 };
         rig.Emulator.Now = ResultClaim;
+        var runner = rig.Build(new RunOptions());
+
+        Assert.False(runner.ClaimReward);
+        Assert.Contains(runner.Table.Rows, r => r.Name == "result_skip");
+        await runner.RunAsync();
+
+        Assert.NotEmpty(rig.Emulator.Presses);
+        Assert.All(rig.Emulator.Presses, p => Assert.True(In(new Box(28, 1492, 150, 1552), p) && !In(Claim, p), $"{p}"));
+        Assert.Contains("결과 화면 (보상은 안 받음) → 나가기", rig.Said);
+        Assert.DoesNotContain(rig.Said, l => l.StartsWith("결과 화면에 「보상 수령」이 남아 있어요", StringComparison.Ordinal));
+        Assert.Contains(rig.Log.Statuses, s => s.State == "result_skip");
+    }
+
+    private static readonly Box LeaveOk = new(468, 884, 764, 958);
+
+    [Fact]
+    public async Task 보상을_안_받고_나가면_뜨는_확인_창에서_확인을_누르고_바퀴를_센다()
+    {
+        // 12-22 자기야가 보내 준 창: 「일일 던전 보상을 수령하지 않았어요. 던전에서 나가시겠어요?」 (취소 · 확인)
+        var popup = LeaveRulesTests.Popup();
+        var rig = new Rig();
+        var e = rig.Emulator;
+        e.Now = ResultClaim;
+        e.OnPress = (x, y) =>
+        {
+            if (ReferenceEquals(e.Now, ResultClaim) && In(Back, (x, y))) e.Now = popup;
+            else if (ReferenceEquals(e.Now, popup) && In(LeaveOk, (x, y))) e.Now = List;
+        };
+
+        await rig.Run(new RunOptions { MaxCycles = 1 });
+
+        Assert.Equal(
+            [
+                "시작해요 (LD플레이어 · 해신궁 유적 · 어려움 · 최대 1바퀴)",
+                "결과 화면 (보상은 안 받음) → 나가기",
+                "  따봉 줄 사람이 없어요",
+                "  확인 창 (보상을 받지 않고 나가기) → 확인 (@)",
+                "한 바퀴 끝 · 1번째",
+                "정한 횟수를 채워서 멈춰요",
+            ],
+            rig.Said);
+        Assert.Equal(2, e.Presses.Count);
+        Assert.True(In(Back, e.Presses[0]) && In(LeaveOk, e.Presses[1]) && !e.Presses.Any(p => In(Claim, p)));
+        Assert.Same(List, e.Now);       // 정한 횟수로 멈춰도 창은 닫고 멈춘다
+        Assert.Contains(rig.Log.Statuses, s => s.State == "leave_confirm");
+    }
+
+    [Fact]
+    public async Task 나가기_확인_창에서_확인을_두_번_눌러도_그대로면_멈춘다()
+    {
+        var popup = LeaveRulesTests.Popup();
+        var rig = new Rig();
+        var e = rig.Emulator;
+        e.Now = ResultClaim;
+        e.OnPress = (x, y) =>
+        {
+            if (ReferenceEquals(e.Now, ResultClaim) && In(Back, (x, y))) e.Now = popup;
+        };
+
+        await rig.Run();
+
+        Assert.Equal(3, e.Presses.Count);
+        Assert.True(In(Back, e.Presses[0]) && In(LeaveOk, e.Presses[1]) && In(LeaveOk, e.Presses[2]));
+        Assert.Equal("나가기 확인 창에서 「확인」을 2번 눌러도 그대로라 멈춰요", rig.Said[^1]);
+    }
+
+    [Fact]
+    public async Task 나가기_확인_창은_매크로가_나가기를_누른_뒤에만_누른다()
+    {
+        // 같은 꼴의 창(게임 종료 · 루나 기부 …)을 잘못 누르지 않게 — 처음부터 떠 있는 창은 모르는 화면이다
+        var rig = new Rig { MaxCaptures = 30 };
+        rig.Emulator.Now = LeaveRulesTests.Popup();
 
         await rig.Run();
 
         Assert.Empty(rig.Emulator.Presses);
-        Assert.Single(rig.Said, l => l.StartsWith("결과 화면에 「보상 수령」이 남아 있어요", StringComparison.Ordinal));
-        Assert.All(rig.Log.Statuses.Skip(1).SkipLast(1), s => Assert.Equal("unknown", s.State));
+        Assert.DoesNotContain(rig.Log.Statuses, s => s.State == "leave_confirm");
     }
 
     [Fact]
-    public async Task 보상_수령을_켜도_확인_창을_읽을_수_없으면_끈_것으로_돈다()
+    public async Task 나가기를_눌렀는데_확인_창_없이_넘어가면_그대로_이어_간다()
     {
+        var rig = new Rig();
+        var e = rig.Emulator;
+        e.Now = ResultClaim;
+        e.OnPress = (x, y) =>
+        {
+            if (ReferenceEquals(e.Now, ResultClaim) && In(Back, (x, y))) e.Now = List;
+        };
+
+        await rig.Run(new RunOptions { MaxCycles = 1 });
+
+        Assert.Single(e.Presses);
+        Assert.Contains("  나가기를 눌렀는데 「보상을 수령하지 않았어요」 확인 창은 안 보였어요", rig.Said);
+        Assert.Equal("정한 횟수를 채워서 멈춰요", rig.Said[^1]);
+    }
+
+    [Fact]
+    public async Task 보상_수령을_켰는데_확인_창을_읽을_수_없으면_나가지_않고_기다린다()
+    {
+        // 받으려고 켠 사람의 보상을 말없이 건너뛰지 않는다 — 누르지 않고 한 번만 알려 준다
         var rig = new Rig { MaxCaptures = 40 };
         rig.Emulator.Now = ResultClaim;
         var runner = rig.Build(new RunOptions { ClaimReward = true });
 
         Assert.False(runner.ClaimReward);
-        Assert.DoesNotContain(runner.Table.Rows, r => r.Do == "claim");
+        Assert.DoesNotContain(runner.Table.Rows, r => r.Do == "claim" || r.Name == "result_skip");
         await runner.RunAsync();
 
         Assert.Empty(rig.Emulator.Presses);
         Assert.Equal("시작해요 (LD플레이어 · 해신궁 유적 · 어려움 · 제한 없음)", rig.Said[0]);
-        Assert.Equal("  (Windows 글자 읽기를 켜지 못했어요 · 확인 창을 읽을 수 없어서 「결과에서 보상 받기」는 끄고 돌아요)", rig.Said[1]);
+        Assert.Equal("  (Windows 글자 읽기를 켜지 못했어요 · 확인 창을 읽을 수 없어서 「보상 수령」 이 남은 결과 화면에서는 누르지 않고 기다려요)", rig.Said[1]);
+        Assert.Single(rig.Said, l => l.StartsWith("결과 화면에 「보상 수령」이 남아 있어요 · 확인 창을 읽을 수 없어서", StringComparison.Ordinal));
+        Assert.All(rig.Log.Statuses.Skip(1).SkipLast(1), s => Assert.Equal("unknown", s.State));
     }
 
     [Fact]

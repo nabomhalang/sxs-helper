@@ -44,7 +44,7 @@ public sealed class GameData
 
     /// <summary>
     /// 고른 (던전, 난이도)로 화면 표를 만든다. options = 켠 옵션들 — opt 가 적힌 화면 줄은 그 옵션이 켜져 있을 때만 들어간다
-    /// ("claim" = 결과에서 보상 받기). 옵션을 안 주면 그 줄들이 없는 표.
+    /// ("claim" = 결과에서 보상 받기 · "skip" = 그 옵션을 끔 — 보상을 안 받고 나감). 옵션을 안 주면 그 줄들이 없는 표.
     /// </summary>
     public ScreenTable Table(string dungeonId, string difficultyId = "hard", IEnumerable<string>? options = null) =>
         ScreenTable.Build(this, dungeonId, difficultyId, options?.ToHashSet(StringComparer.Ordinal) ?? []);
