@@ -130,9 +130,11 @@ internal static partial class Headless
     private static int AdbCheck(string[] args)
     {
         var host = new SystemHost();
+        Say($"작업 폴더 {Environment.CurrentDirectory}");
         host.StartAsync(args[1], "start-server", 30000).GetAwaiter().GetResult();
+        Say("adb 서버를 띄웠어요");
         var answer = host.RunAsync(args[1], "devices", 15000).GetAwaiter().GetResult();
-        Say($"작업 폴더 {Environment.CurrentDirectory} · adb 답 {answer?.Trim().Split('\n')[0].Trim() ?? "없음"}");
+        Say($"adb 답 {answer?.Trim().Split('\n')[0].Trim() ?? "없음"}");
         return answer is null ? 1 : 0;
     }
 

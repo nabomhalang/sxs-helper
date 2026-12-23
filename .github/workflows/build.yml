@@ -361,13 +361,14 @@ jobs:
           if (-not (Test-Path $adb)) { throw "이 컴퓨터에 adb 가 없어요: $adb" }
           $root = Join-Path $env:RUNNER_TEMP 'app'
           $current = Join-Path $root 'current'
-          New-Item -ItemType File (Join-Path $root 'Update.exe') | Out-Null
           $out = Join-Path $env:RUNNER_TEMP 'adb.txt'
           & $adb kill-server 2>$null
           # 설치된 앱과 똑같이 앱 폴더 안에서 켠다 (-Wait 은 남은 adb 서버까지 기다려서 안 쓴다)
           $p = Start-Process -FilePath (Join-Path $current 'SxsHelper.exe') -WorkingDirectory $current -ArgumentList '--adb-check', "`"$adb`"", '--out', $out -PassThru
-          if (-not $p.WaitForExit(90000)) { throw '90초 안에 안 끝났어요' }
-          Get-Content $out
+          $ended = $p.WaitForExit(90000)
+          $said = if (Test-Path $out) { (Get-Content $out) -join ' · ' } else { '아무 말 없음' }
+          "::notice::앱이 한 말: $said"
+          if (-not $ended) { throw '90초 안에 안 끝났어요' }
           if ($p.ExitCode -ne 0) { throw "adb 가 답하지 않았어요 ($($p.ExitCode))" }
           if (-not (Get-Process adb -ErrorAction SilentlyContinue)) { throw 'adb 서버가 안 남아 있어서 시험이 안 돼요' }
           $held = $null
@@ -376,6 +377,7 @@ jobs:
           Start-Sleep -Seconds 2
           if ($held) {
             Rename-Item $root 'app-moved' -ErrorAction Stop
-            throw "adb 서버가 앱 폴더를 쥐고 있어요 (서버를 끄니 바뀜): $held"
+            "::error::adb 서버가 앱 폴더를 쥐고 있어요 (서버를 끄니 바뀜): $held"
+            exit 1
           }
           'adb 서버가 남아 있어도 앱 폴더 이름이 바뀌어요'
