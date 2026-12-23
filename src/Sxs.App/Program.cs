@@ -26,6 +26,9 @@ internal static class Program
         // 창 스레드 밖(매크로 · 타이머 스레드)에서 난 오류도 꺼지기 전에 crash.log 에 남긴다 — 무엇이 앱을 껐는지 알 수 있게
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception x) CrashLog.Write(x); };
 
+        // 앱이 띄우는 adb 서버는 앱보다 오래 산다 → 앱 폴더를 이어받지 않게 먼저 나와 선다
+        AppFolder.StepOut();
+
         if (Headless.TryRun(args, out var code)) return code;
 
         var store = new SettingsStore(AppPaths.SettingsFile);
