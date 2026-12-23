@@ -36,7 +36,7 @@ public sealed class ScreenTable
     public const double Threshold = 6;
 
     /// <summary>화면 줄의 do 에 쓸 수 있는 말.</summary>
-    public static readonly string[] Dos = ["must", "wait", "accept", "result", "ready_up", "lobby_vote", "dungeon", "wait_match", "claim"];
+    public static readonly string[] Dos = ["must", "wait", "accept", "result", "ready_up", "lobby_vote", "dungeon", "locked", "wait_match", "claim"];
 
     public required DungeonDef Dungeon { get; init; }
     public required string DifficultyId { get; init; }
@@ -223,10 +223,22 @@ public sealed class ScreenTable
         return new Box(box.X0, Math.Max(box.Y0 + found.Dy, ListArea.Top), box.X1, Math.Min(box.Y1 + found.Dy, ListArea.Bottom));
     }
 
-    /// <summary>던전 화면의 제목 띠가 맞는 (던전, 난이도). 없으면 null. 띠째 맞는 것이 먼저고, 글자만 보는 제목은 그다음.</summary>
-    public Combo? FindCombo(Picture frame) =>
-        Combos.FirstOrDefault(c => Matcher.Diff(frame, c.Title, TitleAt.X, TitleAt.Y) <= Threshold)
-        ?? Combos.FirstOrDefault(c => c.Letters is { } letters && letters.Worst(frame, TitleAt.X, TitleAt.Y) <= TitleLetters.Threshold);
+    /// <summary>
+    /// 던전 화면의 제목 띠가 맞는 (던전, 난이도). 없으면 null. 띠째 맞는 것이 먼저고, 글자만 보는 제목은 그다음.
+    /// 같은 던전의 난이도끼리는 두 글자만 달라 띠 차이가 작다 → 한계 안에 여럿이면 가장 가까운 것.
+    /// </summary>
+    public Combo? FindCombo(Picture frame)
+    {
+        Combo? best = null;
+        double least = Threshold;
+        foreach (var c in Combos)
+        {
+            double diff = Matcher.Diff(frame, c.Title, TitleAt.X, TitleAt.Y);
+            if (diff > least || (best is not null && diff == least)) continue;
+            (best, least) = (c, diff);
+        }
+        return best ?? Combos.FirstOrDefault(c => c.Letters is { } letters && letters.Worst(frame, TitleAt.X, TitleAt.Y) <= TitleLetters.Threshold);
+    }
 
     public bool IsTarget(Combo? combo) => combo is not null && combo.Dungeon == Target.Dungeon && combo.Difficulty == Target.Difficulty;
 

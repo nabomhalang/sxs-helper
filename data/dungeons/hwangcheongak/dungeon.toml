@@ -1,0 +1,41 @@
+# 칸 설명은 dungeons/haesingung/dungeon.toml 맨 위에 있다
+#
+# 12-23 열림. 같은 날 실제 게임 화면으로 만듦 (목록 · 지옥 = 에뮬레이터 화면 그대로, 악몽 = 두 글자만 스크린샷에서)
+# 난이도가 넷이라 탭 자리가 다른 던전과 다르다. 지옥은 조건을 채우기 전에도 탭과 화면이 보인다 (screens.toml 의 locked)
+# 일반 · 어려움의 제목 그림은 진짜 화면을 아직 못 찍어서, 기신산의 「일반」 「어려움」 글자를 떼어 붙인 것.
+#   배경은 진짜와 달라서 letters = true (글자만 맞춰 보기). 진짜 화면을 찍으면 그림을 바꾸고 letters 를 지운다
+
+name = "황천각"
+order = 5
+modes = ["solo", "leader", "member"]
+
+[card]
+file = "card.png"
+at = [300, 1138]
+tap = [160, 1083, 740, 1323]
+
+[[difficulties]]
+id = "normal"
+name = "일반"
+title = "title_normal.png"
+tab = [215, 1492, 345, 1555]
+letters = true
+
+[[difficulties]]
+id = "hard"
+name = "어려움"
+title = "title_hard.png"
+tab = [385, 1492, 515, 1555]
+letters = true
+
+[[difficulties]]
+id = "nightmare"
+name = "악몽"
+title = "title_nightmare.png"
+tab = [555, 1492, 685, 1555]
+
+[[difficulties]]
+id = "hell"
+name = "지옥"
+title = "title_hell.png"
+tab = [725, 1492, 855, 1555]

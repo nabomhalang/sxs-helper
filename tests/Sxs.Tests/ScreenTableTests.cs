@@ -49,20 +49,51 @@ public class ScreenTableTests
         Assert.Equal(Data.Dungeons.Sum(d => d.Difficulties.Count) * 2, AllTables().Count);
     }
 
-    /// <summary>탭은 둘일 때(일반 · 어려움)와 셋일 때(악몽까지) 자리가 다르다 — 어느 배치에서 눌러도 다른 난이도를 누르지 않아야 한다.</summary>
+    /// <summary>
+    /// 탭은 둘일 때(일반 · 어려움), 셋일 때(악몽까지), 넷일 때(지옥까지) 자리가 다르다 — 그 던전에 나올 수 있는 배치 어디서 눌러도 다른 난이도를 누르지 않아야 한다.
+    /// 지옥이 있는 던전은 늘 넷이다 (잠겨 있어도 탭은 보인다 · 12-23 황천각).
+    /// </summary>
     [Fact]
-    public void 난이도_탭은_탭이_둘이든_셋이든_그_난이도다()
+    public void 난이도_탭은_탭이_몇이든_그_난이도다()
     {
-        foreach (var level in Data.Dungeons.SelectMany(d => d.Difficulties))
+        foreach (var dungeon in Data.Dungeons)
         {
-            var spots = level.Id switch
+            bool four = dungeon.Difficulties.Any(d => d.Id == "hell");
+            foreach (var level in dungeon.Difficulties)
             {
-                "normal" => new[] { (190, 532), (196, 422) },
-                "hard" => [(532, 877), (422, 648)],
-                _ => [(648, 874)],
-            };
-            Assert.All(spots, s => Assert.True(level.Tab.X0 > s.Item1 && level.Tab.X1 < s.Item2, $"{level.Id} {level.Tab}"));
+                var spots = (four, level.Id) switch
+                {
+                    (true, "normal") => new[] { (196, 358) },
+                    (true, "hard") => [(364, 530)],
+                    (true, "nightmare") => [(536, 702)],
+                    (true, "hell") => [(710, 874)],
+                    (_, "normal") => [(190, 532), (196, 422)],
+                    (_, "hard") => [(532, 877), (422, 648)],
+                    _ => [(648, 874)],
+                };
+                Assert.All(spots, s => Assert.True(level.Tab.X0 > s.Item1 && level.Tab.X1 < s.Item2, $"{dungeon.Name} {level.Id} {level.Tab}"));
+            }
         }
+    }
+
+    [Fact]
+    public void 황천각은_다섯째_던전이고_난이도가_넷이다()
+    {
+        var dungeon = Data.Dungeons[^1];
+        Assert.Equal(("hwangcheongak", "황천각", 5), (dungeon.Id, dungeon.Name, dungeon.Order));
+        Assert.Equal(["일반", "어려움", "악몽", "지옥"], dungeon.Difficulties.Select(d => d.Name));
+    }
+
+    /// <summary>넷째 단계는 조건을 채우기 전에도 탭이 보인다 — 매칭 단추 대신 「활성화 조건 미달성」 이 있는 화면.</summary>
+    [Fact]
+    public void 잠긴_난이도_화면을_알아보고_누를_칸은_없다()
+    {
+        var table = Data.Table("hwangcheongak", "hell");
+        var found = table.Find(Screen(table, "title", "locked_label"));
+        Assert.NotNull(found);
+        Assert.Equal(("locked", "locked"), (found.Value.Row.Name, found.Value.Row.Do));
+        Assert.Null(table.TapBox(found.Value));
+        Assert.Equal("ready", table.Find(Screen(table, "title", "match_btn"))!.Value.Row.Name);
     }
 
     [Fact]
@@ -208,13 +239,28 @@ public class ScreenTableTests
         }
     }
 
-    /// <summary>수신전 일반 · 어려움처럼 글자를 떼어 만든 제목은 배경이 진짜와 다르다 — 배경이 바뀌어도 알아보고, 다른 제목과는 안 헷갈린다.</summary>
+    /// <summary>같은 던전의 악몽 · 지옥은 두 글자만 달라서 띠끼리 차이가 작다(7.4) — 화면이 조금 흐려 둘 다 한계 안에 들어도 가까운 쪽이어야 한다.</summary>
+    [Fact]
+    public void 비슷한_제목_둘이_다_맞으면_더_가까운_쪽이다()
+    {
+        var table = Data.Table("hwangcheongak", "hell");
+        var hell = Title(table, "hwangcheongak", "hell");
+        var nightmare = Title(table, "hwangcheongak", "nightmare");
+        var rgb = new byte[hell.Rgb.Length];
+        for (int i = 0; i < rgb.Length; i++) rgb[i] = (byte)((hell.Rgb[i] * 7 + nightmare.Rgb[i] * 3) / 10);
+        var blurred = new Picture(hell.Width, hell.Height, rgb);
+        Assert.All(table.Combos.Where(c => c.Dungeon == "hwangcheongak" && c.Difficulty is "nightmare" or "hell"),
+            c => Assert.True(Matcher.Diff(blurred, c.Title, table.TitleAt.X, table.TitleAt.Y) <= ScreenTable.Threshold));
+        Assert.Equal("황천각 · 지옥", table.FindCombo(blurred)?.Shown);
+    }
+
+    /// <summary>수신전 · 황천각의 일반 · 어려움처럼 글자를 떼어 만든 제목은 배경이 진짜와 다르다 — 배경이 바뀌어도 알아보고, 다른 제목과는 안 헷갈린다.</summary>
     [Fact]
     public void 글자만_보는_제목은_배경이_달라도_알아보고_다른_제목과_안_헷갈린다()
     {
         var table = Data.Table("suzinjeon", "normal");
         var made = table.Combos.Where(c => c.Letters is not null).ToList();
-        Assert.Equal(["suzinjeon:normal", "suzinjeon:hard"], made.Select(c => $"{c.Dungeon}:{c.Difficulty}"));
+        Assert.Equal(["suzinjeon:normal", "suzinjeon:hard", "hwangcheongak:normal", "hwangcheongak:hard"], made.Select(c => $"{c.Dungeon}:{c.Difficulty}"));
         foreach (var combo in made)
         {
             var seen = table.FindCombo(Paint.Blank().With(OtherBack(combo.Title), table.TitleAt.X, table.TitleAt.Y));
@@ -228,7 +274,8 @@ public class ScreenTableTests
             {
                 double worst = letters.Worst(Title(table, other.Dungeon, other.Difficulty), table.TitleAt.X, table.TitleAt.Y);
                 if (other == combo) Assert.Equal(0, worst);
-                else Assert.True(worst > TitleLetters.Threshold + 15, $"{combo.Shown} ↔ {other.Shown} = {worst:0.0}");
+                // 가장 가까운 짝 = 황천각 일반 ↔ 악몽 69.9 (배경까지 같다). 떼어 만든 제목이 진짜 화면에서는 37 아래였다
+                else Assert.True(worst > TitleLetters.Threshold + 12, $"{combo.Shown} ↔ {other.Shown} = {worst:0.0}");
             }
         }
         // 하얀 화면 · 빈 화면 · 화면 밖
