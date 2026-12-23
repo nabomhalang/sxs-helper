@@ -70,9 +70,9 @@ internal static partial class Headless
                 case "--click-key": code = ClickKey(); return true;
                 case "--map-check": code = MapCheck(args); return true;
                 case "--window-check": code = WindowCheck(args); return true;
+                case "--adb-check": code = AdbCheck(args); return true;
 #if SXS_TEST_HOST
                 case "--keyed-demo": code = KeyedDemo(); return true;
-                case "--adb-check": code = AdbCheck(args); return true;
 #endif
                 default: return false;
             }

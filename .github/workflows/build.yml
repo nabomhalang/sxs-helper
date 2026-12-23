@@ -361,6 +361,7 @@ jobs:
           if (-not (Test-Path $adb)) { throw "이 컴퓨터에 adb 가 없어요: $adb" }
           $root = Join-Path $env:RUNNER_TEMP 'app'
           $current = Join-Path $root 'current'
+          New-Item -ItemType File (Join-Path $root 'Update.exe') | Out-Null      # 깔린 앱 모양 그대로
           $out = Join-Path $env:RUNNER_TEMP 'adb.txt'
           & $adb kill-server 2>$null
           # 설치된 앱과 똑같이 앱 폴더 안에서 켠다 (-Wait 은 남은 adb 서버까지 기다려서 안 쓴다)
