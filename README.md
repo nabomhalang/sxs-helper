@@ -54,6 +54,9 @@
 - 관리자 권한이 필요 없어요. .NET 도 따로 깔지 않아도 돼요 (설치 파일 안에 들어 있어요).
 - 깔리는 곳은 `%LocalAppData%\SxsHelper` 이고, 바탕 화면과 시작 메뉴에 **Sword x Staff Helper** 라는 바로가기가 생겨요.
 
+**「기존 응용 프로그램 디렉터리를 제거하지 못했습니다」 가 뜨면** — 블루스택 · MuMu · 녹스를 쓸 때 앱이 띄운 adb 서버가 앱을 끈 뒤에도 앱 폴더를 쥐고 있어서예요 (`0.13.0-beta.1` 까지).
+작업 관리자에서 `HD-Adb.exe`(블루스택) · `adb.exe`(MuMu) · `nox_adb.exe`(녹스)를 끝내거나 컴퓨터를 다시 시작한 뒤 설치 파일을 다시 켜면 돼요. 그다음 버전부터는 앱 폴더를 쥐지 않아요.
+
 설치 없이 써 보려면 [SxsHelper-win-Portable.zip](https://github.com/nabomhalang/sxs-helper/releases/latest/download/SxsHelper-win-Portable.zip) 을 받아 아무 폴더에나 풀고 그 안의 `Sword x Staff Helper.exe` 를 켜면 돼요.
 
 ### 시험판
