@@ -340,3 +340,42 @@ jobs:
           name: SxsHelper-win-x64
           path: publish
           retention-days: 14
+
+  # 앱이 띄운 adb 서버는 앱보다 오래 산다. 그 서버가 앱 폴더를 쥐고 있으면 다시 깔기 · 업데이트가 막힌다 (12-23 에 겪음)
+  app-folder:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: 윈도우용으로 묶기
+        run: dotnet publish src/Sxs.App -c Release -r win-x64 --self-contained -o ${{ runner.temp }}/app/current
+
+      - name: 진짜 adb 를 띄운 뒤에도 앱 폴더 이름이 바뀌나
+        shell: pwsh
+        run: |
+          $adb = Join-Path $env:ANDROID_HOME 'platform-tools/adb.exe'
+          if (-not (Test-Path $adb)) { throw "이 컴퓨터에 adb 가 없어요: $adb" }
+          $root = Join-Path $env:RUNNER_TEMP 'app'
+          $current = Join-Path $root 'current'
+          New-Item -ItemType File (Join-Path $root 'Update.exe') | Out-Null
+          $out = Join-Path $env:RUNNER_TEMP 'adb.txt'
+          & $adb kill-server 2>$null
+          # 설치된 앱과 똑같이 앱 폴더 안에서 켠다 (-Wait 은 남은 adb 서버까지 기다려서 안 쓴다)
+          $p = Start-Process -FilePath (Join-Path $current 'SxsHelper.exe') -WorkingDirectory $current -ArgumentList '--adb-check', "`"$adb`"", '--out', $out -PassThru
+          if (-not $p.WaitForExit(90000)) { throw '90초 안에 안 끝났어요' }
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { throw "adb 가 답하지 않았어요 ($($p.ExitCode))" }
+          if (-not (Get-Process adb -ErrorAction SilentlyContinue)) { throw 'adb 서버가 안 남아 있어서 시험이 안 돼요' }
+          $held = $null
+          try { Rename-Item $root 'app-moved' -ErrorAction Stop } catch { $held = $_.Exception.Message }
+          & $adb kill-server
+          Start-Sleep -Seconds 2
+          if ($held) {
+            Rename-Item $root 'app-moved' -ErrorAction Stop
+            throw "adb 서버가 앱 폴더를 쥐고 있어요 (서버를 끄니 바뀜): $held"
+          }
+          'adb 서버가 남아 있어도 앱 폴더 이름이 바뀌어요'

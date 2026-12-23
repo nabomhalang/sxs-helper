@@ -37,6 +37,7 @@ namespace Sxs.App;
 ///   --chat-ime-test                채팅: 입력기 스위치 쓰기 · 읽기 · 지우기를 시험 키(HKCU\Software\SxsHelperTest)에서만 해 봄 (진짜 값은 안 건드림)
 ///   --map-check 폴더               창을 **진짜로 띄워** 채집 지도 자료를 사이트에서 받아 그리고, 진짜 마우스로 휠 · 끌기 · 누르기를 해 보며 화면을 찍음
 ///   --window-check 폴더            창을 **진짜로 띄워** 진짜 마우스로 크기 바꾸기 · 최대화 · 작은 창을 해 봄 (매크로는 가짜)
+///   --adb-check adb.exe            앱과 같은 길로 adb 서버를 띄우고 끝남 (서버가 앱 폴더를 쥐고 있지 않은지는 밖에서 폴더 이름을 바꿔 보고 안다)
 ///   --click-chat                   채팅: 화면에 안 뜨는 창의 스위치 · 지정 · 지우기 단추를 가짜 채팅으로 눌러 봄
 /// 결과는 표준 출력에, --out 파일 을 주면 그 파일에도 적는다.
 /// </summary>
@@ -71,6 +72,7 @@ internal static partial class Headless
                 case "--window-check": code = WindowCheck(args); return true;
 #if SXS_TEST_HOST
                 case "--keyed-demo": code = KeyedDemo(); return true;
+                case "--adb-check": code = AdbCheck(args); return true;
 #endif
                 default: return false;
             }
@@ -124,6 +126,16 @@ internal static partial class Headless
     ///   --ticks (일일 숙제 오늘 한 것): 숙제 id 를 쉼표로 · 「:auto」 를 붙이면 대신 산 것 · 「:3」 이면 3번째까지 한 것 (시각은 16:20 부터 지어냄)
     ///   --accounts two|three|eight[,now=1] (지어낸 계정 둘 · 셋 · 여덟) · --acct acct:remove,… (계정 화면에서 누른 모습)
     /// </summary>
+    /// <summary>adb 서버는 앱이 꺼져도 남는다. 앱이 띄우는 것과 같은 길로 띄워만 두고 끝난다.</summary>
+    private static int AdbCheck(string[] args)
+    {
+        var host = new SystemHost();
+        host.StartAsync(args[1], "start-server", 30000).GetAwaiter().GetResult();
+        var answer = host.RunAsync(args[1], "devices", 15000).GetAwaiter().GetResult();
+        Say($"작업 폴더 {Environment.CurrentDirectory} · adb 답 {answer?.Trim().Split('\n')[0].Trim() ?? "없음"}");
+        return answer is null ? 1 : 0;
+    }
+
     private static int Render(string[] args)
     {
         var path = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null;
