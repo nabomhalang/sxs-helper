@@ -334,7 +334,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="던전" Style="{StaticResource RowTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                             <Border Grid.Column="1" Style="{StaticResource SegBox}">
-                              <WrapPanel x:Name="DungeonGrid"/>
+                              <UniformGrid x:Name="DungeonGrid" Columns="3"/>
                             </Border>
                           </Grid>
                         </Border>

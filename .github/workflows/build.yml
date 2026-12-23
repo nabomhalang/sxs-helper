@@ -113,6 +113,8 @@ jobs:
           New-Item -ItemType Directory -Force shot | Out-Null
           $shots = @{
             'dungeon'  = @('--page', 'dungeon', '--macro', 'idle')
+            'dungeon-last' = @('--page', 'dungeon', '--dungeon', 'last')
+            'dungeon-last-narrow' = @('--page', 'dungeon', '--dungeon', 'last', '--size', '508x668')
             'running'  = @('--page', 'dungeon', '--macro', 'running')
             'black'    = @('--page', 'black', '--macro', 'running')
             'map'      = @('--page', 'map', '--macro', 'running', '--map-screen', 'notice')
