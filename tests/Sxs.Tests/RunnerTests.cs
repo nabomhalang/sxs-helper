@@ -94,6 +94,7 @@ public class DungeonRunnerTests
     private static readonly Box Back = new(28, 1492, 150, 1552);
     private static readonly Box Claim = new(500, 1502, 820, 1550);
     private static readonly Box NextArrow = new(830, 585, 882, 655);
+    private static readonly Box PrevArrow = new(20, 585, 70, 655);
     private static readonly Box HardTab = new(550, 1492, 635, 1555);
 
     private static bool In(Box b, (int X, int Y) p) => p.X >= b.X0 && p.X <= b.X1 && p.Y >= b.Y0 && p.Y <= b.Y1;
@@ -805,6 +806,60 @@ public class DungeonRunnerTests
 
         Assert.Single(e.Presses);
         Assert.Equal("  해신궁 유적 · 어려움 쪽으로 「어려움」 탭 (@)", rig.Said[2]);
+    }
+
+    [Fact]
+    public async Task 고른_난이도가_잠겨_있으면_아무것도_안_누르고_멈춘다()
+    {
+        var rig = new Rig();
+        rig.Emulator.Now = Titled(Screen("title", "locked_label"), "haesingung", "hard");
+
+        await rig.Run();
+
+        Assert.Empty(rig.Emulator.Presses);
+        Assert.Equal(
+            [
+                "시작해요 (LD플레이어 · 해신궁 유적 · 어려움 · 제한 없음)",
+                "잠긴 난이도 화면 · 해신궁 유적 · 어려움",
+                "해신궁 유적 · 어려움이 아직 잠겨 있어서 멈춰요 (게임의 「해제 조건」 을 채우면 돌 수 있어요)",
+            ],
+            rig.Said);
+    }
+
+    [Fact]
+    public async Task 다른_던전의_잠긴_난이도에_있으면_거기서_고른_곳까지_간다()
+    {
+        // 황천각 · 지옥은 조건을 채우기 전에도 화면이 열린다
+        var hell = Titled(Screen("title", "locked_label"), "hwangcheongak", "hell");
+        var normal = Titled(Screen("title", "match_btn"), "hwangcheongak", "normal");
+        var rig = new Rig();
+        var e = rig.Emulator;
+        e.Now = hell;
+        e.OnPress = (x, y) =>
+        {
+            if (!In(PrevArrow, (x, y))) return;
+            e.Now = ReferenceEquals(e.Now, hell) ? normal : ReadyHard;
+        };
+
+        await rig.Run(new RunOptions { StopAtTarget = true });
+
+        Assert.Equal(2, e.Presses.Count);
+        Assert.Equal("잠긴 난이도 화면 · 황천각 · 지옥", rig.Said[1]);
+        Assert.Equal("  해신궁 유적 · 어려움 쪽으로 왼쪽 화살표 (@)", rig.Said[2]);
+        Assert.Equal("(시험) 해신궁 유적 · 어려움 화면까지 왔어요 · 매칭은 안 누르고 멈춰요", rig.Said[^1]);
+    }
+
+    [Fact]
+    public async Task 잠긴_화면만_이어지면_넘기다가_멈춘다()
+    {
+        var rig = new Rig();
+        rig.Emulator.Now = Titled(Screen("title", "locked_label"), "hwangcheongak", "hell");
+
+        await rig.Run();
+
+        int limit = Data.Dungeons.Sum(d => d.Difficulties.Count) + 2;
+        Assert.Equal(limit, rig.Emulator.Presses.Count);
+        Assert.Contains($"{limit}번 넘겨도 못 찾아서 멈춰요", rig.Said[^1]);
     }
 
     // ---------- 멈추는 조건 ----------

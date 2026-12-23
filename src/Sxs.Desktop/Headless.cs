@@ -209,7 +209,7 @@ internal static class Headless
     }
 
     /// <summary>그림 하나의 모습.</summary>
-    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", string Gather = "", string Calc = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true, string Accounts = "", string Acct = "", string Key = "", string Typed = "");
+    private sealed record Shot(string Name, string Page, string Macro = "idle", string Hw = "", string State = "start", string Ticks = "", string Emulator = "mumu", string MapScreen = "", string Gather = "", string Calc = "", MacChatState? Chat = null, string ChatProblem = "", string? Tier = null, bool? Emu = true, string Accounts = "", string Acct = "", string Key = "", string Typed = "", bool LastDungeon = false);
 
     private static readonly MacChatSpot AirSpot = new("BlueStacks Air", "BlueStacks Air · 16:9 화면", true);
 
@@ -226,6 +226,7 @@ internal static class Headless
         yield return new("settings-key-ending", "settings", Key: "ending");
         yield return new("settings-key-later", "settings", Key: "later");
         yield return new("dungeon", "dungeon");
+        yield return new("dungeon-last", "dungeon", LastDungeon: true);
         yield return new("dungeon-running", "dungeon", "running");
         yield return new("dungeon-break", "dungeon", "break");
         yield return new("dungeon-off", "dungeon", "off", Emu: false);
@@ -361,6 +362,9 @@ internal static class Headless
         var files = GameFiles.Load(AppInfo.DataDir);
         if (shot.Hw.Length > 0 && files.Homework is { } table)
             settings = settings with { Homework = HomeworkPlan.SetAutoBuy(table, settings.Homework, "arena_ticket", true) };
+        // 가장 뒤 던전 · 가장 뒤 난이도를 고른 모습 (난이도 칸이 가장 많은 던전이 뒤에 온다)
+        if (shot.LastDungeon && files.Data?.Dungeons is [.., var lastDungeon])
+            settings = settings with { Dungeon = settings.Dungeon with { DungeonId = lastDungeon.Id, DifficultyId = lastDungeon.Difficulties[^1].Id } };
         if (shot.Accounts.Length > 0) settings = DemoAccounts(settings, files, shot.Accounts);
         using var hold = new ManualResetEventSlim();
         // 자동 채집 그림: 「auto-hold」 면 캐는 중인 채로 붙잡아 둔다 (아니면 가짜 채집이 바로 끝난다)

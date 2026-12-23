@@ -193,6 +193,7 @@ public sealed class DungeonRunner
         bool thumbsDone = false;
         string prevName = "";
         int navTaps = 0;                            // 고른 던전 화면까지 가려고 누른 횟수 (매칭을 누르면 0)
+        bool lockedSeen = false;                    // 고른 난이도가 잠긴 화면을 한 번 봤음
         int navLimit = table.Combos.Count + 2;      // 이만큼 눌러도 못 찾으면 멈춤 (잠긴 난이도 · 없는 던전)
         int wrongMatch = 0;                         // 다른 던전 매칭 중을 연달아 본 횟수
         int cancelTaps = 0;                         // 다른 던전 매칭 취소를 누른 횟수 (매칭 중 화면을 벗어나면 0)
@@ -300,7 +301,7 @@ public sealed class DungeonRunner
                 }
                 var seen = table.Find(frame);
                 Combo? combo = null;
-                if (seen is { Row.Do: "dungeon" or "wait_match" }) combo = table.FindCombo(frame);
+                if (seen is { Row.Do: "dungeon" or "locked" or "wait_match" }) combo = table.FindCombo(frame);
                 // 보상 수령: 「보상 수령」 을 방금 눌렀으면 모르는 화면이 그 확인 창인지 읽어 본다
                 //   옵션이 꺼져 있으면 「보상 수령」 화면은 화면 표에 없는 모르는 화면 — 남아 있다고 기록에 한 줄 적기만 한다
                 ClaimConfirm? confirm = null;
@@ -404,7 +405,7 @@ public sealed class DungeonRunner
                 bool maybe = row.Do is "ready_up" or "lobby_vote";
                 // 던전 화면 · 매칭 중은 어느 던전인지까지 적는다 (던전이 바뀌면 다시 적음)
                 string sayKey = row.Name, say = row.Say;
-                if (row.Do is "dungeon" or "wait_match")
+                if (row.Do is "dungeon" or "locked" or "wait_match")
                 {
                     sayKey = row.Name + "|" + ComboName(combo);
                     say = $"{row.Say} · {ComboName(combo)}";
@@ -415,13 +416,14 @@ public sealed class DungeonRunner
                     Log(say);
                     lastSaid = sayKey;
                 }
-                if (row.Do != "dungeon") navTaps = 0;
+                bool onDungeon = row.Do is "dungeon" or "locked";       // 어느 던전 · 난이도인지 제목이 보이는 화면
+                if (!onDungeon) navTaps = 0;
                 if (row.Do != "wait_match")
                 {
                     wrongMatch = 0;
                     cancelTaps = 0;
                 }
-                if (row.Do is "dungeon" or "result") matchWrong = false;
+                if (onDungeon || row.Do == "result") matchWrong = false;
 
                 if (row.Do == "wait")
                 {
@@ -564,9 +566,23 @@ public sealed class DungeonRunner
                     break;
                 }
 
+                // 고른 난이도가 잠겨 있으면 매칭 단추가 없다 → 한 번 더 보고(넘어오는 중일 수 있음) 까닭을 적고 멈춤
+                if (row.Do == "locked" && table.IsTarget(combo))
+                {
+                    if (!lockedSeen)
+                    {
+                        lockedSeen = true;
+                        await _clock.Delay(800, ct);
+                        continue;
+                    }
+                    Log($"{Korean.Josa(table.Target.Shown, "이", "가")} 아직 잠겨 있어서 멈춰요 (게임의 「해제 조건」 을 채우면 돌 수 있어요)");
+                    break;
+                }
+                lockedSeen = false;
+
                 // 던전 화면인데 고른 곳이 아니면 한 걸음 (탭 · 화살표) 옮기고 다시 본다
-                if (row.Do != "dungeon" || combo is not null) { unknownTitle = 0; triedTab = false; }
-                if (row.Do == "dungeon" && !table.IsTarget(combo))
+                if (!onDungeon || combo is not null) { unknownTitle = 0; triedTab = false; }
+                if (onDungeon && !table.IsTarget(combo))
                 {
                     lastTap = "";
                     repeat = 0;

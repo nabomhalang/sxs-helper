@@ -29,7 +29,7 @@ namespace Sxs.App;
 ///   --info                         버전 · 설치 여부 · 설정 폴더
 ///   --check-update                 새 버전이 있는지만 확인
 ///   --self-update                  새 버전이 있으면 받아서 바꿔 끼움 (다시 켜지는 않음)
-///   --render 그림.png [--page dungeon|black|homework|gather|map|chat|settings|mini] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--notes 글.md] [--map-screen 화면id] [--tier 단계id] [--hw 모습] [--ticks id,id:auto]   창을 그림으로 뽑음 (화면에는 안 뜸)
+///   --render 그림.png [--page dungeon|black|homework|gather|map|chat|settings|mini] [--macro 모습] [--state 상태] [--scale 2] [--size 1080x575] [--cycles 150] [--dungeon last] [--notes 글.md] [--map-screen 화면id] [--tier 단계id] [--hw 모습] [--ticks id,id:auto]   창을 그림으로 뽑음 (화면에는 안 뜸)
 ///   --homework-look [--seconds 30] [--ld-dir 폴더] [--items arena_ticket:1]   일일 숙제 대신 사기를 **누르지 않고** 돌려 봄 (창과 같은 조립 · 잠금 · 점검 · 글자 읽기 뒤 지금 화면과 갈 길만)
 ///   --look [--seconds 5] [--dungeon id] [--difficulty id]   던전 매크로를 **누르지 않고 보기만** 돌려 봄 (창과 같은 길 · 에뮬레이터 화면은 찍음)
 ///   --drive [--seconds 5] [--ld-dir 폴더]   화면에 안 뜨는 창의 「시작하기」 → 「멈추기」 단추를 눌러 봄 (**보기만** · 단추가 매크로에 이어져 있는지)
@@ -185,6 +185,9 @@ internal static partial class Headless
         // --hw: 「대신 하기」 에서 결투장을 고른 모습 (none 이면 하나도 안 고름)
         if (hw.Length > 0 && hw != "none" && files.Homework is { } hwTable)
             settings = settings with { Homework = HomeworkPlan.SetAutoBuy(hwTable, settings.Homework, "arena_ticket", true) };
+        // --dungeon last: 가장 뒤 던전 · 가장 뒤 난이도를 고른 모습 (난이도 칸이 가장 많은 던전이 뒤에 온다)
+        if (Value(args, "--dungeon") == "last" && files.Data?.Dungeons is [.., var lastDungeon])
+            settings = settings with { Dungeon = settings.Dungeon with { DungeonId = lastDungeon.Id, DifficultyId = lastDungeon.Difficulties[^1].Id } };
         if (Value(args, "--accounts") is { Length: > 0 } accounts)
             settings = DemoAccounts(settings, files, accounts.Replace("two", DemoTwo, StringComparison.Ordinal).Replace("three", DemoThree, StringComparison.Ordinal).Replace("eight", DemoEight, StringComparison.Ordinal));
         using var hold = new ManualResetEventSlim();
